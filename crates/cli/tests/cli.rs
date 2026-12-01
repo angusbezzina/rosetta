@@ -115,3 +115,32 @@ fn schemas_print() {
         let _: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     }
 }
+
+/// E2.13: no canary secret reaches stdout or stderr of any command that reads repos.
+#[test]
+fn no_canary_in_cli_output() {
+    let repos = [
+        "fixtures/small-product/repo",
+        "fixtures/terraform-heavy/repo",
+        "fixtures/microservices/repo",
+        "fixtures/three-repo/repos/api",
+        "fixtures/three-repo/repos/web",
+        "fixtures/three-repo/repos/jobs",
+    ];
+    for r in repos {
+        for args in [vec!["extract", r], vec!["extract", r, "--graph-only"]] {
+            let out = rosetta(&args);
+            assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+            for stream in [&out.stdout, &out.stderr] {
+                assert!(!String::from_utf8_lossy(stream).contains("ROSETTA-CANARY"), "canary leaked from {args:?}");
+            }
+        }
+    }
+    for t in ["small-product", "terraform-heavy", "microservices"] {
+        let truth = format!("fixtures/{t}/truth.toml");
+        let repo = format!("fixtures/{t}/repo");
+        let out = rosetta(&["eval", "--truth", &truth, "--repo", &repo, "--json"]);
+        assert!(out.status.success());
+        assert!(!String::from_utf8_lossy(&out.stdout).contains("ROSETTA-CANARY"));
+    }
+}
