@@ -16,6 +16,7 @@ pub mod extractors;
 pub mod files;
 pub mod fragment;
 pub mod identity;
+pub mod locate;
 pub mod record;
 pub mod registry;
 
