@@ -21,6 +21,8 @@ pub enum RecordKind {
     Domain,
     /// An architecture decision record.
     Decision,
+    /// A config or env var name (never its value) with no owning part.
+    Config,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
