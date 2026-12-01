@@ -1,0 +1,81 @@
+# Backstage catalog for the Inkwell API repo.
+apiVersion: backstage.io/v1alpha1
+kind: Domain
+metadata:
+  name: publishing
+  description: Writing, scheduling and sending newsletter issues.
+spec:
+  owner: group:default/inkwell-team
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: inkwell
+  description: Newsletters for independent writers.
+spec:
+  owner: group:default/inkwell-team
+  domain: publishing
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: api
+  title: Inkwell API
+  description: HTTP API for issues and subscribers (FastAPI on Fly.io).
+  annotations:
+    github.com/project-slug: inkwell/api
+spec:
+  type: service
+  lifecycle: production
+  owner: group:default/inkwell-team
+  system: inkwell
+  providesApis:
+    - inkwell-http
+  dependsOn:
+    - resource:postgres
+    - resource:send-queue
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: inkwell-http
+  description: REST API used by the author dashboard.
+spec:
+  type: openapi
+  lifecycle: production
+  owner: group:default/inkwell-team
+  system: inkwell
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: Inkwell API
+      version: 0.18.0
+    paths: {}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: postgres
+  description: Inkwell's Postgres database on Neon; schema in migrations/.
+spec:
+  type: database
+  owner: group:default/inkwell-team
+  system: inkwell
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: send-queue
+  description: The inkwell-send SQS queue (and its DLQ), declared in infra/main.tf.
+spec:
+  type: queue
+  owner: group:default/inkwell-team
+  system: inkwell
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: inkwell-team
+spec:
+  type: team
+  children: []
