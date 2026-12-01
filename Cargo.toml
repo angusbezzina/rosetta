@@ -28,6 +28,10 @@ thiserror = "2"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 tempfile = "3"
+serde_yaml_ng = "0.10"
+hcl-rs = "0.20"
+ignore = "0.4"
+regex = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -1,0 +1,8 @@
+id = "cohere"
+name = "Cohere"
+category = "ai"
+docs = "https://docs.cohere.com"
+npm = ["cohere-ai", "@ai-sdk/cohere"]
+pypi = ["cohere"]
+env = ["COHERE_", "CO_API_KEY"]
+hosts = ["api.cohere.com", "api.cohere.ai"]

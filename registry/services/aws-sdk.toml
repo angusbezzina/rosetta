@@ -1,0 +1,12 @@
+# The AWS SDK says a part talks to AWS; which bucket or queue comes from IaC.
+# Specific clients (aws-s3, aws-sqs, ...) are listed separately and win.
+id = "aws-sdk"
+name = "AWS SDK"
+category = "cloud-sdk"
+role = "technology"
+docs = "https://aws.amazon.com/tools/"
+npm = ["aws-sdk", "@aws-sdk/*"]
+pypi = ["boto3", "botocore", "aioboto3"]
+crates = ["aws-config", "aws-sdk-*"]
+go = ["github.com/aws/aws-sdk-go", "github.com/aws/aws-sdk-go-v2"]
+env = ["AWS_"]

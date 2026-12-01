@@ -1,0 +1,7 @@
+id = "celery"
+name = "Celery"
+category = "queue"
+role = "technology"
+docs = "https://docs.celeryq.dev"
+pypi = ["celery"]
+env = ["CELERY_"]

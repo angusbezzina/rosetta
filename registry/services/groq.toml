@@ -1,0 +1,8 @@
+id = "groq"
+name = "Groq"
+category = "ai"
+docs = "https://console.groq.com/docs"
+npm = ["groq-sdk", "@ai-sdk/groq"]
+pypi = ["groq"]
+env = ["GROQ_"]
+hosts = ["api.groq.com"]

@@ -1,0 +1,10 @@
+id = "memcached"
+name = "Memcached"
+category = "cache"
+role = "technology"
+kind = "cache"
+docs = "https://memcached.org"
+npm = ["memjs", "memcached"]
+pypi = ["pymemcache", "python-memcached"]
+go = ["github.com/bradfitz/gomemcache"]
+env = ["MEMCACHED_"]

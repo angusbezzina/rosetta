@@ -1,0 +1,11 @@
+id = "clickhouse"
+name = "ClickHouse"
+category = "database"
+role = "technology"
+kind = "datastore"
+docs = "https://clickhouse.com/docs"
+npm = ["@clickhouse/client"]
+pypi = ["clickhouse-connect", "clickhouse-driver"]
+crates = ["clickhouse"]
+go = ["github.com/ClickHouse/clickhouse-go"]
+env = ["CLICKHOUSE_"]

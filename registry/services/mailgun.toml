@@ -1,0 +1,9 @@
+id = "mailgun"
+name = "Mailgun"
+category = "email"
+docs = "https://documentation.mailgun.com"
+npm = ["mailgun.js", "mailgun-js"]
+go = ["github.com/mailgun/mailgun-go"]
+env = ["MAILGUN_"]
+hosts = ["api.mailgun.net", "api.eu.mailgun.net", "smtp.mailgun.org"]
+terraform = ["mailgun"]

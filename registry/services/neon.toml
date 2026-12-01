@@ -1,0 +1,8 @@
+id = "neon"
+name = "Neon"
+category = "database"
+kind = "datastore"
+docs = "https://neon.tech/docs"
+npm = ["@neondatabase/serverless"]
+env = ["NEON_"]
+hosts = ["*.neon.tech"]

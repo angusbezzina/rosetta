@@ -1,0 +1,9 @@
+id = "mixpanel"
+name = "Mixpanel"
+category = "analytics"
+docs = "https://docs.mixpanel.com"
+npm = ["mixpanel", "mixpanel-browser"]
+pypi = ["mixpanel"]
+go = ["github.com/mixpanel/mixpanel-go"]
+env = ["MIXPANEL_"]
+hosts = ["api.mixpanel.com", "api-js.mixpanel.com", "api-eu.mixpanel.com"]

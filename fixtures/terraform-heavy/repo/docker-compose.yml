@@ -4,7 +4,7 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: parcelbeam
-      POSTGRES_PASSWORD: localdev
+      POSTGRES_PASSWORD: ROSETTA-CANARY-compose
       POSTGRES_DB: parcelbeam
     ports: ["5432:5432"]
   redis:

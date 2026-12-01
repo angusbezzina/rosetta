@@ -1,0 +1,9 @@
+id = "upstash-redis"
+name = "Upstash Redis"
+category = "cache"
+kind = "cache"
+docs = "https://upstash.com/docs/redis"
+npm = ["@upstash/redis", "@upstash/ratelimit"]
+pypi = ["upstash-redis"]
+env = ["UPSTASH_REDIS_"]
+hosts = ["*.upstash.io"]

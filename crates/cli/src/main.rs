@@ -49,13 +49,32 @@ enum Command {
         #[arg(required = true)]
         graphs: Vec<PathBuf>,
     },
+    /// Extract a repo's graph with every built-in extractor.
+    Extract {
+        /// Repo root.
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Repo name recorded on parts and evidence.
+        #[arg(long)]
+        name: Option<String>,
+        /// Path prefixes never to read. Repeatable.
+        #[arg(long)]
+        ignore: Vec<String>,
+        /// Print only the graph (IR JSON), without records and warnings.
+        #[arg(long)]
+        graph_only: bool,
+    },
     /// Score a graph against a ground truth.
     Eval {
         #[arg(long)]
         truth: PathBuf,
-        /// IR JSON to score. Without it, an empty graph is scored (the baseline).
-        #[arg(long)]
+        /// IR JSON to score.
+        #[arg(long, conflicts_with = "repo")]
         graph: Option<PathBuf>,
+        /// Extract this repo and score the result (honours the truth's `meta.ignore`).
+        /// With neither --graph nor --repo, an empty graph is scored (the baseline).
+        #[arg(long)]
+        repo: Option<PathBuf>,
         /// Off-by-default layers to include, such as `delivery`. Repeatable.
         #[arg(long = "layer")]
         layers: Vec<String>,
@@ -252,9 +271,33 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 ExitCode::from(1)
             })
         }
+        Command::Extract {
+            root,
+            name,
+            ignore,
+            graph_only,
+        } => {
+            let x = rosetta_extract::extract_repo(&root, name, &ignore)?;
+            for w in &x.warnings {
+                eprintln!(
+                    "{}:{}: {:?}: {}",
+                    w.file,
+                    w.line.unwrap_or(0),
+                    w.code,
+                    w.message
+                );
+            }
+            if graph_only {
+                print!("{}", x.graph.to_json());
+            } else {
+                print!("{}", x.to_json());
+            }
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Eval {
             truth,
             graph,
+            repo,
             layers,
             all_layers,
             json,
@@ -263,9 +306,12 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 Ok(t) => t,
                 Err(diags) => return Ok(report(&diags)),
             };
-            let g = match graph {
-                Some(p) => read_graph(&p)?,
-                None => Graph::default(),
+            let g = match (graph, repo) {
+                (Some(p), _) => read_graph(&p)?,
+                (None, Some(root)) => {
+                    rosetta_extract::extract_repo(&root, None, &t.value.meta.ignore)?.graph
+                }
+                (None, None) => Graph::default(),
             };
             let layers: BTreeSet<String> = layers.into_iter().collect();
             let scope = (!all_layers).then_some(&layers);

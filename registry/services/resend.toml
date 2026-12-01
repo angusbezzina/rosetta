@@ -1,0 +1,10 @@
+id = "resend"
+name = "Resend"
+category = "email"
+docs = "https://resend.com/docs"
+npm = ["resend"]
+pypi = ["resend"]
+crates = ["resend-rs"]
+go = ["github.com/resend/resend-go"]
+env = ["RESEND_"]
+hosts = ["api.resend.com", "smtp.resend.com"]

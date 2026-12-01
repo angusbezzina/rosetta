@@ -1,0 +1,124 @@
+provider = "cloudflare"
+
+# ── Compute ──
+
+[[resource]]
+type = "cloudflare_workers_script"
+kind = "function"
+name = "Workers script"
+
+[[resource]]
+type = "cloudflare_worker_script"
+kind = "function"
+name = "Workers script (legacy name)"
+
+# Serves a built frontend; the frontend package itself is found from code.
+[[resource]]
+type = "cloudflare_pages_project"
+kind = "entry"
+name = "Pages project"
+
+[[resource]]
+type = "cloudflare_workers_route"
+kind = "plumbing"
+name = "Workers route"
+
+[[resource]]
+type = "cloudflare_worker_route"
+kind = "plumbing"
+name = "Workers route (legacy name)"
+
+[[resource]]
+type = "cloudflare_workers_custom_domain"
+kind = "plumbing"
+name = "Workers custom domain"
+
+[[resource]]
+type = "cloudflare_workers_cron_trigger"
+kind = "plumbing"
+name = "Workers cron trigger"
+
+# ── Data ──
+
+[[resource]]
+type = "cloudflare_d1_database"
+kind = "datastore"
+name = "D1 database"
+
+[[resource]]
+type = "cloudflare_workers_kv_namespace"
+kind = "cache"
+name = "Workers KV namespace"
+
+[[resource]]
+type = "cloudflare_r2_bucket"
+kind = "object_storage"
+name = "R2 bucket"
+
+[[resource]]
+type = "cloudflare_queue"
+kind = "queue"
+name = "Queue"
+
+[[resource]]
+type = "cloudflare_hyperdrive_config"
+kind = "plumbing"
+name = "Hyperdrive config"
+
+# ── Entry points ──
+
+[[resource]]
+type = "cloudflare_zone"
+kind = "entry"
+name = "Zone"
+
+[[resource]]
+type = "cloudflare_load_balancer"
+kind = "entry"
+name = "Load balancer"
+
+[[resource]]
+type = "cloudflare_load_balancer_pool"
+kind = "plumbing"
+name = "Load balancer pool"
+
+[[resource]]
+type = "cloudflare_load_balancer_monitor"
+kind = "plumbing"
+name = "Load balancer monitor"
+
+# Rules modify traffic through a zone; the zone is the entry.
+[[resource]]
+type = "cloudflare_ruleset"
+kind = "plumbing"
+name = "Ruleset"
+
+[[resource]]
+type = "cloudflare_record"
+kind = "plumbing"
+name = "DNS record"
+
+[[resource]]
+type = "cloudflare_dns_record"
+kind = "plumbing"
+name = "DNS record"
+
+[[resource]]
+type = "cloudflare_page_rule"
+kind = "plumbing"
+name = "Page rule"
+
+[[resource]]
+type = "cloudflare_zone_settings_override"
+kind = "plumbing"
+name = "Zone settings"
+
+[[resource]]
+type = "cloudflare_tunnel"
+kind = "plumbing"
+name = "Tunnel"
+
+[[resource]]
+type = "cloudflare_access_application"
+kind = "plumbing"
+name = "Access application"

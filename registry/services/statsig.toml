@@ -1,0 +1,8 @@
+id = "statsig"
+name = "Statsig"
+category = "feature-flags"
+docs = "https://docs.statsig.com"
+npm = ["statsig-node", "statsig-js", "@statsig/js-client", "@statsig/react-bindings"]
+pypi = ["statsig"]
+env = ["STATSIG_"]
+hosts = ["api.statsig.com", "statsigapi.net"]

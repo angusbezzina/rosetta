@@ -1,0 +1,8 @@
+id = "huggingface"
+name = "Hugging Face"
+category = "ai"
+docs = "https://huggingface.co/docs"
+npm = ["@huggingface/inference"]
+pypi = ["huggingface-hub"]
+env = ["HF_TOKEN", "HUGGINGFACE_"]
+hosts = ["huggingface.co", "api-inference.huggingface.co"]

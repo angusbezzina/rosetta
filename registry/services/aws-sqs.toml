@@ -1,0 +1,9 @@
+id = "aws-sqs"
+name = "Amazon SQS"
+category = "queue"
+role = "technology"
+kind = "queue"
+docs = "https://docs.aws.amazon.com/sqs"
+npm = ["@aws-sdk/client-sqs"]
+crates = ["aws-sdk-sqs"]
+go = ["github.com/aws/aws-sdk-go-v2/service/sqs"]

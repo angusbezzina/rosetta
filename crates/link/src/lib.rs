@@ -51,12 +51,23 @@ pub struct Merged {
 /// definitions that disagree on kind are reported as conflicts. Stubs only
 /// contribute provenance. Edges with the same `(from, kind, to)` merge.
 pub fn merge(graphs: &[(String, Graph)]) -> Merged {
+    merge_inner(graphs, true)
+}
+
+/// Merge fragments from several extractors over one repo, given as
+/// `(extractor name, fragment)`. Same rules as [`merge`], except that the
+/// name is not recorded as the parts' repo.
+pub fn merge_fragments(fragments: &[(String, Graph)]) -> Merged {
+    merge_inner(fragments, false)
+}
+
+fn merge_inner(graphs: &[(String, Graph)], set_repo: bool) -> Merged {
     let mut nodes: BTreeMap<Id, (String, Node)> = BTreeMap::new();
     let mut conflicts = Vec::new();
     for (repo, g) in graphs {
         for n in &g.nodes {
             let mut n = n.clone();
-            if !n.stub && n.repo.is_none() {
+            if set_repo && !n.stub && n.repo.is_none() {
                 n.repo = Some(repo.clone());
             }
             match nodes.get_mut(&n.id) {
@@ -77,6 +88,16 @@ pub fn merge(graphs: &[(String, Graph)]) -> Merged {
                                 kept: (have_repo.clone(), have.kind.to_string()),
                                 dropped: (repo.clone(), n.kind.to_string()),
                             });
+                        }
+                        if !n.stub {
+                            // Later definitions fill gaps; they never overwrite.
+                            have.path = have.path.take().or(n.path);
+                            have.description = have.description.take().or(n.description);
+                            have.layer = have.layer.take().or(n.layer);
+                            have.fingerprint = have.fingerprint.take().or(n.fingerprint);
+                            for (k, v) in n.attrs {
+                                have.attrs.entry(k).or_insert(v);
+                            }
                         }
                         have.provenance.extend(n.provenance);
                         for m in n.members {

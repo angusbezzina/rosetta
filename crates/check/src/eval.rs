@@ -6,8 +6,8 @@
 //!   (`runs_on` and `owned_by` are excluded: truths record hosting as text).
 //!
 //! A graph node matches a truth node when its ID equals the truth node's
-//! global ID, or its slug equals the truth `id` or one of its `aliases` in the
-//! same family.
+//! global ID, or its slug equals the truth `id` or one of its `aliases`, or
+//! its `path` equals the truth node's `path` (all within the same family).
 
 use crate::truth::Truth;
 use rosetta_ir::{EdgeKind, Graph, Id, Kind};
@@ -81,8 +81,11 @@ pub fn score(graph: &Graph, truth: &Truth, layers: Option<&BTreeSet<String>>) ->
     for g in &graph.nodes {
         for t in &nodes {
             let fam = t.kind.family();
+            let same_path = t.path.is_some() && g.path.is_some() && t.path == g.path;
             let slug_hit = g.id.family() == fam
-                && (g.id.slug() == t.id.get_ref() || t.aliases.iter().any(|a| a == g.id.slug()));
+                && (g.id.slug() == t.id.get_ref()
+                    || t.aliases.iter().any(|a| a == g.id.slug())
+                    || same_path);
             if slug_hit {
                 matched.insert(&g.id, t.id.get_ref());
                 break;
@@ -114,7 +117,15 @@ pub fn score(graph: &Graph, truth: &Truth, layers: Option<&BTreeSet<String>>) ->
         .map(|e| (e.from.get_ref().as_str(), e.kind, e.to.get_ref().as_str()))
         .collect();
     let mut hits = BTreeSet::new();
-    for e in graph.edges.iter().filter(|e| scored(e.kind)) {
+    let graph_in_scope = |l: &Option<String>| match (layers, l) {
+        (None, _) | (Some(_), None) => true,
+        (Some(set), Some(l)) => set.contains(l),
+    };
+    for e in graph
+        .edges
+        .iter()
+        .filter(|e| scored(e.kind) && graph_in_scope(&e.layer))
+    {
         let mapped = matched.get(&e.from).zip(matched.get(&e.to));
         s.edge_precision.total += 1;
         match mapped {

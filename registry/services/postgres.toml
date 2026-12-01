@@ -1,0 +1,14 @@
+# A technology, not a vendor: client libraries tell us a part talks to
+# Postgres, but not whose Postgres. Technologies annotate parts; they never
+# become external nodes on their own.
+id = "postgres"
+name = "PostgreSQL"
+category = "database"
+role = "technology"
+kind = "datastore"
+docs = "https://www.postgresql.org/docs/"
+npm = ["pg", "postgres", "pg-promise"]
+pypi = ["psycopg", "psycopg2", "psycopg2-binary", "asyncpg"]
+crates = ["tokio-postgres", "postgres", "deadpool-postgres"]
+go = ["github.com/jackc/pgx", "github.com/lib/pq"]
+env = ["DATABASE_URL", "POSTGRES_", "PGHOST", "PGUSER", "PGPASSWORD", "PGDATABASE", "PGPORT"]

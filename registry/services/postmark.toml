@@ -1,0 +1,8 @@
+id = "postmark"
+name = "Postmark"
+category = "email"
+docs = "https://postmarkapp.com/developer"
+npm = ["postmark"]
+pypi = ["postmarker"]
+env = ["POSTMARK_"]
+hosts = ["api.postmarkapp.com", "smtp.postmarkapp.com"]

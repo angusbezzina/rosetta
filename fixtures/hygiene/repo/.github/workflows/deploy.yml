@@ -1,0 +1,12 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      # Canary: a token pasted inline into a deploy step.
+      - run: helm upgrade --install notes charts/notes --set apiToken=ROSETTA-CANARY-ci-inline

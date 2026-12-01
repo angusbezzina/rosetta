@@ -1,0 +1,8 @@
+id = "vonage"
+name = "Vonage"
+category = "messaging"
+docs = "https://developer.vonage.com"
+npm = ["@vonage/server-sdk"]
+pypi = ["vonage"]
+env = ["VONAGE_", "NEXMO_"]
+hosts = ["api.nexmo.com", "rest.nexmo.com"]

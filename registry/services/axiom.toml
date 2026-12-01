@@ -1,0 +1,9 @@
+id = "axiom"
+name = "Axiom"
+category = "observability"
+docs = "https://axiom.co/docs"
+npm = ["@axiomhq/js", "next-axiom"]
+pypi = ["axiom-py"]
+go = ["github.com/axiomhq/axiom-go"]
+env = ["AXIOM_"]
+hosts = ["api.axiom.co"]

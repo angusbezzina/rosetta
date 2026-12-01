@@ -1,12 +1,31 @@
 //! Extractors turn a repository into graph IR.
 //!
-//! E1 defines the contract ([`Extractor`], [`run`]) and the identity rules
-//! every extractor uses to mint IDs ([`identity`]). The extractors themselves
-//! arrive with E2.
+//! - [`files::RepoFiles`] lists the repo once, in a fixed order, and is the
+//!   only way extractors read files; it refuses files that hold secrets.
+//! - Each [`Extractor`] returns a [`Fragment`]: parts, edges and
+//!   environments, every one with provenance and `file:line` evidence, plus
+//!   [`Record`]s (entry points, decisions, owners) and [`Warning`]s.
+//! - [`run`] executes extractors in parallel and merges their fragments by
+//!   ID in a fixed order, so two runs on the same input give byte-identical
+//!   output ([`Extraction::to_json`]).
+//!
+//! Identity resolution across sources (a compose service and the package
+//! in its build context) is the linker's job (E3.1), not the extractors'.
 
+pub mod extractors;
+pub mod files;
+pub mod fragment;
 pub mod identity;
+pub mod record;
+pub mod registry;
+pub mod unit;
+
+pub use files::RepoFiles;
+pub use fragment::{At, Fragment, Warning, WarningCode, env_id, line_at, line_of};
+pub use record::{Record, RecordKind};
 
 use rosetta_ir::Graph;
+use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 /// What an extractor gets to look at.
@@ -16,22 +35,30 @@ pub struct Context {
     pub root: PathBuf,
     /// Repo name, recorded on nodes and evidence in multi-repo products.
     pub repo: Option<String>,
-    /// Paths (relative to the root) that must never be read.
-    pub ignore: Vec<String>,
+    /// The repo's files. Read them only through [`RepoFiles::read`].
+    pub files: RepoFiles,
 }
 
 impl Context {
-    pub fn new(root: impl Into<PathBuf>) -> Context {
-        Context {
-            root: root.into(),
-            repo: None,
-            ignore: Vec::new(),
-        }
+    /// List `root`'s files, excluding paths under any `ignore` prefix.
+    pub fn scan(
+        root: impl Into<PathBuf>,
+        repo: Option<String>,
+        ignore: &[String],
+    ) -> std::io::Result<Context> {
+        let root = root.into();
+        let files = RepoFiles::scan(&root, ignore)?;
+        Ok(Context { root, repo, files })
     }
 
     /// Whether `rel` (relative to the root) is excluded.
     pub fn is_ignored(&self, rel: &Path) -> bool {
-        self.ignore.iter().any(|i| rel.starts_with(i))
+        !self.files.contains(&rel.to_string_lossy())
+    }
+
+    /// A fresh fragment for an extractor, carrying this repo's name.
+    pub fn fragment(&self, by: &'static str) -> Fragment {
+        Fragment::new(by, self.repo.clone())
     }
 }
 
@@ -43,30 +70,169 @@ pub enum ExtractError {
     Io(#[from] std::io::Error),
 }
 
-/// One source of facts: npm manifests, Terraform, Kubernetes, and so on.
-pub trait Extractor {
+/// One source of facts: compose files, Terraform, Kubernetes, and so on.
+///
+/// Rules every extractor follows:
+/// - Read files only through `cx.files`; never read a refused file another way.
+/// - Never put a secret value in a node, edge, attr, record or warning.
+///   Env var *names* are fine; values are not.
+/// - Iterate files in `cx.files` order and emit in a fixed order; no
+///   hash-map iteration order in output.
+/// - A file that fails to parse is a [`WarningCode::Unparsed`] warning,
+///   not an error.
+pub trait Extractor: Send + Sync {
     /// Short stable name, recorded in provenance as `by`.
     fn name(&self) -> &'static str;
-    /// Add this extractor's parts and edges to a fragment.
-    fn extract(&self, cx: &Context) -> Result<Graph, ExtractError>;
+    fn extract(&self, cx: &Context) -> Result<Fragment, ExtractError>;
 }
 
-/// Run extractors and concatenate their fragments. Linking and merging the
-/// fragments into one graph is `rosetta-link`'s job.
-pub fn run(cx: &Context, extractors: &[&dyn Extractor]) -> Result<Vec<Graph>, ExtractError> {
-    extractors.iter().map(|e| e.extract(cx)).collect()
+/// The merged output of all extractors.
+#[derive(Debug, Clone, Serialize)]
+pub struct Extraction {
+    pub graph: Graph,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub records: Vec<Record>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<Warning>,
+    /// Kind disagreements between extractors about the same ID.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub conflicts: Vec<String>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ignore_matches_path_prefixes() {
-        let mut cx = Context::new("/repo");
-        cx.ignore = vec![".legacy/atlas.json".into(), "crates/old-atlas".into()];
-        assert!(cx.is_ignored(Path::new("crates/old-atlas/src/lib.rs")));
-        assert!(cx.is_ignored(Path::new(".legacy/atlas.json")));
-        assert!(!cx.is_ignored(Path::new("crates/old-atlas-two/x")));
+impl Extraction {
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("extraction serialises") + "\n"
     }
+}
+
+/// Run extractors in parallel; merge in the order given.
+pub fn run(cx: &Context, extractors: &[&dyn Extractor]) -> Result<Extraction, ExtractError> {
+    let results: Vec<Result<Fragment, ExtractError>> = std::thread::scope(|s| {
+        let handles: Vec<_> = extractors
+            .iter()
+            .map(|e| s.spawn(move || e.extract(cx)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join().unwrap_or_else(|_| {
+                    Err(ExtractError::Failed {
+                        extractor: "?".into(),
+                        message: "panicked".into(),
+                    })
+                })
+            })
+            .collect()
+    });
+    let mut named = Vec::new();
+    let mut records = Vec::new();
+    let mut warnings = Vec::new();
+    for (e, r) in extractors.iter().zip(results) {
+        let f = r?;
+        named.push((e.name().to_string(), f.graph));
+        records.extend(f.records);
+        warnings.extend(f.warnings);
+    }
+    let mut merged = rosetta_link::merge_fragments(&named);
+    // CI steps that deploy a whole platform target its environment; now
+    // that every extractor has said what runs where, point them at parts.
+    extractors::ci::expand_env_deploys(&mut merged.graph);
+    resolve_unit_stubs(&mut merged.graph, &mut records);
+    records.sort();
+    records.dedup();
+    warnings.sort();
+    warnings.dedup();
+    Ok(Extraction {
+        graph: merged.graph,
+        records,
+        warnings,
+        conflicts: merged.conflicts.iter().map(ToString::to_string).collect(),
+    })
+}
+
+/// Settle the stubs extractors leave for code units ([`unit::Unit::stub_in`]):
+/// - a stub whose `path` is exactly one part's path is that part: its edges
+///   move to it (a Lambda's `requirements.txt` and the Terraform function
+///   deployed from that directory);
+/// - any other stub with a path is a library, not a part: each edge from it
+///   becomes a [`RecordKind::Uses`] record, and the stub and its edges go.
+///
+/// Stubs without a path (a CI deploy target no extractor defined) stay.
+pub fn resolve_unit_stubs(g: &mut Graph, records: &mut Vec<Record>) {
+    use std::collections::BTreeMap;
+    let mut rename: BTreeMap<rosetta_ir::Id, rosetta_ir::Id> = BTreeMap::new();
+    let mut library: Vec<rosetta_ir::Id> = Vec::new();
+    for s in g.nodes.iter().filter(|n| n.stub) {
+        let Some(path) = &s.path else { continue };
+        let mut at_path = g
+            .nodes
+            .iter()
+            .filter(|n| !n.stub && n.path.as_ref() == Some(path) && n.repo == s.repo);
+        match (at_path.next(), at_path.next()) {
+            (Some(n), None) => {
+                rename.insert(s.id.clone(), n.id.clone());
+            }
+            _ => library.push(s.id.clone()),
+        }
+    }
+    if rename.is_empty() && library.is_empty() {
+        return;
+    }
+    let mut kept = Vec::new();
+    for mut e in std::mem::take(&mut g.edges) {
+        if library.contains(&e.from) || library.contains(&e.to) {
+            if library.contains(&e.from) {
+                let p = e.provenance.first();
+                let ev = p.and_then(|p| p.evidence.first());
+                records.push(Record {
+                    kind: RecordKind::Uses,
+                    part: Some(e.from.clone()),
+                    name: format!("{} {}", e.kind, e.to),
+                    detail: e.label.clone(),
+                    targets: vec![e.to.clone()],
+                    source: p.map(|p| p.source).unwrap_or(rosetta_ir::Source::Inferred),
+                    by: p.and_then(|p| p.by.clone()).unwrap_or_default(),
+                    evidence: ev.cloned().unwrap_or_else(|| rosetta_ir::Evidence {
+                        file: String::new(),
+                        repo: None,
+                        line: None,
+                        end_line: None,
+                        excerpt: None,
+                    }),
+                });
+            }
+            continue;
+        }
+        if let Some(to) = rename.get(&e.from) {
+            e.from = to.clone();
+        }
+        if let Some(to) = rename.get(&e.to) {
+            e.to = to.clone();
+        }
+        match kept
+            .iter_mut()
+            .find(|k: &&mut rosetta_ir::Edge| k.key() == e.key())
+        {
+            Some(k) => k.provenance.extend(e.provenance),
+            None => kept.push(e),
+        }
+    }
+    g.edges = kept;
+    g.nodes
+        .retain(|n| !rename.contains_key(&n.id) && !library.contains(&n.id));
+    g.canonicalize();
+    records.sort();
+    records.dedup();
+}
+
+/// Run every built-in extractor over a repo.
+pub fn extract_repo(
+    root: &Path,
+    repo: Option<String>,
+    ignore: &[String],
+) -> Result<Extraction, ExtractError> {
+    let cx = Context::scan(root, repo, ignore)?;
+    let all = extractors::all();
+    let refs: Vec<&dyn Extractor> = all.iter().map(|b| b.as_ref()).collect();
+    run(&cx, &refs)
 }

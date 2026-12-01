@@ -1,0 +1,9 @@
+id = "cloudinary"
+name = "Cloudinary"
+category = "media"
+docs = "https://cloudinary.com/documentation"
+npm = ["cloudinary", "next-cloudinary"]
+pypi = ["cloudinary"]
+go = ["github.com/cloudinary/cloudinary-go"]
+env = ["CLOUDINARY_"]
+hosts = ["api.cloudinary.com", "res.cloudinary.com"]
