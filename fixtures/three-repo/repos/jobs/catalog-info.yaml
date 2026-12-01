@@ -1,0 +1,18 @@
+# Backstage catalog for the Inkwell jobs repo. postgres and send-queue are
+# defined in the api repo's catalog.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: send-worker
+  title: Send worker
+  description: Drains the send queue and delivers issues through Postmark.
+  annotations:
+    github.com/project-slug: inkwell/jobs
+spec:
+  type: worker
+  lifecycle: production
+  owner: group:default/inkwell-team
+  system: inkwell
+  dependsOn:
+    - resource:default/postgres
+    - resource:default/send-queue

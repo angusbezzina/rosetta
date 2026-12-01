@@ -20,6 +20,7 @@ pub mod locate;
 pub mod parts;
 pub mod record;
 pub mod registry;
+pub mod unit;
 
 pub use files::RepoFiles;
 pub use fragment::{At, Fragment, Warning, WarningCode, env_id, line_at, line_of};
