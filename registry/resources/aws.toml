@@ -1,0 +1,10 @@
+provider = "aws"
+
+[[resource]]
+type = "aws_db_instance"
+kind = "datastore"
+name = "RDS instance"
+
+[[resource]]
+type = "aws_iam_role"
+kind = "plumbing"

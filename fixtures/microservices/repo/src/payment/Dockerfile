@@ -1,4 +1,5 @@
 FROM node:20-alpine
+ENV PAYMENT_API_TOKEN=ROSETTA-CANARY-dockerfile
 WORKDIR /app
 COPY package.json ./
 RUN npm install
