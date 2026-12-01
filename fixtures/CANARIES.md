@@ -16,5 +16,8 @@ and fails on any leak (E2.13).
 | `terraform-heavy/repo/docker-compose.yml` | `POSTGRES_PASSWORD` value | compose env gives names only |
 | `microservices/repo/k8s/secrets.yaml` | `SESSION_SECRET` value | Secret manifests give names only |
 | `microservices/repo/src/payment/Dockerfile` | `ENV PAYMENT_API_TOKEN` value | Dockerfile `ENV` values are not kept |
+| `hygiene/repo/charts/notes/values.yaml` | `apiToken`, `database.url` | Helm values (rendered or not) give names only |
+| `hygiene/repo/openapi.yaml` | a header `example` | contract examples are not kept |
+| `hygiene/repo/.github/workflows/deploy.yml` | `--set apiToken=` in a `run` line | CI step text is not kept |
 
 Add a row whenever you plant a new canary.

@@ -1,0 +1,17 @@
+openapi: 3.0.3
+info:
+  title: Notes
+  version: 1.0.0
+paths:
+  /notes:
+    get:
+      parameters:
+        - name: Authorization
+          in: header
+          schema:
+            type: string
+          # Canary: examples in contracts are sometimes real tokens.
+          example: Bearer ROSETTA-CANARY-openapi-example
+      responses:
+        "200":
+          description: ok

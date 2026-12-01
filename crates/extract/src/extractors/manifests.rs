@@ -256,12 +256,13 @@ struct Uses {
     dead: Option<At>,
 }
 
-struct UnitSources {
+/// A unit's source files, for import and liveness checks.
+pub(crate) struct UnitSources {
     files: Vec<(String, String)>,
 }
 
 impl UnitSources {
-    fn load(cx: &Context, unit: &Unit, units: &[String]) -> UnitSources {
+    pub(crate) fn load(cx: &Context, unit: &Unit, units: &[String]) -> UnitSources {
         let files = cx
             .files
             .all()
@@ -283,7 +284,9 @@ impl UnitSources {
         UnitSources { files }
     }
 
-    fn is_dead(&self, unit: &Unit, rel: &str) -> bool {
+    /// Whether a file is dead code: under `legacy/` and the like, or a JS/TS
+    /// file nothing imports that no framework loads by name.
+    pub(crate) fn is_dead(&self, unit: &Unit, rel: &str) -> bool {
         let r = rel.strip_prefix(&format!("{}/", unit.dir)).unwrap_or(rel);
         if segments(r).any(|s| DEAD_SEGMENTS.contains(&s)) {
             return true;
@@ -448,7 +451,7 @@ impl Extractor for Manifests {
             if drawn.is_empty() && tech.is_empty() {
                 continue;
             }
-            let node = unit.add_to(&mut f);
+            let node = unit.stub_in(&mut f);
             if !tech.is_empty() {
                 node.attrs.insert(
                     "technologies".into(),

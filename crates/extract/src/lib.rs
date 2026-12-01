@@ -133,7 +133,11 @@ pub fn run(cx: &Context, extractors: &[&dyn Extractor]) -> Result<Extraction, Ex
         records.extend(f.records);
         warnings.extend(f.warnings);
     }
-    let merged = rosetta_link::merge_fragments(&named);
+    let mut merged = rosetta_link::merge_fragments(&named);
+    // CI steps that deploy a whole platform target its environment; now
+    // that every extractor has said what runs where, point them at parts.
+    extractors::ci::expand_env_deploys(&mut merged.graph);
+    resolve_unit_stubs(&mut merged.graph, &mut records);
     records.sort();
     records.dedup();
     warnings.sort();
@@ -144,6 +148,81 @@ pub fn run(cx: &Context, extractors: &[&dyn Extractor]) -> Result<Extraction, Ex
         warnings,
         conflicts: merged.conflicts.iter().map(ToString::to_string).collect(),
     })
+}
+
+/// Settle the stubs extractors leave for code units ([`unit::Unit::stub_in`]):
+/// - a stub whose `path` is exactly one part's path is that part: its edges
+///   move to it (a Lambda's `requirements.txt` and the Terraform function
+///   deployed from that directory);
+/// - any other stub with a path is a library, not a part: each edge from it
+///   becomes a [`RecordKind::Uses`] record, and the stub and its edges go.
+///
+/// Stubs without a path (a CI deploy target no extractor defined) stay.
+pub fn resolve_unit_stubs(g: &mut Graph, records: &mut Vec<Record>) {
+    use std::collections::BTreeMap;
+    let mut rename: BTreeMap<rosetta_ir::Id, rosetta_ir::Id> = BTreeMap::new();
+    let mut library: Vec<rosetta_ir::Id> = Vec::new();
+    for s in g.nodes.iter().filter(|n| n.stub) {
+        let Some(path) = &s.path else { continue };
+        let mut at_path = g
+            .nodes
+            .iter()
+            .filter(|n| !n.stub && n.path.as_ref() == Some(path) && n.repo == s.repo);
+        match (at_path.next(), at_path.next()) {
+            (Some(n), None) => {
+                rename.insert(s.id.clone(), n.id.clone());
+            }
+            _ => library.push(s.id.clone()),
+        }
+    }
+    if rename.is_empty() && library.is_empty() {
+        return;
+    }
+    let mut kept = Vec::new();
+    for mut e in std::mem::take(&mut g.edges) {
+        if library.contains(&e.from) || library.contains(&e.to) {
+            if library.contains(&e.from) {
+                let p = e.provenance.first();
+                let ev = p.and_then(|p| p.evidence.first());
+                records.push(Record {
+                    kind: RecordKind::Uses,
+                    part: Some(e.from.clone()),
+                    name: format!("{} {}", e.kind, e.to),
+                    detail: e.label.clone(),
+                    targets: vec![e.to.clone()],
+                    source: p.map(|p| p.source).unwrap_or(rosetta_ir::Source::Inferred),
+                    by: p.and_then(|p| p.by.clone()).unwrap_or_default(),
+                    evidence: ev.cloned().unwrap_or_else(|| rosetta_ir::Evidence {
+                        file: String::new(),
+                        repo: None,
+                        line: None,
+                        end_line: None,
+                        excerpt: None,
+                    }),
+                });
+            }
+            continue;
+        }
+        if let Some(to) = rename.get(&e.from) {
+            e.from = to.clone();
+        }
+        if let Some(to) = rename.get(&e.to) {
+            e.to = to.clone();
+        }
+        match kept
+            .iter_mut()
+            .find(|k: &&mut rosetta_ir::Edge| k.key() == e.key())
+        {
+            Some(k) => k.provenance.extend(e.provenance),
+            None => kept.push(e),
+        }
+    }
+    g.edges = kept;
+    g.nodes
+        .retain(|n| !rename.contains_key(&n.id) && !library.contains(&n.id));
+    g.canonicalize();
+    records.sort();
+    records.dedup();
 }
 
 /// Run every built-in extractor over a repo.

@@ -24,6 +24,10 @@ const SKIP_DIRS: &[&str] = &[
     "__pycache__",
     ".turbo",
     ".cache",
+    // Test data: sample repos and golden files, not the product.
+    "fixtures",
+    "testdata",
+    "__fixtures__",
 ];
 
 /// Files larger than this are listed but not read.

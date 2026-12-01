@@ -3,8 +3,8 @@
 #   scripts/eval-private.sh <truth.toml> <repo dir>
 # Example: scripts/eval-private.sh ~/Development/virgil/.rosetta/truth.toml ~/Development/virgil
 #
-# Until extractors land (E2) this validates the truth and prints the empty-
-# graph baseline. Output is scores and part names only: never file contents.
+# Validates the truth, then extracts the repo and scores the result.
+# Output is scores and part names only: never file contents.
 set -eu
 truth=$1
 repo=$2
@@ -15,6 +15,6 @@ bin=target/release/rosetta
 $bin truth check "$truth"
 ROSETTA_PRIVATE_TRUTH=$truth cargo test --quiet -p rosetta-check --test fixtures private_truth_when_available
 echo "default layers:"
-$bin eval --truth "$truth"
+$bin eval --truth "$truth" --repo "$repo"
 echo "all layers:"
-$bin eval --truth "$truth" --all-layers
+$bin eval --truth "$truth" --repo "$repo" --all-layers

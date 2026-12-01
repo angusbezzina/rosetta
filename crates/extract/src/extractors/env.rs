@@ -12,18 +12,24 @@
 //!   `os.Getenv("NAME")`, `env::var("NAME")`, attached to the unit the file
 //!   belongs to. Test and mock files are skipped.
 //!
+//! Code that reads a vendor's variables (`POSTMARK_SERVER_TOKEN`) also gets
+//! an inferred `calls` edge to that vendor, unless the file is dead code
+//! (see the manifest scanner): HTTP clients need no SDK to show up.
+//!
 //! Kubernetes `env:` names are recorded by the Kubernetes extractor, which
 //! knows the workload. Records never hold a value; the regexes capture
 //! names only.
 
 use crate::extractors::compose::{is_compose_file, kind_for_image};
+use crate::extractors::manifests::UnitSources;
 use crate::files::{is_secret_path, parent};
-use crate::registry::Registry;
+use crate::registry::{Registry, Role, Service};
 use crate::unit::{Unit, owner_of, unit_of, units};
 use crate::{At, Context, ExtractError, Extractor, Fragment, RecordKind, WarningCode, line_at};
 use regex::Regex;
-use rosetta_ir::{Id, Kind, Source};
+use rosetta_ir::{EdgeKind, Id, Kind, Source};
 use serde_yaml_ng::Value;
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 pub struct Env;
@@ -75,6 +81,8 @@ impl Extractor for Env {
         let mut f = cx.fragment(self.name());
         let reg = Registry::get();
         let all_units = units(cx);
+        let unit_dirs: Vec<String> = all_units.iter().map(|u| u.dir.clone()).collect();
+        let mut live: BTreeMap<String, UnitSources> = BTreeMap::new();
         let record = |f: &mut Fragment, part: Option<&Id>, name: &str, at: &At| {
             f.record(
                 RecordKind::Config,
@@ -163,17 +171,43 @@ impl Extractor for Env {
             if !(src.contains("env") || src.contains("Getenv") || src.contains("environ")) {
                 continue;
             }
-            let part = unit_of(&all_units, rel).map(|u| u.id.clone());
+            let unit = unit_of(&all_units, rel);
+            let part = unit.map(|u| u.id.clone());
+            let mut vendors: Vec<(&Service, At)> = Vec::new();
             for c in CODE_READ.captures_iter(&src) {
                 let Some(m) = c.iter().skip(1).flatten().next() else {
                     continue;
                 };
-                record(
-                    &mut f,
-                    part.as_ref(),
-                    m.as_str(),
-                    &At::new(rel, Some(line_at(&src, m.start()))),
-                );
+                let at = At::new(rel, Some(line_at(&src, m.start())));
+                record(&mut f, part.as_ref(), m.as_str(), &at);
+                if let Some(s) = reg.for_env(m.as_str()).filter(|s| s.role == Role::Vendor)
+                    && !vendors.iter().any(|(v, _)| v.id == s.id)
+                {
+                    vendors.push((s, at));
+                }
+            }
+            // Code that reads a vendor's env vars talks to that vendor,
+            // unless the code is dead.
+            let Some(unit) = unit else { continue };
+            if vendors.is_empty() {
+                continue;
+            }
+            let sources = live
+                .entry(unit.dir.clone())
+                .or_insert_with(|| UnitSources::load(cx, unit, &unit_dirs));
+            if sources.is_dead(unit, rel) {
+                continue;
+            }
+            unit.stub_in(&mut f);
+            for (s, at) in vendors {
+                let kind = s.kind.unwrap_or(Kind::External);
+                let Some(ext) = Id::from_name(kind.family(), &s.id) else {
+                    continue;
+                };
+                f.node(ext.clone(), kind, &s.name, Source::Inferred, &at)
+                    .attrs
+                    .insert("category".into(), s.category.clone());
+                f.edge(&unit.id, EdgeKind::Calls, &ext, Source::Inferred, &at);
             }
         }
         Ok(f)
@@ -247,5 +281,28 @@ mod tests {
                 .any(|(_, n, _)| *n == "SENDGRID_API_KEY" || *n == "LEAKED" || *n == "TEST_ONLY")
         );
         assert!(!format!("{f:?}").contains("canary-value"));
+    }
+
+    #[test]
+    fn vendor_env_reads_in_live_code_only() {
+        let (_t, cx) = cx(&[
+            ("jobs/pyproject.toml", "[project]\nname = \"jobs\"\n"),
+            (
+                "jobs/worker/email.py",
+                "import os\nTOKEN = os.environ.get(\"POSTMARK_SERVER_TOKEN\")\n",
+            ),
+            (
+                "jobs/legacy/smtp.py",
+                "import os\nos.getenv(\"SENDGRID_API_KEY\")\n",
+            ),
+        ]);
+        let f = Env.extract(&cx).unwrap();
+        let edges: Vec<String> = f
+            .graph
+            .edges
+            .iter()
+            .map(|e| format!("{} {} {}", e.from, e.kind, e.to))
+            .collect();
+        assert_eq!(edges, ["svc:jobs calls ext:postmark"]);
     }
 }

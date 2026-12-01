@@ -14,7 +14,9 @@
 //!   certificates, log groups...) folds in and is listed in `members`.
 //!   A module whose own resources are all plumbing contributes nothing
 //!   itself; its nested module calls are visited the same way.
-//! - A resource in a root becomes a part named after the resource.
+//! - A resource in a root becomes a part named by the cloud name its `name`
+//!   (or `bucket`, `function_name`...) argument declares, with `${...}`
+//!   placeholders removed, else by its Terraform label.
 //! - A runtime's code path comes from a string argument that names a
 //!   directory holding a code unit (`source_dir = "${path.root}/../fn"`).
 //!
@@ -32,7 +34,7 @@
 
 use crate::files::{join, parent};
 use crate::registry::Registry;
-use crate::unit::unit_at;
+use crate::unit::{literal_part, unit_at};
 use crate::{At, Context, ExtractError, Extractor, Fragment, WarningCode, env_id, line_of};
 use hcl::{Body, Expression, TemplateExpr};
 use rosetta_ir::{EdgeKind, Id, Kind, Source};
@@ -122,6 +124,49 @@ fn disabled(body: &Body) -> bool {
             Expression::Object(o) => o.is_empty(),
             _ => false,
         })
+}
+
+/// Arguments that hold the name a resource is created with in the cloud.
+const NAME_ARGS: &[&str] = &[
+    "name",
+    "bucket",
+    "function_name",
+    "queue_name",
+    "topic_name",
+    "table_name",
+    "identifier",
+    "cluster_identifier",
+    "replication_group_id",
+    "domain_name",
+];
+
+/// Whether a directory name names a deployment stage.
+fn is_stage(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    [
+        "prod",
+        "production",
+        "prd",
+        "live",
+        "staging",
+        "stage",
+        "stg",
+        "dev",
+        "development",
+        "test",
+        "testing",
+        "qa",
+        "uat",
+        "preview",
+        "sandbox",
+        "demo",
+        "preprod",
+        "nonprod",
+    ]
+    .contains(&n.as_str())
+        || n.starts_with("prod-")
+        || n.starts_with("staging-")
+        || n.starts_with("dev-")
 }
 
 fn is_runtime(k: Kind) -> bool {
@@ -236,6 +281,10 @@ impl<'a> Walk<'a> {
         let mut members = BTreeSet::new();
         let mut code_dir = None;
         let mut calls: Vec<(String, String, At, Option<String>)> = Vec::new();
+        // (kind, resource name) -> (address, body text), to fold DLQs and the like.
+        let mut bodies: BTreeMap<(Kind, String), (String, String)> = BTreeMap::new();
+        // (kind, resource name) -> the cloud name its `name` argument declares.
+        let mut declared: BTreeMap<(Kind, String), String> = BTreeMap::new();
         let mut providers = Vec::new();
         for file in &d.files {
             for b in file.body.blocks() {
@@ -261,6 +310,21 @@ impl<'a> Walk<'a> {
                         match self.reg.resource(ty) {
                             Some(r) => {
                                 if let Some(k) = r.part_kind() {
+                                    if let Some(n) = NAME_ARGS
+                                        .iter()
+                                        .find_map(|a| attr(b.body(), a).and_then(text))
+                                        .map(literal_part)
+                                        .filter(|n| !n.is_empty())
+                                    {
+                                        declared.insert((k, rname.to_string()), n);
+                                    }
+                                    bodies.insert(
+                                        (k, rname.to_string()),
+                                        (
+                                            format!("{ty}.{rname}"),
+                                            hcl::to_string(b.body()).unwrap_or_default(),
+                                        ),
+                                    );
                                     own.push((k, rname.to_string(), at));
                                 }
                             }
@@ -338,14 +402,36 @@ impl<'a> Walk<'a> {
         let mut out = Vec::new();
         own.sort_by_key(|(k, n, _)| (rank(*k), n.clone()));
         if depth == 0 {
-            // In a root, each part-making resource is its own part.
-            for (k, rname, at) in &own {
-                let addr = members
+            // In a root, each part-making resource is its own part, except
+            // one another resource of the same kind references (a queue's
+            // dead-letter queue): that one folds into the referrer.
+            let folds_into = |k: Kind, rname: &str| -> Option<String> {
+                let (addr, _) = bodies.get(&(k, rname.to_string()))?;
+                let needle = format!("{addr}.");
+                bodies
                     .iter()
-                    .find(|m| m.rsplit('.').next() == Some(rname.as_str()))
-                    .cloned();
+                    .find(|((k2, n2), (_, text))| *k2 == k && n2 != rname && text.contains(&needle))
+                    .map(|((_, n2), _)| n2.clone())
+            };
+            let mut folded: BTreeMap<String, Vec<String>> = BTreeMap::new();
+            for (k, rname, _) in &own {
+                if let Some(owner) = folds_into(*k, rname) {
+                    let addr = bodies[&(*k, rname.clone())].0.clone();
+                    folded.entry(owner).or_default().push(addr);
+                }
+            }
+            for (k, rname, at) in &own {
+                if folds_into(*k, rname).is_some() {
+                    continue;
+                }
+                let addr = bodies.get(&(*k, rname.clone())).map(|(a, _)| a.clone());
+                let mut members: BTreeSet<String> = addr.into_iter().collect();
+                members.extend(folded.get(rname).cloned().unwrap_or_default());
                 out.push(Found {
-                    name: rname.clone(),
+                    name: declared
+                        .get(&(*k, rname.clone()))
+                        .cloned()
+                        .unwrap_or_else(|| rname.clone()),
                     kind: *k,
                     at: at.clone(),
                     module_dir: dir.to_string(),
@@ -354,7 +440,7 @@ impl<'a> Walk<'a> {
                     } else {
                         None
                     },
-                    members: addr.into_iter().collect(),
+                    members,
                 });
             }
         } else if let Some((top, _, top_at)) = own.first().cloned() {
@@ -644,7 +730,7 @@ impl Extractor for Terraform {
         }
 
         for root in &live_roots {
-            let stage = root.rsplit('/').next().filter(|s| !s.is_empty());
+            let stage = root.rsplit('/').next().filter(|s| is_stage(s));
             let d = &w.dirs[root];
             let reg = region(cx, root, d);
             let provider = reg.as_ref().map(|(p, _)| p.clone());
@@ -874,8 +960,8 @@ resource "aws_frobnicator" "x" {}
                 "ext:terraform",
                 "store:db",
                 "store:jobs-queue",
+                "store:acme-uploads",
                 "store:tf-state",
-                "store:uploads",
             ])
         );
         let db = f
@@ -912,7 +998,7 @@ resource "aws_frobnicator" "x" {}
             ),
             (
                 "infra/staging/main.tf",
-                "resource \"aws_sqs_queue\" \"events\" {}\n",
+                "resource \"aws_sqs_queue\" \"events_dlq\" {}\nresource \"aws_sqs_queue\" \"events\" {\n  redrive_policy = jsonencode({ deadLetterTargetArn = aws_sqs_queue.events_dlq.arn })\n}\n",
             ),
             (
                 "infra/prod/main.tf",
@@ -926,6 +1012,17 @@ resource "aws_frobnicator" "x" {}
         let f = Terraform.extract(&cx).unwrap();
         let envs: Vec<&str> = f.graph.environments.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(envs, ["env:terraform-staging"]);
+        let queues: Vec<&rosetta_ir::Node> = f
+            .graph
+            .nodes
+            .iter()
+            .filter(|n| n.kind == Kind::Queue)
+            .collect();
+        assert_eq!(queues.len(), 1, "the DLQ folds into its queue");
+        assert_eq!(
+            queues[0].members,
+            ["aws_sqs_queue.events", "aws_sqs_queue.events_dlq"]
+        );
         assert!(!f.graph.nodes.iter().any(|n| n.id.as_str() == "svc:poller"));
         assert_eq!(
             f.warnings

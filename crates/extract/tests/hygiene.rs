@@ -12,6 +12,9 @@ fn canaries_are_planted() {
         "small-product/repo/.env.local",
         "terraform-heavy/repo/infra/envs/staging/terraform.tfstate",
         "microservices/repo/k8s/secrets.yaml",
+        "hygiene/repo/charts/notes/values.yaml",
+        "hygiene/repo/openapi.yaml",
+        "hygiene/repo/.github/workflows/deploy.yml",
     ];
     for p in planted {
         let s = std::fs::read_to_string(common::fixtures().join(p)).unwrap();

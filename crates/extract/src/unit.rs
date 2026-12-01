@@ -76,6 +76,17 @@ impl Unit {
     }
 }
 
+impl Unit {
+    /// Reference this unit from a fragment without claiming it is a part:
+    /// a stub with its path. After merging, [`crate::resolve_unit_stubs`]
+    /// joins it to the part at that path, or turns its edges into records.
+    pub fn stub_in<'f>(&self, f: &'f mut Fragment) -> &'f mut rosetta_ir::Node {
+        let node = self.add_to(f);
+        node.stub = true;
+        node
+    }
+}
+
 /// `dir/name`, or `name` at the root.
 pub fn in_dir(dir: &str, name: &str) -> String {
     if dir.is_empty() {

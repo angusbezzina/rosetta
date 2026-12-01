@@ -23,6 +23,10 @@ pub enum RecordKind {
     Decision,
     /// A config or env var name (never its value) with no owning part.
     Config,
+    /// A code unit that is not a part (a library) uses another part, such
+    /// as a vendor SDK. `part` is the unit, `targets` what it uses. The
+    /// linker (E3.1) attributes it to the parts that ship the unit.
+    Uses,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]

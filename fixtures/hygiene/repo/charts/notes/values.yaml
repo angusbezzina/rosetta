@@ -1,0 +1,5 @@
+image: registry.example.com/notes:1.0.0
+# Canary: Helm values hold secrets in many real charts.
+apiToken: ROSETTA-CANARY-helm-values
+database:
+  url: postgres://notes:ROSETTA-CANARY-helm-dsn@db.internal:5432/notes

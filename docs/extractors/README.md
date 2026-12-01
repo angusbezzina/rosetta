@@ -38,14 +38,14 @@ Extractors record `path` and `attrs` so the linker can do that.
 
 | Extractor | Reads | Doc |
 |---|---|---|
-| `terraform` | `*.tf`, `*.tfvars` (non-sensitive), plan JSON | [terraform.md](terraform.md) |
+| `terraform` | `*.tf`; `*.tfvars` for the region variable only | [terraform.md](terraform.md) |
 | `kubernetes` | manifests, Kustomize, Helm | [kubernetes.md](kubernetes.md) |
 | `compose` | `compose.yaml`, `docker-compose*.yml` | below |
 | `platform` | Vercel, Fly, Netlify, Cloudflare, Render, Serverless, Firebase, Supabase, Procfile | [platform.md](platform.md) |
 | `dockerfile` | `Dockerfile`, `Containerfile` | below |
 | `manifests` | `package.json`, `Cargo.toml`, `pyproject.toml`, `requirements*.txt`, `go.mod` | [manifests.md](manifests.md) |
 | `contracts` | OpenAPI, protobuf, GraphQL, AsyncAPI | [contracts.md](contracts.md) |
-| `env` | `.env.example`, compose and Kubernetes env names, env schemas | [env.md](env.md) |
+| `env` | `.env.example` and friends, compose env, env reads in code (names only) | [env.md](env.md) |
 | `ci` | GitHub Actions deploy steps | [ci.md](ci.md) |
 | `importers` | Backstage `catalog-info.yaml`, ADRs | [importers.md](importers.md) |
 | `code` | modules and entry points, lightly | [code.md](code.md) |
@@ -63,8 +63,10 @@ Extractors record `path` and `attrs` so the linker can do that.
 
 ### dockerfile
 
-- Each Dockerfile marks a container's code root.
-- Its ID comes from the name declared by a manifest beside it, falling back
-  to a content hash.
+- Each directory with a Dockerfile is one part: the container's code root.
+- Its ID follows the shared unit rules (`crates/extract/src/unit.rs`): the
+  name declared by a manifest beside it, falling back to a content hash.
+  Every extractor that attaches facts to "the part this file belongs to"
+  uses the same rules, so their IDs agree.
 - The final stage's base image and the `EXPOSE`d ports are kept as attrs.
   `ENV` and `ARG` values are never kept.
