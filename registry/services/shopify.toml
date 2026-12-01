@@ -1,0 +1,8 @@
+id = "shopify"
+name = "Shopify"
+category = "commerce"
+docs = "https://shopify.dev/docs"
+npm = ["@shopify/shopify-api", "@shopify/hydrogen", "@shopify/storefront-api-client"]
+pypi = ["ShopifyAPI"]
+env = ["SHOPIFY_"]
+hosts = ["*.myshopify.com"]

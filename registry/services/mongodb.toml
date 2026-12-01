@@ -1,0 +1,11 @@
+id = "mongodb"
+name = "MongoDB"
+category = "database"
+role = "technology"
+kind = "datastore"
+docs = "https://www.mongodb.com/docs/"
+npm = ["mongodb", "mongoose"]
+pypi = ["pymongo", "motor"]
+crates = ["mongodb"]
+go = ["go.mongodb.org/mongo-driver"]
+env = ["MONGODB_", "MONGO_"]

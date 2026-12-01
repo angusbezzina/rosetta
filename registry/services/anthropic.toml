@@ -1,0 +1,9 @@
+id = "anthropic"
+name = "Anthropic"
+category = "ai"
+docs = "https://docs.anthropic.com"
+npm = ["@anthropic-ai/sdk", "@ai-sdk/anthropic", "@langchain/anthropic"]
+pypi = ["anthropic", "langchain-anthropic"]
+go = ["github.com/anthropics/anthropic-sdk-go"]
+env = ["ANTHROPIC_"]
+hosts = ["api.anthropic.com"]

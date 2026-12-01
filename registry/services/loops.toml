@@ -1,0 +1,7 @@
+id = "loops"
+name = "Loops"
+category = "email"
+docs = "https://loops.so/docs"
+npm = ["loops"]
+env = ["LOOPS_"]
+hosts = ["app.loops.so"]

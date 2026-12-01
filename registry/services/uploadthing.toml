@@ -1,0 +1,8 @@
+id = "uploadthing"
+name = "UploadThing"
+category = "storage"
+kind = "object_storage"
+docs = "https://docs.uploadthing.com"
+npm = ["uploadthing", "@uploadthing/react"]
+env = ["UPLOADTHING_"]
+hosts = ["utfs.io", "*.ufs.sh"]

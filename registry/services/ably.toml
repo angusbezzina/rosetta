@@ -1,0 +1,9 @@
+id = "ably"
+name = "Ably"
+category = "realtime"
+docs = "https://ably.com/docs"
+npm = ["ably"]
+pypi = ["ably"]
+go = ["github.com/ably/ably-go"]
+env = ["ABLY_"]
+hosts = ["*.ably.io"]

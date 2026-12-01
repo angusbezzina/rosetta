@@ -1,0 +1,7 @@
+id = "supabase-storage"
+name = "Supabase Storage"
+category = "storage"
+kind = "object_storage"
+docs = "https://supabase.com/docs/guides/storage"
+npm = ["@supabase/storage-js"]
+pypi = ["storage3", "supabase-storage"]

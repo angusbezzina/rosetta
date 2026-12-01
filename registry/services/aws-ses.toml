@@ -1,0 +1,8 @@
+# Amazon SES is drawn as an external email service, like any other email vendor.
+id = "aws-ses"
+name = "Amazon SES"
+category = "email"
+docs = "https://docs.aws.amazon.com/ses"
+npm = ["@aws-sdk/client-ses", "@aws-sdk/client-sesv2"]
+crates = ["aws-sdk-ses", "aws-sdk-sesv2"]
+go = ["github.com/aws/aws-sdk-go-v2/service/ses", "github.com/aws/aws-sdk-go-v2/service/sesv2"]

@@ -1,0 +1,10 @@
+id = "azure-sdk"
+name = "Azure SDK"
+category = "cloud-sdk"
+role = "technology"
+docs = "https://learn.microsoft.com/azure/developer/"
+npm = ["@azure/*"]
+pypi = ["azure-*"]
+crates = ["azure_core"]
+go = ["github.com/Azure/azure-sdk-for-go"]
+env = ["AZURE_"]

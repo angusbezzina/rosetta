@@ -1,0 +1,8 @@
+id = "hubspot"
+name = "HubSpot"
+category = "crm"
+docs = "https://developers.hubspot.com/docs"
+npm = ["@hubspot/api-client"]
+pypi = ["hubspot-api-client"]
+env = ["HUBSPOT_"]
+hosts = ["api.hubapi.com"]

@@ -1,0 +1,10 @@
+id = "discord"
+name = "Discord"
+category = "messaging"
+docs = "https://discord.com/developers/docs"
+npm = ["discord.js"]
+pypi = ["discord.py"]
+crates = ["serenity", "twilight-http"]
+go = ["github.com/bwmarrin/discordgo"]
+env = ["DISCORD_"]
+hosts = ["discord.com", "discordapp.com"]

@@ -1,0 +1,9 @@
+id = "adyen"
+name = "Adyen"
+category = "payments"
+docs = "https://docs.adyen.com"
+npm = ["@adyen/api-library", "@adyen/adyen-web"]
+pypi = ["Adyen"]
+go = ["github.com/adyen/adyen-go-api-library"]
+env = ["ADYEN_"]
+hosts = ["*.adyen.com", "*.adyenpayments.com"]

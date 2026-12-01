@@ -1,0 +1,11 @@
+id = "elasticsearch"
+name = "Elasticsearch"
+category = "search"
+role = "technology"
+kind = "datastore"
+docs = "https://www.elastic.co/docs"
+npm = ["@elastic/elasticsearch"]
+pypi = ["elasticsearch"]
+crates = ["elasticsearch"]
+go = ["github.com/elastic/go-elasticsearch"]
+env = ["ELASTICSEARCH_"]

@@ -1,0 +1,7 @@
+id = "novu"
+name = "Novu"
+category = "notifications"
+docs = "https://docs.novu.co"
+npm = ["@novu/node", "@novu/api"]
+env = ["NOVU_"]
+hosts = ["api.novu.co"]

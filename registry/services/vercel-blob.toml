@@ -1,0 +1,8 @@
+id = "vercel-blob"
+name = "Vercel Blob"
+category = "storage"
+kind = "object_storage"
+docs = "https://vercel.com/docs/storage/vercel-blob"
+npm = ["@vercel/blob"]
+env = ["BLOB_READ_WRITE_TOKEN"]
+hosts = ["*.blob.vercel-storage.com"]

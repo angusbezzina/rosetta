@@ -1,0 +1,9 @@
+id = "qstash"
+name = "Upstash QStash"
+category = "queue"
+kind = "queue"
+docs = "https://upstash.com/docs/qstash"
+npm = ["@upstash/qstash"]
+pypi = ["qstash"]
+env = ["QSTASH_"]
+hosts = ["qstash.upstash.io"]

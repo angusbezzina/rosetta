@@ -1,0 +1,10 @@
+id = "honeycomb"
+name = "Honeycomb"
+category = "observability"
+docs = "https://docs.honeycomb.io"
+npm = ["@honeycombio/opentelemetry-node", "@honeycombio/opentelemetry-web", "libhoney"]
+pypi = ["libhoney", "honeycomb-beeline"]
+go = ["github.com/honeycombio/libhoney-go", "github.com/honeycombio/beeline-go", "github.com/honeycombio/otel-config-go"]
+env = ["HONEYCOMB_"]
+hosts = ["api.honeycomb.io", "api.eu1.honeycomb.io"]
+terraform = ["honeycombio"]

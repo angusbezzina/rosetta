@@ -1,0 +1,9 @@
+id = "bugsnag"
+name = "Bugsnag"
+category = "observability"
+docs = "https://docs.bugsnag.com"
+npm = ["@bugsnag/js", "@bugsnag/node", "@bugsnag/plugin-react"]
+pypi = ["bugsnag"]
+go = ["github.com/bugsnag/bugsnag-go"]
+env = ["BUGSNAG_"]
+hosts = ["notify.bugsnag.com", "sessions.bugsnag.com"]

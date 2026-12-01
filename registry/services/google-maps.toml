@@ -1,0 +1,9 @@
+id = "google-maps"
+name = "Google Maps Platform"
+category = "maps"
+docs = "https://developers.google.com/maps"
+npm = ["@googlemaps/google-maps-services-js", "@googlemaps/js-api-loader", "@react-google-maps/api", "@vis.gl/react-google-maps"]
+pypi = ["googlemaps"]
+go = ["googlemaps.github.io/maps"]
+env = ["GOOGLE_MAPS_"]
+hosts = ["maps.googleapis.com"]

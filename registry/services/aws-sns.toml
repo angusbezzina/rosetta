@@ -1,0 +1,9 @@
+id = "aws-sns"
+name = "Amazon SNS"
+category = "queue"
+role = "technology"
+kind = "queue"
+docs = "https://docs.aws.amazon.com/sns"
+npm = ["@aws-sdk/client-sns"]
+crates = ["aws-sdk-sns"]
+go = ["github.com/aws/aws-sdk-go-v2/service/sns"]

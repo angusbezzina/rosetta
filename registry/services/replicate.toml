@@ -1,0 +1,9 @@
+id = "replicate"
+name = "Replicate"
+category = "ai"
+docs = "https://replicate.com/docs"
+npm = ["replicate"]
+pypi = ["replicate"]
+go = ["github.com/replicate/replicate-go"]
+env = ["REPLICATE_"]
+hosts = ["api.replicate.com"]

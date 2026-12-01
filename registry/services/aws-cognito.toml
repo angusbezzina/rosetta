@@ -1,0 +1,8 @@
+id = "aws-cognito"
+name = "Amazon Cognito"
+category = "auth"
+docs = "https://docs.aws.amazon.com/cognito"
+npm = ["@aws-sdk/client-cognito-identity-provider", "amazon-cognito-identity-js"]
+crates = ["aws-sdk-cognitoidentityprovider"]
+go = ["github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"]
+env = ["COGNITO_"]

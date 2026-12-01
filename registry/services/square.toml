@@ -1,0 +1,8 @@
+id = "square"
+name = "Square"
+category = "payments"
+docs = "https://developer.squareup.com"
+npm = ["square"]
+pypi = ["squareup"]
+env = ["SQUARE_"]
+hosts = ["connect.squareup.com", "connect.squareupsandbox.com"]

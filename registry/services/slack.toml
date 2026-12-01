@@ -1,0 +1,9 @@
+id = "slack"
+name = "Slack"
+category = "messaging"
+docs = "https://api.slack.com"
+npm = ["@slack/web-api", "@slack/bolt", "@slack/webhook"]
+pypi = ["slack-sdk", "slack-bolt", "slackclient"]
+go = ["github.com/slack-go/slack"]
+env = ["SLACK_"]
+hosts = ["slack.com", "api.slack.com", "hooks.slack.com"]

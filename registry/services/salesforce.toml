@@ -1,0 +1,8 @@
+id = "salesforce"
+name = "Salesforce"
+category = "crm"
+docs = "https://developer.salesforce.com/docs"
+npm = ["jsforce"]
+pypi = ["simple-salesforce"]
+env = ["SALESFORCE_"]
+hosts = ["*.salesforce.com", "*.force.com"]

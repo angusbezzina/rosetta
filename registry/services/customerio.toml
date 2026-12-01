@@ -1,0 +1,8 @@
+id = "customerio"
+name = "Customer.io"
+category = "customer-messaging"
+docs = "https://customer.io/docs"
+npm = ["customerio-node"]
+pypi = ["customerio"]
+env = ["CUSTOMERIO_"]
+hosts = ["track.customer.io", "api.customer.io"]

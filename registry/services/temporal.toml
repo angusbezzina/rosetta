@@ -1,0 +1,10 @@
+id = "temporal"
+name = "Temporal"
+category = "workflow"
+role = "technology"
+docs = "https://docs.temporal.io"
+npm = ["@temporalio/client", "@temporalio/worker"]
+pypi = ["temporalio"]
+crates = ["temporal-sdk"]
+go = ["go.temporal.io/sdk"]
+env = ["TEMPORAL_"]

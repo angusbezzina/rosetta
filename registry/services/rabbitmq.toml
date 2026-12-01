@@ -1,0 +1,11 @@
+id = "rabbitmq"
+name = "RabbitMQ"
+category = "queue"
+role = "technology"
+kind = "queue"
+docs = "https://www.rabbitmq.com/docs"
+npm = ["amqplib", "amqp-connection-manager"]
+pypi = ["pika", "aio-pika"]
+crates = ["lapin"]
+go = ["github.com/rabbitmq/amqp091-go", "github.com/streadway/amqp"]
+env = ["RABBITMQ_", "AMQP_"]
