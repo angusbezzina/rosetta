@@ -971,6 +971,17 @@ impl Kubernetes {
                     }
                 }
             }
+            for (name, at) in &vendor_envs {
+                f.record(
+                    crate::RecordKind::Config,
+                    Some(&w.id),
+                    name.clone(),
+                    registry.for_env(name).map(|s| s.id.clone()),
+                    Vec::new(),
+                    Source::Declared,
+                    at,
+                );
+            }
             let mut vendors: Vec<(&str, &At)> = Vec::new();
             for (name, at) in &vendor_envs {
                 if let Some(s) = registry.for_env(name).filter(|s| s.role == Role::Vendor)
@@ -1224,9 +1235,23 @@ spec:
             .unwrap();
         assert_eq!(calls.provenance[0].source, Source::Inferred);
         assert_eq!(calls.provenance[0].evidence[0].line, Some(19));
-        let entry: Vec<&str> = f.records.iter().map(|r| r.name.as_str()).collect();
+        let of = |k: crate::RecordKind| -> Vec<&crate::Record> {
+            f.records.iter().filter(|r| r.kind == k).collect()
+        };
+        let entry: Vec<&str> = of(crate::RecordKind::EntryPoint)
+            .iter()
+            .map(|r| r.name.as_str())
+            .collect();
         assert_eq!(entry, ["shop.example/", "shop.example/webhooks/stripe"]);
-        assert_eq!(f.records[0].evidence.file, "k8s/config.yaml");
+        assert_eq!(
+            of(crate::RecordKind::EntryPoint)[0].evidence.file,
+            "k8s/config.yaml"
+        );
+        let config: Vec<&str> = of(crate::RecordKind::Config)
+            .iter()
+            .map(|r| r.name.as_str())
+            .collect();
+        assert!(config.contains(&"STRIPE_API_KEY") && config.contains(&"DB_URL"));
         assert_eq!(f.warnings.len(), 1);
         assert_eq!(f.warnings[0].code, WarningCode::Inactive);
         assert_eq!(f.warnings[0].file, "k8s/old.yaml");
