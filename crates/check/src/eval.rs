@@ -117,7 +117,15 @@ pub fn score(graph: &Graph, truth: &Truth, layers: Option<&BTreeSet<String>>) ->
         .map(|e| (e.from.get_ref().as_str(), e.kind, e.to.get_ref().as_str()))
         .collect();
     let mut hits = BTreeSet::new();
-    for e in graph.edges.iter().filter(|e| scored(e.kind)) {
+    let graph_in_scope = |l: &Option<String>| match (layers, l) {
+        (None, _) | (Some(_), None) => true,
+        (Some(set), Some(l)) => set.contains(l),
+    };
+    for e in graph
+        .edges
+        .iter()
+        .filter(|e| scored(e.kind) && graph_in_scope(&e.layer))
+    {
         let mapped = matched.get(&e.from).zip(matched.get(&e.to));
         s.edge_precision.total += 1;
         match mapped {

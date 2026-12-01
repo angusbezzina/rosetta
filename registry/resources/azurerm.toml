@@ -1,0 +1,327 @@
+provider = "azurerm"
+
+# ── Compute ──
+
+[[resource]]
+type = "azurerm_linux_web_app"
+kind = "service"
+name = "App Service web app (Linux)"
+
+[[resource]]
+type = "azurerm_windows_web_app"
+kind = "service"
+name = "App Service web app (Windows)"
+
+[[resource]]
+type = "azurerm_app_service"
+kind = "service"
+name = "App Service (legacy)"
+
+[[resource]]
+type = "azurerm_container_app"
+kind = "service"
+name = "Container App"
+
+[[resource]]
+type = "azurerm_container_app_job"
+kind = "worker"
+name = "Container App job"
+
+[[resource]]
+type = "azurerm_container_group"
+kind = "service"
+name = "Container Instances group"
+
+[[resource]]
+type = "azurerm_linux_virtual_machine"
+kind = "service"
+name = "Linux virtual machine"
+
+[[resource]]
+type = "azurerm_windows_virtual_machine"
+kind = "service"
+name = "Windows virtual machine"
+
+[[resource]]
+type = "azurerm_linux_virtual_machine_scale_set"
+kind = "service"
+name = "Linux VM scale set"
+
+[[resource]]
+type = "azurerm_linux_function_app"
+kind = "function"
+name = "Function app (Linux)"
+
+[[resource]]
+type = "azurerm_windows_function_app"
+kind = "function"
+name = "Function app (Windows)"
+
+[[resource]]
+type = "azurerm_function_app"
+kind = "function"
+name = "Function app (legacy)"
+
+# Serves a built frontend; the frontend package itself is found from code.
+[[resource]]
+type = "azurerm_static_web_app"
+kind = "entry"
+name = "Static Web App"
+
+# Workloads come from Kubernetes manifests; the cluster itself is hosting.
+[[resource]]
+type = "azurerm_kubernetes_cluster"
+kind = "plumbing"
+name = "AKS cluster"
+
+[[resource]]
+type = "azurerm_kubernetes_cluster_node_pool"
+kind = "plumbing"
+name = "AKS node pool"
+
+[[resource]]
+type = "azurerm_service_plan"
+kind = "plumbing"
+name = "App Service plan"
+
+[[resource]]
+type = "azurerm_container_app_environment"
+kind = "plumbing"
+name = "Container Apps environment"
+
+[[resource]]
+type = "azurerm_container_registry"
+kind = "plumbing"
+name = "Container registry"
+
+# ── Data ──
+
+[[resource]]
+type = "azurerm_cosmosdb_account"
+kind = "datastore"
+name = "Cosmos DB account"
+
+[[resource]]
+type = "azurerm_cosmosdb_sql_database"
+kind = "plumbing"
+name = "Cosmos DB SQL database"
+
+[[resource]]
+type = "azurerm_cosmosdb_sql_container"
+kind = "plumbing"
+name = "Cosmos DB SQL container"
+
+[[resource]]
+type = "azurerm_mssql_server"
+kind = "datastore"
+name = "Azure SQL server"
+
+[[resource]]
+type = "azurerm_mssql_database"
+kind = "plumbing"
+name = "Azure SQL database"
+
+[[resource]]
+type = "azurerm_postgresql_flexible_server"
+kind = "datastore"
+name = "PostgreSQL flexible server"
+
+[[resource]]
+type = "azurerm_postgresql_flexible_server_database"
+kind = "plumbing"
+name = "PostgreSQL flexible server database"
+
+[[resource]]
+type = "azurerm_mysql_flexible_server"
+kind = "datastore"
+name = "MySQL flexible server"
+
+[[resource]]
+type = "azurerm_search_service"
+kind = "datastore"
+name = "Azure AI Search service"
+
+[[resource]]
+type = "azurerm_redis_cache"
+kind = "cache"
+name = "Azure Cache for Redis"
+
+[[resource]]
+type = "azurerm_storage_account"
+kind = "object_storage"
+name = "Storage account"
+
+# Folds into its storage account, which is the part.
+[[resource]]
+type = "azurerm_storage_container"
+kind = "plumbing"
+name = "Storage container"
+
+[[resource]]
+type = "azurerm_storage_queue"
+kind = "queue"
+name = "Storage queue"
+
+# ── Queues ──
+
+[[resource]]
+type = "azurerm_servicebus_namespace"
+kind = "queue"
+name = "Service Bus namespace"
+
+# Folds into its namespace so one broker is one part.
+[[resource]]
+type = "azurerm_servicebus_queue"
+kind = "plumbing"
+name = "Service Bus queue"
+
+[[resource]]
+type = "azurerm_servicebus_topic"
+kind = "plumbing"
+name = "Service Bus topic"
+
+[[resource]]
+type = "azurerm_servicebus_subscription"
+kind = "plumbing"
+name = "Service Bus subscription"
+
+[[resource]]
+type = "azurerm_eventhub_namespace"
+kind = "queue"
+name = "Event Hubs namespace"
+
+[[resource]]
+type = "azurerm_eventhub"
+kind = "plumbing"
+name = "Event hub"
+
+[[resource]]
+type = "azurerm_eventgrid_topic"
+kind = "queue"
+name = "Event Grid topic"
+
+# ── Entry points ──
+
+[[resource]]
+type = "azurerm_cdn_frontdoor_profile"
+kind = "entry"
+name = "Front Door profile"
+
+[[resource]]
+type = "azurerm_cdn_frontdoor_endpoint"
+kind = "plumbing"
+name = "Front Door endpoint"
+
+[[resource]]
+type = "azurerm_cdn_frontdoor_origin"
+kind = "plumbing"
+name = "Front Door origin"
+
+[[resource]]
+type = "azurerm_cdn_frontdoor_route"
+kind = "plumbing"
+name = "Front Door route"
+
+[[resource]]
+type = "azurerm_application_gateway"
+kind = "entry"
+name = "Application Gateway"
+
+[[resource]]
+type = "azurerm_lb"
+kind = "entry"
+name = "Load balancer"
+
+[[resource]]
+type = "azurerm_api_management"
+kind = "entry"
+name = "API Management"
+
+[[resource]]
+type = "azurerm_api_management_api"
+kind = "plumbing"
+name = "API Management API"
+
+# ── Identity, secrets and observability ──
+
+[[resource]]
+type = "azurerm_resource_group"
+kind = "plumbing"
+name = "Resource group"
+
+[[resource]]
+type = "azurerm_user_assigned_identity"
+kind = "plumbing"
+name = "User-assigned managed identity"
+
+[[resource]]
+type = "azurerm_role_assignment"
+kind = "plumbing"
+name = "Role assignment"
+
+[[resource]]
+type = "azurerm_key_vault"
+kind = "plumbing"
+name = "Key Vault"
+
+[[resource]]
+type = "azurerm_key_vault_secret"
+kind = "plumbing"
+name = "Key Vault secret"
+
+[[resource]]
+type = "azurerm_log_analytics_workspace"
+kind = "plumbing"
+name = "Log Analytics workspace"
+
+[[resource]]
+type = "azurerm_application_insights"
+kind = "plumbing"
+name = "Application Insights"
+
+[[resource]]
+type = "azurerm_monitor_diagnostic_setting"
+kind = "plumbing"
+name = "Diagnostic setting"
+
+# ── Networking ──
+
+[[resource]]
+type = "azurerm_virtual_network"
+kind = "plumbing"
+name = "Virtual network"
+
+[[resource]]
+type = "azurerm_subnet"
+kind = "plumbing"
+name = "Subnet"
+
+[[resource]]
+type = "azurerm_network_security_group"
+kind = "plumbing"
+name = "Network security group"
+
+[[resource]]
+type = "azurerm_network_interface"
+kind = "plumbing"
+name = "Network interface"
+
+[[resource]]
+type = "azurerm_public_ip"
+kind = "plumbing"
+name = "Public IP"
+
+[[resource]]
+type = "azurerm_private_endpoint"
+kind = "plumbing"
+name = "Private endpoint"
+
+[[resource]]
+type = "azurerm_dns_zone"
+kind = "plumbing"
+name = "DNS zone"
+
+[[resource]]
+type = "azurerm_private_dns_zone"
+kind = "plumbing"
+name = "Private DNS zone"

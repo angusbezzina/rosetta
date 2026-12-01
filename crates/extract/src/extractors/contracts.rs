@@ -493,7 +493,7 @@ impl Contracts {
             clean.push_str(&keep);
         }
 
-        let mut roots = vec![
+        let mut roots = [
             ("Query".to_string(), "query"),
             ("Mutation".to_string(), "mutation"),
             ("Subscription".to_string(), "subscription"),

@@ -1,10 +1,876 @@
 provider = "aws"
 
+# ── Compute ──
+
+[[resource]]
+type = "aws_ecs_service"
+kind = "service"
+name = "ECS service"
+
+# A task definition is the runtime when no aws_ecs_service wraps it (scheduled tasks).
+[[resource]]
+type = "aws_ecs_task_definition"
+kind = "service"
+name = "ECS task definition"
+
+# A cluster hosts services; the services are the parts.
+[[resource]]
+type = "aws_ecs_cluster"
+kind = "plumbing"
+name = "ECS cluster"
+
+[[resource]]
+type = "aws_apprunner_service"
+kind = "service"
+name = "App Runner service"
+
+[[resource]]
+type = "aws_elastic_beanstalk_environment"
+kind = "service"
+name = "Elastic Beanstalk environment"
+
+[[resource]]
+type = "aws_elastic_beanstalk_application"
+kind = "plumbing"
+name = "Elastic Beanstalk application"
+
+[[resource]]
+type = "aws_instance"
+kind = "service"
+name = "EC2 instance"
+
+[[resource]]
+type = "aws_launch_template"
+kind = "service"
+name = "EC2 launch template"
+
+[[resource]]
+type = "aws_autoscaling_group"
+kind = "service"
+name = "EC2 Auto Scaling group"
+
+# Workloads come from Kubernetes manifests; the cluster itself is hosting.
+[[resource]]
+type = "aws_eks_cluster"
+kind = "plumbing"
+name = "EKS cluster"
+
+[[resource]]
+type = "aws_eks_node_group"
+kind = "plumbing"
+name = "EKS node group"
+
+[[resource]]
+type = "aws_lambda_function"
+kind = "function"
+name = "Lambda function"
+
+[[resource]]
+type = "aws_batch_job_definition"
+kind = "worker"
+name = "Batch job definition"
+
+[[resource]]
+type = "aws_batch_job_queue"
+kind = "plumbing"
+name = "Batch job queue"
+
+[[resource]]
+type = "aws_batch_compute_environment"
+kind = "plumbing"
+name = "Batch compute environment"
+
+[[resource]]
+type = "aws_sfn_state_machine"
+kind = "worker"
+name = "Step Functions state machine"
+
+[[resource]]
+type = "aws_glue_job"
+kind = "worker"
+name = "Glue job"
+
+# Amplify serves a built frontend; the frontend package itself is found from code.
+[[resource]]
+type = "aws_amplify_app"
+kind = "entry"
+name = "Amplify Hosting app"
+
+# ── Compute plumbing ──
+
+[[resource]]
+type = "aws_lambda_event_source_mapping"
+kind = "plumbing"
+name = "Lambda event source mapping"
+
+[[resource]]
+type = "aws_lambda_permission"
+kind = "plumbing"
+name = "Lambda permission"
+
+[[resource]]
+type = "aws_lambda_alias"
+kind = "plumbing"
+name = "Lambda alias"
+
+[[resource]]
+type = "aws_lambda_layer_version"
+kind = "plumbing"
+name = "Lambda layer version"
+
+[[resource]]
+type = "aws_lambda_function_url"
+kind = "plumbing"
+name = "Lambda function URL"
+
+[[resource]]
+type = "aws_ecr_repository"
+kind = "plumbing"
+name = "ECR repository"
+
+[[resource]]
+type = "aws_ecr_lifecycle_policy"
+kind = "plumbing"
+name = "ECR lifecycle policy"
+
+[[resource]]
+type = "aws_appautoscaling_target"
+kind = "plumbing"
+name = "Application Auto Scaling target"
+
+[[resource]]
+type = "aws_appautoscaling_policy"
+kind = "plumbing"
+name = "Application Auto Scaling policy"
+
+[[resource]]
+type = "aws_autoscaling_policy"
+kind = "plumbing"
+name = "EC2 Auto Scaling policy"
+
+[[resource]]
+type = "aws_service_discovery_private_dns_namespace"
+kind = "plumbing"
+name = "Cloud Map private DNS namespace"
+
+[[resource]]
+type = "aws_service_discovery_service"
+kind = "plumbing"
+name = "Cloud Map service"
+
+[[resource]]
+type = "aws_cloudwatch_event_rule"
+kind = "plumbing"
+name = "EventBridge rule"
+
+[[resource]]
+type = "aws_cloudwatch_event_target"
+kind = "plumbing"
+name = "EventBridge target"
+
+[[resource]]
+type = "aws_scheduler_schedule"
+kind = "plumbing"
+name = "EventBridge Scheduler schedule"
+
+# ── Data ──
+
 [[resource]]
 type = "aws_db_instance"
 kind = "datastore"
 name = "RDS instance"
 
 [[resource]]
+type = "aws_rds_cluster"
+kind = "datastore"
+name = "Aurora cluster"
+
+# Folds into its aws_rds_cluster so one Aurora cluster is one part.
+[[resource]]
+type = "aws_rds_cluster_instance"
+kind = "plumbing"
+name = "Aurora cluster instance"
+
+[[resource]]
+type = "aws_dynamodb_table"
+kind = "datastore"
+name = "DynamoDB table"
+
+[[resource]]
+type = "aws_docdb_cluster"
+kind = "datastore"
+name = "DocumentDB cluster"
+
+[[resource]]
+type = "aws_neptune_cluster"
+kind = "datastore"
+name = "Neptune cluster"
+
+[[resource]]
+type = "aws_redshift_cluster"
+kind = "datastore"
+name = "Redshift cluster"
+
+[[resource]]
+type = "aws_redshiftserverless_workgroup"
+kind = "datastore"
+name = "Redshift Serverless workgroup"
+
+[[resource]]
+type = "aws_opensearch_domain"
+kind = "datastore"
+name = "OpenSearch domain"
+
+[[resource]]
+type = "aws_elasticsearch_domain"
+kind = "datastore"
+name = "Elasticsearch domain"
+
+[[resource]]
+type = "aws_timestreamwrite_table"
+kind = "datastore"
+name = "Timestream table"
+
+[[resource]]
+type = "aws_db_subnet_group"
+kind = "plumbing"
+name = "DB subnet group"
+
+[[resource]]
+type = "aws_db_parameter_group"
+kind = "plumbing"
+name = "DB parameter group"
+
+[[resource]]
+type = "aws_rds_cluster_parameter_group"
+kind = "plumbing"
+name = "Aurora cluster parameter group"
+
+[[resource]]
+type = "aws_db_proxy"
+kind = "plumbing"
+name = "RDS Proxy"
+
+[[resource]]
+type = "aws_dynamodb_table_item"
+kind = "plumbing"
+name = "DynamoDB table item"
+
+[[resource]]
+type = "aws_docdb_subnet_group"
+kind = "plumbing"
+name = "DocumentDB subnet group"
+
+[[resource]]
+type = "aws_redshift_subnet_group"
+kind = "plumbing"
+name = "Redshift subnet group"
+
+[[resource]]
+type = "aws_glue_catalog_database"
+kind = "plumbing"
+name = "Glue catalog database"
+
+[[resource]]
+type = "aws_glue_crawler"
+kind = "plumbing"
+name = "Glue crawler"
+
+# ── Cache ──
+
+[[resource]]
+type = "aws_elasticache_replication_group"
+kind = "cache"
+name = "ElastiCache replication group"
+
+[[resource]]
+type = "aws_elasticache_cluster"
+kind = "cache"
+name = "ElastiCache cluster"
+
+[[resource]]
+type = "aws_elasticache_serverless_cache"
+kind = "cache"
+name = "ElastiCache Serverless cache"
+
+[[resource]]
+type = "aws_memorydb_cluster"
+kind = "cache"
+name = "MemoryDB cluster"
+
+[[resource]]
+type = "aws_elasticache_subnet_group"
+kind = "plumbing"
+name = "ElastiCache subnet group"
+
+[[resource]]
+type = "aws_elasticache_parameter_group"
+kind = "plumbing"
+name = "ElastiCache parameter group"
+
+[[resource]]
+type = "aws_memorydb_subnet_group"
+kind = "plumbing"
+name = "MemoryDB subnet group"
+
+# ── Object storage ──
+
+[[resource]]
+type = "aws_s3_bucket"
+kind = "object_storage"
+name = "S3 bucket"
+
+# Shared file storage; closest kind is object storage.
+[[resource]]
+type = "aws_efs_file_system"
+kind = "object_storage"
+name = "EFS file system"
+
+[[resource]]
+type = "aws_s3_bucket_policy"
+kind = "plumbing"
+name = "S3 bucket policy"
+
+[[resource]]
+type = "aws_s3_bucket_public_access_block"
+kind = "plumbing"
+name = "S3 public access block"
+
+[[resource]]
+type = "aws_s3_bucket_versioning"
+kind = "plumbing"
+name = "S3 bucket versioning"
+
+[[resource]]
+type = "aws_s3_bucket_server_side_encryption_configuration"
+kind = "plumbing"
+name = "S3 bucket encryption"
+
+[[resource]]
+type = "aws_s3_bucket_lifecycle_configuration"
+kind = "plumbing"
+name = "S3 bucket lifecycle"
+
+[[resource]]
+type = "aws_s3_bucket_cors_configuration"
+kind = "plumbing"
+name = "S3 bucket CORS"
+
+[[resource]]
+type = "aws_s3_bucket_notification"
+kind = "plumbing"
+name = "S3 bucket notification"
+
+[[resource]]
+type = "aws_s3_bucket_ownership_controls"
+kind = "plumbing"
+name = "S3 bucket ownership controls"
+
+[[resource]]
+type = "aws_s3_bucket_acl"
+kind = "plumbing"
+name = "S3 bucket ACL"
+
+[[resource]]
+type = "aws_s3_bucket_website_configuration"
+kind = "plumbing"
+name = "S3 website configuration"
+
+[[resource]]
+type = "aws_s3_object"
+kind = "plumbing"
+name = "S3 object"
+
+[[resource]]
+type = "aws_efs_mount_target"
+kind = "plumbing"
+name = "EFS mount target"
+
+# ── Queues and streams ──
+
+[[resource]]
+type = "aws_sqs_queue"
+kind = "queue"
+name = "SQS queue"
+
+[[resource]]
+type = "aws_sns_topic"
+kind = "queue"
+name = "SNS topic"
+
+[[resource]]
+type = "aws_kinesis_stream"
+kind = "queue"
+name = "Kinesis data stream"
+
+[[resource]]
+type = "aws_kinesis_firehose_delivery_stream"
+kind = "queue"
+name = "Kinesis Data Firehose stream"
+
+[[resource]]
+type = "aws_msk_cluster"
+kind = "queue"
+name = "MSK cluster"
+
+[[resource]]
+type = "aws_msk_serverless_cluster"
+kind = "queue"
+name = "MSK Serverless cluster"
+
+[[resource]]
+type = "aws_cloudwatch_event_bus"
+kind = "queue"
+name = "EventBridge event bus"
+
+[[resource]]
+type = "aws_mq_broker"
+kind = "queue"
+name = "Amazon MQ broker"
+
+[[resource]]
+type = "aws_sqs_queue_redrive_policy"
+kind = "plumbing"
+name = "SQS redrive policy"
+
+[[resource]]
+type = "aws_sqs_queue_redrive_allow_policy"
+kind = "plumbing"
+name = "SQS redrive allow policy"
+
+[[resource]]
+type = "aws_sqs_queue_policy"
+kind = "plumbing"
+name = "SQS queue policy"
+
+[[resource]]
+type = "aws_sns_topic_subscription"
+kind = "plumbing"
+name = "SNS topic subscription"
+
+[[resource]]
+type = "aws_sns_topic_policy"
+kind = "plumbing"
+name = "SNS topic policy"
+
+[[resource]]
+type = "aws_sns_sms_preferences"
+kind = "plumbing"
+name = "SNS SMS preferences"
+
+[[resource]]
+type = "aws_pipes_pipe"
+kind = "plumbing"
+name = "EventBridge pipe"
+
+# ── Entry points ──
+
+[[resource]]
+type = "aws_cloudfront_distribution"
+kind = "entry"
+name = "CloudFront distribution"
+
+[[resource]]
+type = "aws_api_gateway_rest_api"
+kind = "entry"
+name = "API Gateway REST API"
+
+[[resource]]
+type = "aws_apigatewayv2_api"
+kind = "entry"
+name = "API Gateway HTTP/WebSocket API"
+
+[[resource]]
+type = "aws_appsync_graphql_api"
+kind = "entry"
+name = "AppSync GraphQL API"
+
+[[resource]]
+type = "aws_lb"
+kind = "entry"
+name = "Load balancer"
+
+[[resource]]
+type = "aws_alb"
+kind = "entry"
+name = "Application load balancer"
+
+[[resource]]
+type = "aws_elb"
+kind = "entry"
+name = "Classic load balancer"
+
+[[resource]]
+type = "aws_globalaccelerator_accelerator"
+kind = "entry"
+name = "Global Accelerator"
+
+[[resource]]
+type = "aws_cloudfront_origin_access_control"
+kind = "plumbing"
+name = "CloudFront origin access control"
+
+[[resource]]
+type = "aws_cloudfront_origin_access_identity"
+kind = "plumbing"
+name = "CloudFront origin access identity"
+
+[[resource]]
+type = "aws_cloudfront_function"
+kind = "plumbing"
+name = "CloudFront function"
+
+[[resource]]
+type = "aws_cloudfront_cache_policy"
+kind = "plumbing"
+name = "CloudFront cache policy"
+
+[[resource]]
+type = "aws_cloudfront_response_headers_policy"
+kind = "plumbing"
+name = "CloudFront response headers policy"
+
+[[resource]]
+type = "aws_lb_listener"
+kind = "plumbing"
+name = "Load balancer listener"
+
+[[resource]]
+type = "aws_lb_listener_rule"
+kind = "plumbing"
+name = "Load balancer listener rule"
+
+[[resource]]
+type = "aws_lb_target_group"
+kind = "plumbing"
+name = "Load balancer target group"
+
+[[resource]]
+type = "aws_lb_target_group_attachment"
+kind = "plumbing"
+name = "Target group attachment"
+
+[[resource]]
+type = "aws_alb_listener"
+kind = "plumbing"
+name = "ALB listener"
+
+[[resource]]
+type = "aws_alb_target_group"
+kind = "plumbing"
+name = "ALB target group"
+
+[[resource]]
+type = "aws_api_gateway_resource"
+kind = "plumbing"
+name = "API Gateway resource"
+
+[[resource]]
+type = "aws_api_gateway_method"
+kind = "plumbing"
+name = "API Gateway method"
+
+[[resource]]
+type = "aws_api_gateway_integration"
+kind = "plumbing"
+name = "API Gateway integration"
+
+[[resource]]
+type = "aws_api_gateway_deployment"
+kind = "plumbing"
+name = "API Gateway deployment"
+
+[[resource]]
+type = "aws_api_gateway_stage"
+kind = "plumbing"
+name = "API Gateway stage"
+
+[[resource]]
+type = "aws_api_gateway_domain_name"
+kind = "plumbing"
+name = "API Gateway domain name"
+
+[[resource]]
+type = "aws_api_gateway_base_path_mapping"
+kind = "plumbing"
+name = "API Gateway base path mapping"
+
+[[resource]]
+type = "aws_apigatewayv2_stage"
+kind = "plumbing"
+name = "API Gateway v2 stage"
+
+[[resource]]
+type = "aws_apigatewayv2_route"
+kind = "plumbing"
+name = "API Gateway v2 route"
+
+[[resource]]
+type = "aws_apigatewayv2_integration"
+kind = "plumbing"
+name = "API Gateway v2 integration"
+
+[[resource]]
+type = "aws_apigatewayv2_domain_name"
+kind = "plumbing"
+name = "API Gateway v2 domain name"
+
+[[resource]]
+type = "aws_apigatewayv2_api_mapping"
+kind = "plumbing"
+name = "API Gateway v2 API mapping"
+
+[[resource]]
+type = "aws_wafv2_web_acl"
+kind = "plumbing"
+name = "WAF web ACL"
+
+[[resource]]
+type = "aws_wafv2_web_acl_association"
+kind = "plumbing"
+name = "WAF web ACL association"
+
+# ── Identity and access ──
+
+[[resource]]
 type = "aws_iam_role"
 kind = "plumbing"
+name = "IAM role"
+
+[[resource]]
+type = "aws_iam_role_policy"
+kind = "plumbing"
+name = "IAM role inline policy"
+
+[[resource]]
+type = "aws_iam_role_policy_attachment"
+kind = "plumbing"
+name = "IAM role policy attachment"
+
+[[resource]]
+type = "aws_iam_policy"
+kind = "plumbing"
+name = "IAM policy"
+
+[[resource]]
+type = "aws_iam_user"
+kind = "plumbing"
+name = "IAM user"
+
+[[resource]]
+type = "aws_iam_user_policy"
+kind = "plumbing"
+name = "IAM user inline policy"
+
+[[resource]]
+type = "aws_iam_user_policy_attachment"
+kind = "plumbing"
+name = "IAM user policy attachment"
+
+[[resource]]
+type = "aws_iam_access_key"
+kind = "plumbing"
+name = "IAM access key"
+
+[[resource]]
+type = "aws_iam_group"
+kind = "plumbing"
+name = "IAM group"
+
+[[resource]]
+type = "aws_iam_instance_profile"
+kind = "plumbing"
+name = "IAM instance profile"
+
+[[resource]]
+type = "aws_iam_openid_connect_provider"
+kind = "plumbing"
+name = "IAM OIDC provider"
+
+[[resource]]
+type = "aws_iam_service_linked_role"
+kind = "plumbing"
+name = "IAM service-linked role"
+
+# ── Networking ──
+
+[[resource]]
+type = "aws_vpc"
+kind = "plumbing"
+name = "VPC"
+
+[[resource]]
+type = "aws_subnet"
+kind = "plumbing"
+name = "Subnet"
+
+[[resource]]
+type = "aws_security_group"
+kind = "plumbing"
+name = "Security group"
+
+[[resource]]
+type = "aws_security_group_rule"
+kind = "plumbing"
+name = "Security group rule"
+
+[[resource]]
+type = "aws_vpc_security_group_ingress_rule"
+kind = "plumbing"
+name = "Security group ingress rule"
+
+[[resource]]
+type = "aws_vpc_security_group_egress_rule"
+kind = "plumbing"
+name = "Security group egress rule"
+
+[[resource]]
+type = "aws_internet_gateway"
+kind = "plumbing"
+name = "Internet gateway"
+
+[[resource]]
+type = "aws_nat_gateway"
+kind = "plumbing"
+name = "NAT gateway"
+
+[[resource]]
+type = "aws_eip"
+kind = "plumbing"
+name = "Elastic IP"
+
+[[resource]]
+type = "aws_route_table"
+kind = "plumbing"
+name = "Route table"
+
+[[resource]]
+type = "aws_route_table_association"
+kind = "plumbing"
+name = "Route table association"
+
+[[resource]]
+type = "aws_route"
+kind = "plumbing"
+name = "Route"
+
+[[resource]]
+type = "aws_vpc_endpoint"
+kind = "plumbing"
+name = "VPC endpoint"
+
+[[resource]]
+type = "aws_vpc_peering_connection"
+kind = "plumbing"
+name = "VPC peering connection"
+
+[[resource]]
+type = "aws_network_acl"
+kind = "plumbing"
+name = "Network ACL"
+
+[[resource]]
+type = "aws_default_security_group"
+kind = "plumbing"
+name = "Default security group"
+
+[[resource]]
+type = "aws_ec2_transit_gateway"
+kind = "plumbing"
+name = "Transit gateway"
+
+[[resource]]
+type = "aws_flow_log"
+kind = "plumbing"
+name = "VPC flow log"
+
+[[resource]]
+type = "aws_key_pair"
+kind = "plumbing"
+name = "EC2 key pair"
+
+[[resource]]
+type = "aws_ebs_volume"
+kind = "plumbing"
+name = "EBS volume"
+
+[[resource]]
+type = "aws_volume_attachment"
+kind = "plumbing"
+name = "EBS volume attachment"
+
+# ── DNS and certificates ──
+
+[[resource]]
+type = "aws_route53_zone"
+kind = "plumbing"
+name = "Route 53 hosted zone"
+
+[[resource]]
+type = "aws_route53_record"
+kind = "plumbing"
+name = "Route 53 record"
+
+[[resource]]
+type = "aws_acm_certificate"
+kind = "plumbing"
+name = "ACM certificate"
+
+[[resource]]
+type = "aws_acm_certificate_validation"
+kind = "plumbing"
+name = "ACM certificate validation"
+
+# ── Secrets and keys ──
+
+[[resource]]
+type = "aws_kms_key"
+kind = "plumbing"
+name = "KMS key"
+
+[[resource]]
+type = "aws_kms_alias"
+kind = "plumbing"
+name = "KMS alias"
+
+[[resource]]
+type = "aws_secretsmanager_secret"
+kind = "plumbing"
+name = "Secrets Manager secret"
+
+[[resource]]
+type = "aws_secretsmanager_secret_version"
+kind = "plumbing"
+name = "Secrets Manager secret version"
+
+[[resource]]
+type = "aws_ssm_parameter"
+kind = "plumbing"
+name = "SSM parameter"
+
+# ── Observability ──
+
+[[resource]]
+type = "aws_cloudwatch_log_group"
+kind = "plumbing"
+name = "CloudWatch log group"
+
+[[resource]]
+type = "aws_cloudwatch_log_subscription_filter"
+kind = "plumbing"
+name = "CloudWatch log subscription filter"
+
+[[resource]]
+type = "aws_cloudwatch_log_metric_filter"
+kind = "plumbing"
+name = "CloudWatch log metric filter"
+
+[[resource]]
+type = "aws_cloudwatch_metric_alarm"
+kind = "plumbing"
+name = "CloudWatch metric alarm"
+
+[[resource]]
+type = "aws_cloudwatch_dashboard"
+kind = "plumbing"
+name = "CloudWatch dashboard"
