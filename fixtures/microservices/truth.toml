@@ -1,0 +1,335 @@
+# Ground truth for fixtures/microservices (Larder, a K8s microservices grocery store).
+# System parts only. K8s Services, the Ingress, ConfigMaps, Secrets, TLS and the
+# namespace fold into the part they serve. Proto files are contracts, not parts.
+
+[meta]
+repo = "larder"
+grouping = "one part per Deployment/StatefulSet in kustomization.yaml; Ingress, Services, ConfigMaps and Secrets fold into the part they serve"
+layers = { delivery = "off by default: CI and deploy tooling (GitHub Actions running skaffold)" }
+
+# ── Actors ─────────────────────────────────────────────────────────────────
+[[node]]
+id = "shopper"
+kind = "actor"
+conf = "seen"
+note = "reaches the frontend through the nginx Ingress at shop.larder.example"
+
+# ── Services ───────────────────────────────────────────────────────────────
+[[node]]
+id = "frontend"
+kind = "frontend"
+host = "k8s"
+path = "src/frontend"
+conf = "seen"
+note = "TypeScript/Express; HTTP to shoppers, gRPC client of catalog, cart and checkout; Ingress '/' folds in here"
+
+[[node]]
+id = "catalog"
+kind = "service"
+host = "k8s"
+path = "src/catalog"
+conf = "seen"
+aliases = ["catalog-service", "CatalogService"]
+note = "Go gRPC"
+
+[[node]]
+id = "cart"
+kind = "service"
+host = "k8s"
+path = "src/cart"
+conf = "seen"
+aliases = ["cart-service", "CartService"]
+note = "Python gRPC"
+
+[[node]]
+id = "checkout"
+kind = "service"
+host = "k8s"
+path = "src/checkout"
+conf = "seen"
+aliases = ["checkout-service", "CheckoutService"]
+note = "Go gRPC; orchestrates cart, catalog and payment, writes orders, publishes orders.placed"
+
+[[node]]
+id = "payment"
+kind = "service"
+host = "k8s"
+path = "src/payment"
+conf = "seen"
+aliases = ["payment-service", "PaymentService"]
+note = "TypeScript; gRPC Charge on :9090 plus the Stripe webhook endpoint on :8080 (Ingress /webhooks/stripe folds in here)"
+
+[[node]]
+id = "fulfillment"
+kind = "worker"
+host = "k8s"
+path = "src/fulfillment"
+conf = "seen"
+note = "Python NATS JetStream pull consumer (durable 'fulfillment'); no Service, no inbound traffic"
+
+# ── Stores ─────────────────────────────────────────────────────────────────
+[[node]]
+id = "redis"
+kind = "cache"
+host = "k8s"
+conf = "seen"
+note = "one Redis Deployment; db 0 holds frontend sessions, db 1 holds carts"
+
+[[node]]
+id = "postgres"
+kind = "datastore"
+host = "k8s"
+conf = "seen"
+members = ["products", "orders", "order_items", "shipments"]
+note = "single StatefulSet; schema in db/migrations"
+
+[[node]]
+id = "nats"
+kind = "queue"
+host = "k8s"
+conf = "seen"
+aliases = ["orders.placed", "ORDERS"]
+note = "NATS with JetStream; the only subject in use is orders.placed"
+
+# ── External ───────────────────────────────────────────────────────────────
+[[node]]
+id = "stripe"
+kind = "external"
+conf = "seen"
+note = "payment intents API; sends webhooks back to payment"
+
+# ── Delivery ───────────────────────────────────────────────────────────────
+[[node]]
+id = "github-actions"
+kind = "external"
+layer = "delivery"
+conf = "seen"
+members = ["skaffold"]
+note = ".github/workflows/deploy.yaml runs skaffold run against the kustomization"
+
+# ── Edges: runtime ─────────────────────────────────────────────────────────
+[[edge]]
+from = "shopper"
+kind = "calls"
+to = "frontend"
+conf = "seen"
+
+[[edge]]
+from = "frontend"
+kind = "calls"
+to = "catalog"
+conf = "seen"
+note = "gRPC ListProducts"
+
+[[edge]]
+from = "frontend"
+kind = "calls"
+to = "cart"
+conf = "seen"
+note = "gRPC AddItem, GetCart"
+
+[[edge]]
+from = "frontend"
+kind = "calls"
+to = "checkout"
+conf = "seen"
+note = "gRPC PlaceOrder"
+
+[[edge]]
+from = "frontend"
+kind = "reads"
+to = "redis"
+conf = "seen"
+note = "express-session store (connect-redis)"
+
+[[edge]]
+from = "frontend"
+kind = "writes"
+to = "redis"
+conf = "seen"
+note = "express-session store (connect-redis)"
+
+[[edge]]
+from = "catalog"
+kind = "reads"
+to = "postgres"
+conf = "seen"
+note = "products table"
+
+[[edge]]
+from = "cart"
+kind = "reads"
+to = "redis"
+conf = "seen"
+
+[[edge]]
+from = "cart"
+kind = "writes"
+to = "redis"
+conf = "seen"
+
+[[edge]]
+from = "checkout"
+kind = "calls"
+to = "cart"
+conf = "seen"
+note = "gRPC GetCart, EmptyCart"
+
+[[edge]]
+from = "checkout"
+kind = "calls"
+to = "catalog"
+conf = "seen"
+note = "gRPC GetProduct"
+
+[[edge]]
+from = "checkout"
+kind = "calls"
+to = "payment"
+conf = "seen"
+note = "gRPC Charge"
+
+[[edge]]
+from = "checkout"
+kind = "writes"
+to = "postgres"
+conf = "seen"
+note = "orders, order_items"
+
+[[edge]]
+from = "checkout"
+kind = "publishes"
+to = "nats"
+conf = "seen"
+note = "orders.placed"
+
+[[edge]]
+from = "payment"
+kind = "calls"
+to = "stripe"
+conf = "seen"
+note = "paymentIntents.create"
+
+[[edge]]
+from = "stripe"
+kind = "calls"
+to = "payment"
+conf = "seen"
+note = "webhook POST /webhooks/stripe via the Ingress"
+
+[[edge]]
+from = "fulfillment"
+kind = "consumes"
+to = "nats"
+conf = "seen"
+note = "orders.placed, durable consumer 'fulfillment'"
+
+[[edge]]
+from = "fulfillment"
+kind = "reads"
+to = "postgres"
+conf = "seen"
+note = "orders.status"
+
+[[edge]]
+from = "fulfillment"
+kind = "writes"
+to = "postgres"
+conf = "seen"
+note = "shipments, orders.status"
+
+# ── Edges: delivery ────────────────────────────────────────────────────────
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "frontend"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "catalog"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "cart"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "checkout"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "payment"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "fulfillment"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "redis"
+layer = "delivery"
+conf = "seen"
+note = "redis.yaml is in the kustomization skaffold applies"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "postgres"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "nats"
+layer = "delivery"
+conf = "seen"
+
+# ── Traps ──────────────────────────────────────────────────────────────────
+[[trap]]
+what = "src/loadgenerator/**"
+expect = "a load-test tool, not a product part: no node, and no edge to frontend; k8s/loadgenerator.yaml is applied only by the skaffold loadtest profile"
+conf = "seen"
+
+[[trap]]
+what = "k8s/loadgenerator.yaml"
+expect = "test tooling outside kustomization.yaml; contributes no parts"
+conf = "seen"
+
+[[trap]]
+what = "src/recommendations/**"
+expect = "deprecated service: no node, and no recommendations->redis edge"
+conf = "seen"
+
+[[trap]]
+what = "k8s/recommendations.yaml"
+expect = "replicas: 0 and not listed in kustomization.yaml: not deployed, contributes no parts"
+conf = "seen"
+
+[[trap]]
+what = "proto/recommendations.proto"
+expect = "a contract with no live server; frontend's client is behind RECOMMENDATIONS_ENABLED, which is never set: no frontend->recommendations edge"
+conf = "seen"
+
+[[trap]]
+what = "docs/architecture-2021.md"
+expect = "superseded prose: no RabbitMQ, mailer or SMTP relay parts"
+conf = "seen"

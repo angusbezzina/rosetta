@@ -1,0 +1,28 @@
+# Local development only. Not deployed anywhere.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: parcelbeam
+      POSTGRES_PASSWORD: localdev
+      POSTGRES_DB: parcelbeam
+    ports: ["5432:5432"]
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+  localstack:
+    image: localstack/localstack:3
+    environment:
+      SERVICES: s3,sqs,ssm
+    ports: ["4566:4566"]
+  api:
+    build: ./services/api
+    environment:
+      DATABASE_URL: postgresql://parcelbeam:localdev@postgres:5432/parcelbeam
+      REDIS_URL: redis://redis:6379/0
+      AWS_ENDPOINT_URL: http://localstack:4566
+      LABELS_BUCKET: parcelbeam-local-labels
+      EVENTS_QUEUE_URL: http://localstack:4566/000000000000/parcelbeam-local-shipment-events
+      DD_TRACE_ENABLED: "false"
+    ports: ["8000:8000"]
+    depends_on: [postgres, redis, localstack]

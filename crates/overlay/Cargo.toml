@@ -1,0 +1,23 @@
+[package]
+name = "rosetta-overlay"
+description = "Rosetta overlay: the curated .rosetta/ files, parsed and validated with file:line errors"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rosetta-ir.workspace = true
+serde.workspace = true
+toml.workspace = true
+serde_spanned.workspace = true
+schemars.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

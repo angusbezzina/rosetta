@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AtlasFile",
+  "type": "object",
+  "properties": {
+    "product": {
+      "$ref": "#/$defs/Product"
+    },
+    "schema": {
+      "description": "Overlay schema version. Always 1.",
+      "type": "integer",
+      "format": "uint32",
+      "default": 1,
+      "minimum": 0
+    },
+    "view": {
+      "$ref": "#/$defs/View"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "product"
+  ],
+  "$defs": {
+    "Product": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "Projection": {
+      "oneOf": [
+        {
+          "description": "Grouped by domain.",
+          "type": "string",
+          "const": "logical"
+        },
+        {
+          "description": "Grouped by provider, account and region.",
+          "type": "string",
+          "const": "deployment"
+        }
+      ]
+    },
+    "View": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "The view new readers open on (D5: the 2D Map).",
+          "$ref": "#/$defs/ViewMode",
+          "default": "map"
+        },
+        "hidden": {
+          "description": "Parts hidden from every view, by ID.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "layers": {
+          "description": "Which layers are shown by default, by name. Unlisted layers are off.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "default": {}
+        },
+        "projection": {
+          "description": "The grouping the map opens with (D6).",
+          "$ref": "#/$defs/Projection",
+          "default": "logical"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ViewMode": {
+      "type": "string",
+      "enum": [
+        "map",
+        "city",
+        "outline"
+      ]
+    }
+  }
+}

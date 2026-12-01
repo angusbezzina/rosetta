@@ -1,0 +1,82 @@
+# Per-repo ground truth: inkwell / jobs (SQS worker on Fly.io).
+
+[meta]
+repo = "jobs"
+workspace = "inkwell"
+grouping = "one part per deployable"
+layers = { delivery = "off by default: CI and deploy tooling" }
+
+[[node]]
+id = "send-worker"
+kind = "worker"
+host = "fly.io"
+path = "worker"
+aliases = ["inkwell-jobs", "jobs"]
+conf = "seen"
+
+[[node]]
+id = "postmark"
+kind = "external"
+conf = "seen"
+note = "transactional/broadcast email API"
+
+[[node]]
+id = "send-queue"
+kind = "queue"
+stub = true
+conf = "seen"
+note = "defined in the api repo (infra/main.tf); referenced via SEND_QUEUE_URL"
+
+[[node]]
+id = "postgres"
+kind = "datastore"
+stub = true
+conf = "seen"
+note = "defined in the api repo; referenced via DATABASE_URL"
+
+[[node]]
+id = "github-actions"
+kind = "external"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "send-worker"
+kind = "consumes"
+to = "send-queue"
+conf = "seen"
+note = "receive_message long-poll, delete on success"
+
+[[edge]]
+from = "send-worker"
+kind = "reads"
+to = "postgres"
+conf = "seen"
+note = "issues, subscribers"
+
+[[edge]]
+from = "send-worker"
+kind = "writes"
+to = "postgres"
+conf = "seen"
+note = "deliveries, issues.status"
+
+[[edge]]
+from = "send-worker"
+kind = "calls"
+to = "postmark"
+conf = "seen"
+note = "POST https://api.postmarkapp.com/email"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "send-worker"
+layer = "delivery"
+conf = "seen"
+note = "flyctl deploy"
+
+[[trap]]
+what = "legacy/**"
+expect = "unused SMTP sender, not imported or shipped: no SMTP relay node"
+conf = "seen"

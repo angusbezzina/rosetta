@@ -1,0 +1,10 @@
+[[term]]
+term = "Cell"
+definition = "One customer's isolated slice of the product: a door, a worker and a database schema."
+aliases = ["tenant cell"]
+avoid = ["shard", "instance"]
+refs = ["svc:portal"]
+
+[[term]]
+term = "Door"
+definition = "The cell's public entry service."

@@ -60,18 +60,24 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
 ## Build & Test
 
-_Add your build and test commands here_
-
 ```bash
-# Example:
-# npm install
-# npm test
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+./scripts/gen-types.sh && git diff --exit-code -- schema viewer/src/generated   # schema + TS types in sync
+(cd viewer && npm ci && npm run typecheck)
+./scripts/eval-private.sh ~/Development/virgil/.rosetta/truth.toml ~/Development/virgil  # private fixture, local only
 ```
 
 ## Architecture Overview
 
-_Add a brief overview of your project architecture_
+One Rust binary (`crates/cli`, `rosetta`) over library crates: `ir` (graph IR v2, IDs, diagnostics) ←
+`extract`, `link` (workspace merge), `overlay` (`.rosetta/` files), `check` (truth files, eval),
+`layout`, `render`, `serve`. TypeScript viewer in `viewer/`, typed from `schema/ir.schema.json`.
+Specs: `docs/ir.md`, `docs/overlay-schema.md`, `docs/truth-format.md`. Fixtures with ground truths in `fixtures/`.
 
 ## Conventions & Patterns
 
-_Add your project-specific conventions here_
+- Every config-file error is a `rosetta_ir::Diagnostic` (`file:line:column: message`).
+- IDs come from declared names, never paths; never print secret values, only variable names.
+- The private Virgil truth never enters this repo.

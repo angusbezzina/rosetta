@@ -1,0 +1,19 @@
+syntax = "proto3";
+package larder.catalog.v1;
+option go_package = "example.com/larder/catalog/pb";
+
+service CatalogService {
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+  rpc GetProduct(GetProductRequest) returns (Product);
+}
+
+message Product {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  int64 price_cents = 4;
+  string category = 5;
+}
+message ListProductsRequest { string category = 1; }
+message ListProductsResponse { repeated Product products = 1; }
+message GetProductRequest { string id = 1; }

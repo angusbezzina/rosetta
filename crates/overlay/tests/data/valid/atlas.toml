@@ -1,0 +1,11 @@
+schema = 1
+
+[product]
+name = "Acme"
+description = "Invoices for small teams."
+
+[view]
+default = "map"
+projection = "logical"
+layers = { delivery = false }
+hidden = ["svc:legacy-admin"]

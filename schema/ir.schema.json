@@ -1,0 +1,435 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Graph",
+  "description": "The whole product graph.",
+  "type": "object",
+  "properties": {
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Edge"
+      }
+    },
+    "environments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Environment"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Node"
+      }
+    },
+    "schema": {
+      "description": "IR version; always 2 for this crate.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema",
+    "nodes",
+    "edges"
+  ],
+  "$defs": {
+    "Edge": {
+      "description": "A typed connection between two parts, or from a part to an environment.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "$ref": "#/$defs/EdgeKind"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "layer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          }
+        },
+        "to": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind"
+      ]
+    },
+    "EdgeKind": {
+      "description": "How two parts relate. Edges point in the direction of the action.",
+      "oneOf": [
+        {
+          "description": "Synchronous request: HTTP, gRPC, SDK call, webhook delivery.",
+          "type": "string",
+          "const": "calls"
+        },
+        {
+          "description": "Puts messages on a queue or topic.",
+          "type": "string",
+          "const": "publishes"
+        },
+        {
+          "description": "Takes messages from a queue or topic.",
+          "type": "string",
+          "const": "consumes"
+        },
+        {
+          "description": "Reads from a store.",
+          "type": "string",
+          "const": "reads"
+        },
+        {
+          "description": "Writes to a store.",
+          "type": "string",
+          "const": "writes"
+        },
+        {
+          "description": "Runs on an environment (target is an `env:` ID).",
+          "type": "string",
+          "const": "runs_on"
+        },
+        {
+          "description": "Delivery tooling ships the target.",
+          "type": "string",
+          "const": "deploys_to"
+        },
+        {
+          "description": "Owned by a team or actor.",
+          "type": "string",
+          "const": "owned_by"
+        }
+      ]
+    },
+    "Environment": {
+      "description": "Where parts run: a provider, account or region, and stage.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "An `env:` ID, such as `env:gcp-staging`.",
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          }
+        },
+        "provider": {
+          "description": "Provider, such as `gcp`, `aws`, `cloudflare`, `vercel`, `device`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "region": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stage": {
+          "description": "Stage, such as `staging` or `prod`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "Evidence": {
+      "description": "A pointer to the evidence for a claim.",
+      "type": "object",
+      "properties": {
+        "end_line": {
+          "description": "Last line, 1-based, inclusive.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "excerpt": {
+          "description": "A short excerpt. Never a secret value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "Path relative to the repo root, `/`-separated.",
+          "type": "string"
+        },
+        "line": {
+          "description": "First line, 1-based.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "repo": {
+          "description": "Repo name, when the graph spans several repos.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "Fingerprint": {
+      "description": "A path-independent summary of a part's defining content.\n\n`digest` identifies identical content; `simhash` lets [`reconcile`] pair\nparts whose content changed a little between runs.",
+      "type": "object",
+      "properties": {
+        "digest": {
+          "description": "SHA-256 of the normalised content, hex.",
+          "type": "string"
+        },
+        "simhash": {
+          "description": "64-bit SimHash of the normalised content's tokens, hex.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "simhash"
+      ]
+    },
+    "Id": {
+      "description": "Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.",
+      "type": "string",
+      "pattern": "^(actor|svc|store|ext|env):[a-z0-9][a-z0-9._-]*$|^(pkg|mod):[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
+    },
+    "Kind": {
+      "description": "What a part is. Twelve kinds; the kind decides the part's ID family.",
+      "oneOf": [
+        {
+          "description": "A person or system outside the product that starts interactions.",
+          "type": "string",
+          "const": "actor"
+        },
+        {
+          "description": "A way in that is not a UI: a CLI, an MCP server, a public API gateway.",
+          "type": "string",
+          "const": "entry"
+        },
+        {
+          "description": "A user interface: web app, desktop app, mobile app, browser extension.",
+          "type": "string",
+          "const": "frontend"
+        },
+        {
+          "description": "A long-running process that answers requests.",
+          "type": "string",
+          "const": "service"
+        },
+        {
+          "description": "A long-running process that does background work.",
+          "type": "string",
+          "const": "worker"
+        },
+        {
+          "description": "A serverless or scheduled function, or a one-off job.",
+          "type": "string",
+          "const": "function"
+        },
+        {
+          "description": "A database.",
+          "type": "string",
+          "const": "datastore"
+        },
+        {
+          "description": "A cache.",
+          "type": "string",
+          "const": "cache"
+        },
+        {
+          "description": "A queue, topic or stream.",
+          "type": "string",
+          "const": "queue"
+        },
+        {
+          "description": "Object or blob storage.",
+          "type": "string",
+          "const": "object_storage"
+        },
+        {
+          "description": "A third-party service the product depends on.",
+          "type": "string",
+          "const": "external"
+        },
+        {
+          "description": "A published package or module other parts consume.",
+          "type": "string",
+          "const": "package"
+        }
+      ]
+    },
+    "Node": {
+      "description": "A system-level part of the product.",
+      "type": "object",
+      "properties": {
+        "attrs": {
+          "description": "Extractor-specific extras, such as a runtime or an image name.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fingerprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fingerprint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "layer": {
+          "description": "Layer this part belongs to; absent means the default layer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "members": {
+          "description": "Grouped resources folded into this part.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "description": "Display name.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Main source directory, relative to the repo root.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          }
+        },
+        "repo": {
+          "description": "Repo that defines the part, in a multi-repo product.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stub": {
+          "description": "True when this repo only references the part; another repo defines it.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name"
+      ]
+    },
+    "Provenance": {
+      "description": "One source's claim, with its evidence.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "The extractor, curator or agent that made the claim, such as `npm` or `terraform`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "required": [
+        "source"
+      ]
+    },
+    "Source": {
+      "description": "Where a claim about a part or edge came from.",
+      "oneOf": [
+        {
+          "description": "Stated outright in config: a manifest, IaC, a deploy file.",
+          "type": "string",
+          "const": "declared"
+        },
+        {
+          "description": "Derived from code: an SDK import, a URL, an env var read.",
+          "type": "string",
+          "const": "inferred"
+        },
+        {
+          "description": "Seen at runtime: traces, logs, cloud inventory.",
+          "type": "string",
+          "const": "observed"
+        },
+        {
+          "description": "Written by a person in the overlay and approved in a PR.",
+          "type": "string",
+          "const": "curated"
+        },
+        {
+          "description": "Proposed by an agent; never accepted without human approval.",
+          "type": "string",
+          "const": "agent"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,218 @@
+# Ground truth for the small-product fixture (Mealplot).
+# Level: system parts only. Supabase keys, Stripe keys, CRON_SECRET and the
+# Sentry DSN fold into the parts that read them. RLS policies, triggers and
+# tables fold into the database. Storage buckets fold into one storage part.
+
+[meta]
+repo = "fixtures/small-product"
+grouping = "one part per runtime or managed service; buckets and tables listed as members; secrets fold into the part that reads them"
+layers = { delivery = "off by default: CI and the deploy steps it runs" }
+
+# ── Actors and entry points ────────────────────────────────────────────────
+[[node]]
+id = "user"
+kind = "actor"
+conf = "seen"
+note = "subscriber using the site in a browser"
+
+[[node]]
+id = "vercel-cron"
+kind = "entry"
+host = "vercel"
+conf = "seen"
+note = "vercel.json crons: GET /api/cron/weekly-digest every Monday 07:00 UTC"
+aliases = ["cron", "weekly-digest-cron"]
+
+# ── Runtime parts ──────────────────────────────────────────────────────────
+[[node]]
+id = "web"
+kind = "frontend"
+host = "vercel"
+path = "app"
+conf = "seen"
+note = "Next.js app: pages, server actions and API routes (stripe webhook, cron, avatar upload) are one deployable; middleware.ts and lib/ fold in"
+aliases = ["mealplot", "next-app", "nextjs"]
+
+[[node]]
+id = "weekly-digest"
+kind = "function"
+host = "supabase:edge-functions"
+path = "supabase/functions/weekly-digest"
+conf = "seen"
+note = "Deno edge function; builds each Pro user's weekly digest, stores it and emails a signed link"
+aliases = ["weekly-digest-fn", "digest-function"]
+
+# ── Data ───────────────────────────────────────────────────────────────────
+[[node]]
+id = "db"
+kind = "datastore"
+host = "supabase:postgres"
+path = "supabase/migrations"
+conf = "seen"
+members = ["profiles", "meal_plans", "subscriptions"]
+aliases = ["supabase-db", "postgres"]
+
+[[node]]
+id = "storage"
+kind = "object_storage"
+host = "supabase:storage"
+conf = "seen"
+members = ["avatars", "digests"]
+aliases = ["supabase-storage"]
+
+# ── External services ──────────────────────────────────────────────────────
+[[node]]
+id = "supabase-auth"
+kind = "external"
+conf = "seen"
+note = "Supabase Auth (GoTrue): magic-link sign-in, session refresh, admin user lookup"
+aliases = ["supabase auth", "gotrue"]
+
+[[node]]
+id = "stripe"
+kind = "external"
+conf = "seen"
+
+[[node]]
+id = "resend"
+kind = "external"
+conf = "seen"
+
+[[node]]
+id = "sentry"
+kind = "external"
+conf = "seen"
+
+# ── Delivery ───────────────────────────────────────────────────────────────
+[[node]]
+id = "github-actions"
+kind = "external"
+layer = "delivery"
+conf = "seen"
+note = "CI tests; on main runs supabase db push and supabase functions deploy. The web app is deployed by Vercel's Git integration, not by CI."
+
+# ── Edges ──────────────────────────────────────────────────────────────────
+[[edge]]
+from = "user"
+to = "web"
+kind = "calls"
+
+[[edge]]
+from = "vercel-cron"
+to = "web"
+kind = "calls"
+note = "GET /api/cron/weekly-digest with CRON_SECRET bearer"
+
+[[edge]]
+from = "web"
+to = "supabase-auth"
+kind = "calls"
+note = "signInWithOtp in the browser, getUser in middleware and server code"
+
+[[edge]]
+from = "web"
+to = "db"
+kind = "reads"
+note = "dashboard reads profiles and meal_plans"
+
+[[edge]]
+from = "web"
+to = "db"
+kind = "writes"
+note = "webhook upserts subscriptions and updates profiles.plan; avatar route updates profiles"
+
+[[edge]]
+from = "web"
+to = "storage"
+kind = "writes"
+note = "avatars bucket upload"
+
+[[edge]]
+from = "web"
+to = "storage"
+kind = "reads"
+note = "public URL for avatars"
+
+[[edge]]
+from = "web"
+to = "stripe"
+kind = "calls"
+note = "checkout.sessions.create in the billing server action"
+
+[[edge]]
+from = "stripe"
+to = "web"
+kind = "calls"
+note = "webhook: POST /api/stripe/webhook"
+
+[[edge]]
+from = "web"
+to = "resend"
+kind = "calls"
+note = "receipt email after checkout.session.completed"
+
+[[edge]]
+from = "web"
+to = "sentry"
+kind = "calls"
+note = "@sentry/nextjs client and server"
+
+[[edge]]
+from = "web"
+to = "weekly-digest"
+kind = "calls"
+note = "supabaseAdmin.functions.invoke from the cron route"
+
+[[edge]]
+from = "weekly-digest"
+to = "db"
+kind = "reads"
+note = "Pro profiles with their meal_plans"
+
+[[edge]]
+from = "weekly-digest"
+to = "supabase-auth"
+kind = "calls"
+note = "auth.admin.getUserById for the email address"
+
+[[edge]]
+from = "weekly-digest"
+to = "storage"
+kind = "writes"
+note = "digests bucket, then a signed URL"
+
+[[edge]]
+from = "weekly-digest"
+to = "resend"
+kind = "calls"
+
+[[edge]]
+from = "supabase-auth"
+to = "resend"
+kind = "calls"
+note = "magic-link emails go out over Resend SMTP (supabase/config.toml [auth.email.smtp])"
+
+[[edge]]
+from = "github-actions"
+to = "db"
+kind = "deploys_to"
+layer = "delivery"
+note = "supabase db push applies supabase/migrations"
+
+[[edge]]
+from = "github-actions"
+to = "weekly-digest"
+kind = "deploys_to"
+layer = "delivery"
+note = "supabase functions deploy weekly-digest"
+
+# ── Traps ──────────────────────────────────────────────────────────────────
+[[trap]]
+what = "lib/legacy/sendgrid.ts"
+expect = "dead code: nothing imports it and SENDGRID_API_KEY is commented out in .env.example, although @sendgrid/mail is still in package.json. Do not draw a SendGrid node or edge."
+conf = "seen"
+
+[[trap]]
+what = "supabase/config.toml"
+expect = "the [api] and [db] ports are the local Supabase CLI stack, not separate parts; [auth.email.smtp] is real and is evidence for supabase-auth calls resend"
+conf = "seen"

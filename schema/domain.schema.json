@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DomainFile",
+  "type": "object",
+  "properties": {
+    "decision": {
+      "description": "Decisions that shaped the domain.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Decision"
+      }
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "hosting": {
+      "description": "Why a member runs where it runs.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Hosting"
+      }
+    },
+    "id": {
+      "description": "Must match the file name without `.toml`.",
+      "type": "string"
+    },
+    "members": {
+      "description": "Part IDs in this domain. A part belongs to at most one domain.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "name": {
+      "type": "string"
+    },
+    "why": {
+      "description": "Why a member exists or was chosen.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Why"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name"
+  ],
+  "$defs": {
+    "Author": {
+      "description": "Who wrote a piece of curated content.",
+      "type": "string",
+      "enum": [
+        "human",
+        "agent"
+      ]
+    },
+    "Decision": {
+      "type": "object",
+      "properties": {
+        "author": {
+          "$ref": "#/$defs/Author",
+          "default": "human"
+        },
+        "by": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "id": {
+          "description": "Unique within the domain, a slug.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/DecisionState",
+          "default": "active"
+        },
+        "status": {
+          "$ref": "#/$defs/Status",
+          "default": "accepted"
+        },
+        "supersedes": {
+          "description": "ID of a decision in this domain that this one replaces.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "targets": {
+          "description": "Members the decision concerns.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "text",
+        "date",
+        "by"
+      ]
+    },
+    "DecisionState": {
+      "type": "string",
+      "enum": [
+        "active",
+        "superseded"
+      ]
+    },
+    "Hosting": {
+      "type": "object",
+      "properties": {
+        "author": {
+          "$ref": "#/$defs/Author",
+          "default": "human"
+        },
+        "by": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "host": {
+          "description": "Where it runs, such as `gcp:cloud-run`.",
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status",
+          "default": "accepted"
+        },
+        "target": {
+          "description": "A member of this domain.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "host",
+        "reason",
+        "by",
+        "date"
+      ]
+    },
+    "Status": {
+      "description": "Review status of curated content (D7). Agents may only write `proposed`;\na human-approved PR makes it `accepted`.",
+      "type": "string",
+      "enum": [
+        "proposed",
+        "accepted"
+      ]
+    },
+    "Why": {
+      "type": "object",
+      "properties": {
+        "author": {
+          "$ref": "#/$defs/Author",
+          "default": "human"
+        },
+        "by": {
+          "description": "Who gave the reason: a handle, a team or `owner`.",
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status",
+          "default": "accepted"
+        },
+        "target": {
+          "description": "A member of this domain.",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "text",
+        "by",
+        "date"
+      ]
+    }
+  }
+}

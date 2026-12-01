@@ -1,0 +1,49 @@
+# Scores Rosetta against the private real-product fixture (E1.7).
+#
+# The truth file is private and lives in no repo. To enable this job, set:
+#   ROSETTA_PRIVATE_TRUTH_B64  base64 of the truth.toml  (base64 < truth.toml | pbcopy)
+#   ROSETTA_PRIVATE_REPO       owner/name of the private repo
+#   ROSETTA_PRIVATE_REPO_TOKEN fine-grained token with read-only Contents access to it
+# Without them the job reports that it is skipped and passes.
+name: Private eval
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1-5"
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      TRUTH_B64: ${{ secrets.ROSETTA_PRIVATE_TRUTH_B64 }}
+      PRIVATE_REPO: ${{ secrets.ROSETTA_PRIVATE_REPO }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$TRUTH_B64" ] || [ -z "$PRIVATE_REPO" ]; then
+            echo "::notice::Private eval skipped: secrets are not configured."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cfg.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+      - if: steps.cfg.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.ROSETTA_PRIVATE_REPO }}
+          token: ${{ secrets.ROSETTA_PRIVATE_REPO_TOKEN }}
+          path: private
+          persist-credentials: false
+      - if: steps.cfg.outputs.enabled == 'true'
+        uses: dtolnay/rust-toolchain@stable
+      - if: steps.cfg.outputs.enabled == 'true'
+        name: Evaluate
+        run: |
+          echo "$TRUTH_B64" | base64 -d > "$RUNNER_TEMP/truth.toml"
+          ./scripts/eval-private.sh "$RUNNER_TEMP/truth.toml" private

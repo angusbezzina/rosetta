@@ -1,0 +1,10 @@
+env            = "staging"
+region         = "us-east-1"
+domain_name    = "staging.parcelbeam.example.com"
+zone_id        = "Z0000000000000000000"
+api_image_tag  = "latest"
+api_count      = 1
+db_class       = "db.t4g.small"
+redis_node     = "cache.t4g.micro"
+twilio_account_sid = "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+twilio_from_number = "+15005550006"

@@ -1,0 +1,29 @@
+[package]
+name = "rosetta-cli"
+description = "The rosetta command-line tool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rosetta"
+path = "src/main.rs"
+
+[dependencies]
+rosetta-ir.workspace = true
+rosetta-extract.workspace = true
+rosetta-link.workspace = true
+rosetta-overlay.workspace = true
+rosetta-render.workspace = true
+rosetta-check.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

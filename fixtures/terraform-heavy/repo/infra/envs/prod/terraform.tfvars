@@ -1,0 +1,10 @@
+env            = "prod"
+region         = "us-east-1"
+domain_name    = "parcelbeam.example.com"
+zone_id        = "Z0000000000000000001"
+api_image_tag  = "latest"
+api_count      = 3
+db_class       = "db.r6g.large"
+redis_node     = "cache.r6g.large"
+twilio_account_sid = "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+twilio_from_number = "+15005550006"

@@ -1,0 +1,33 @@
+id = "billing"
+name = "Billing"
+description = "Taking money and keeping the ledger right."
+members = ["svc:portal", "ext:stripe", "store:portal-db"]
+
+[[why]]
+target = "ext:stripe"
+text = "The industry standard for online payments."
+by = "owner"
+date = 2026-12-01
+
+[[why]]
+target = "store:portal-db"
+text = "Kept apart from cell data so billing never reads private content."
+by = "cato"
+date = 2026-12-01
+status = "proposed"
+author = "agent"
+
+[[decision]]
+id = "webhooks-not-polling"
+title = "Stripe state arrives by webhook"
+text = "The portal never polls Stripe; webhooks are the source of truth."
+date = 2026-11-02
+by = "owner"
+targets = ["ext:stripe", "svc:portal"]
+
+[[hosting]]
+target = "svc:portal"
+host = "gcp:cloud-run"
+reason = "Same project and VPC as the database; scales to zero."
+by = "owner"
+date = 2026-12-01

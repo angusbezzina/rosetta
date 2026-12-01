@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: service-addresses
+data:
+  CATALOG_ADDR: "catalog:9090"
+  CART_ADDR: "cart:9090"
+  CHECKOUT_ADDR: "checkout:9090"
+  PAYMENT_ADDR: "payment:9090"
+  REDIS_URL: "redis://redis:6379/0"
+  CART_REDIS_URL: "redis://redis:6379/1"
+  NATS_URL: "nats://nats:4222"

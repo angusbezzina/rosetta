@@ -1,0 +1,17 @@
+syntax = "proto3";
+package larder.checkout.v1;
+option go_package = "example.com/larder/checkout/pb";
+
+service CheckoutService {
+  rpc PlaceOrder(PlaceOrderRequest) returns (PlaceOrderResponse);
+}
+
+message PlaceOrderRequest {
+  string user_id = 1;
+  string email = 2;
+  string payment_token = 3;
+}
+message PlaceOrderResponse {
+  string order_id = 1;
+  int64 total_cents = 2;
+}

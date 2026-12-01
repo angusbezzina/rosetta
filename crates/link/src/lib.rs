@@ -1,0 +1,179 @@
+//! Linking: joining per-repo graphs into one product graph.
+//!
+//! - [`workspace`] reads `rosetta.workspace.toml`, which lists the repos of a
+//!   multi-repo product.
+//! - [`merge`] joins graphs by global ID. A part defined in one repo and
+//!   referenced from another (a stub) becomes one part; edges are unioned by
+//!   `(from, kind, to)`; provenance accumulates.
+
+pub mod workspace;
+
+use rosetta_ir::{Edge, Environment, Graph, Id, Node};
+use std::collections::BTreeMap;
+
+/// Two repos disagree about a part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conflict {
+    pub id: Id,
+    pub field: &'static str,
+    /// `(repo, value)` for the definition that won and the one that lost.
+    pub kept: (String, String),
+    pub dropped: (String, String),
+}
+
+impl std::fmt::Display for Conflict {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}: {} is `{}` in {} but `{}` in {}; kept {}",
+            self.id,
+            self.field,
+            self.kept.1,
+            self.kept.0,
+            self.dropped.1,
+            self.dropped.0,
+            self.kept.0
+        )
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Merged {
+    pub graph: Graph,
+    pub conflicts: Vec<Conflict>,
+    /// Stubs no repo defines: referenced parts whose home repo is not in the workspace.
+    pub unresolved_stubs: Vec<Id>,
+}
+
+/// Merge graphs, given as `(repo name, graph)` in workspace order.
+///
+/// For each ID, the first non-stub definition wins; later non-stub
+/// definitions that disagree on kind are reported as conflicts. Stubs only
+/// contribute provenance. Edges with the same `(from, kind, to)` merge.
+pub fn merge(graphs: &[(String, Graph)]) -> Merged {
+    let mut nodes: BTreeMap<Id, (String, Node)> = BTreeMap::new();
+    let mut conflicts = Vec::new();
+    for (repo, g) in graphs {
+        for n in &g.nodes {
+            let mut n = n.clone();
+            if !n.stub && n.repo.is_none() {
+                n.repo = Some(repo.clone());
+            }
+            match nodes.get_mut(&n.id) {
+                None => {
+                    nodes.insert(n.id.clone(), (repo.clone(), n));
+                }
+                Some((have_repo, have)) => {
+                    if have.stub && !n.stub {
+                        let prov = std::mem::take(&mut have.provenance);
+                        *have = n;
+                        have.provenance.extend(prov);
+                        *have_repo = repo.clone();
+                    } else {
+                        if !have.stub && !n.stub && have.kind != n.kind {
+                            conflicts.push(Conflict {
+                                id: n.id.clone(),
+                                field: "kind",
+                                kept: (have_repo.clone(), have.kind.to_string()),
+                                dropped: (repo.clone(), n.kind.to_string()),
+                            });
+                        }
+                        have.provenance.extend(n.provenance);
+                        for m in n.members {
+                            if !have.members.contains(&m) {
+                                have.members.push(m);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut edges: BTreeMap<(Id, rosetta_ir::EdgeKind, Id), Edge> = BTreeMap::new();
+    for (_, g) in graphs {
+        for e in &g.edges {
+            let key = (e.from.clone(), e.kind, e.to.clone());
+            match edges.get_mut(&key) {
+                Some(have) => {
+                    have.provenance.extend(e.provenance.iter().cloned());
+                    if have.label.is_none() {
+                        have.label = e.label.clone();
+                    }
+                }
+                None => {
+                    edges.insert(key, e.clone());
+                }
+            }
+        }
+    }
+
+    let mut envs: BTreeMap<Id, Environment> = BTreeMap::new();
+    for (_, g) in graphs {
+        for e in &g.environments {
+            envs.entry(e.id.clone())
+                .and_modify(|have| have.provenance.extend(e.provenance.iter().cloned()))
+                .or_insert_with(|| e.clone());
+        }
+    }
+
+    let unresolved_stubs = nodes
+        .values()
+        .filter(|(_, n)| n.stub)
+        .map(|(_, n)| n.id.clone())
+        .collect();
+    let mut graph = Graph {
+        nodes: nodes.into_values().map(|(_, n)| n).collect(),
+        edges: edges.into_values().collect(),
+        environments: envs.into_values().collect(),
+        ..Graph::default()
+    };
+    graph.canonicalize();
+    Merged {
+        graph,
+        conflicts,
+        unresolved_stubs,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rosetta_ir::{EdgeKind, Kind};
+
+    fn id(s: &str) -> Id {
+        Id::parse(s).unwrap()
+    }
+
+    #[test]
+    fn stubs_resolve_and_kind_conflicts_are_reported() {
+        let mut web = Graph::default();
+        web.nodes
+            .push(Node::new(id("svc:web"), Kind::Frontend, "web"));
+        let mut api_stub = Node::new(id("svc:api"), Kind::Service, "api");
+        api_stub.stub = true;
+        web.nodes.push(api_stub);
+        web.edges
+            .push(Edge::new(id("svc:web"), EdgeKind::Calls, id("svc:api")));
+
+        let mut api = Graph::default();
+        let mut api_node = Node::new(id("svc:api"), Kind::Service, "API");
+        api_node.path = Some("app".into());
+        api.nodes.push(api_node);
+        api.nodes
+            .push(Node::new(id("svc:web"), Kind::Worker, "web?"));
+
+        let m = merge(&[("web".into(), web), ("api".into(), api)]);
+        let api = m.graph.node(&id("svc:api")).unwrap();
+        assert!(!api.stub);
+        assert_eq!(api.name, "API");
+        assert_eq!(api.repo.as_deref(), Some("api"));
+        assert!(m.unresolved_stubs.is_empty());
+        assert_eq!(m.conflicts.len(), 1);
+        assert_eq!(
+            m.conflicts[0].to_string(),
+            "svc:web: kind is `frontend` in web but `worker` in api; kept web"
+        );
+        m.graph.validate().unwrap();
+    }
+}

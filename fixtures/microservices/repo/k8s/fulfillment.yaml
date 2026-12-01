@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fulfillment
+  labels: {app: fulfillment}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: fulfillment}
+  template:
+    metadata:
+      labels: {app: fulfillment}
+    spec:
+      containers:
+        - name: fulfillment
+          image: larder/fulfillment
+          env:
+            - name: NATS_URL
+              valueFrom: {configMapKeyRef: {name: service-addresses, key: NATS_URL}}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: larder-secrets, key: DATABASE_URL}}
