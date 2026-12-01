@@ -1,0 +1,9 @@
+id = "gcp-sdk"
+name = "Google Cloud SDK"
+category = "cloud-sdk"
+role = "technology"
+docs = "https://cloud.google.com/apis/docs/cloud-client-libraries"
+npm = ["@google-cloud/*"]
+pypi = ["google-cloud-*"]
+go = ["cloud.google.com/go"]
+env = ["GOOGLE_CLOUD_", "GCP_"]

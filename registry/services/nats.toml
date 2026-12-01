@@ -1,0 +1,11 @@
+id = "nats"
+name = "NATS"
+category = "queue"
+role = "technology"
+kind = "queue"
+docs = "https://docs.nats.io"
+npm = ["nats"]
+pypi = ["nats-py"]
+crates = ["async-nats", "nats"]
+go = ["github.com/nats-io/nats.go"]
+env = ["NATS_"]

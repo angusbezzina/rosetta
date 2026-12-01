@@ -1,0 +1,8 @@
+id = "grafana-cloud"
+name = "Grafana Cloud"
+category = "observability"
+docs = "https://grafana.com/docs/grafana-cloud"
+npm = ["@grafana/faro-web-sdk", "@grafana/faro-react"]
+env = ["GRAFANA_"]
+hosts = ["*.grafana.net"]
+terraform = ["grafana"]

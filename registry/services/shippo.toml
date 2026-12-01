@@ -1,0 +1,8 @@
+id = "shippo"
+name = "Shippo"
+category = "shipping"
+docs = "https://docs.goshippo.com"
+npm = ["shippo"]
+pypi = ["shippo"]
+env = ["SHIPPO_"]
+hosts = ["api.goshippo.com"]

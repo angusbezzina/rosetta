@@ -1,0 +1,10 @@
+id = "github"
+name = "GitHub API"
+category = "devtools"
+docs = "https://docs.github.com/rest"
+npm = ["@octokit/rest", "@octokit/core", "@octokit/app", "octokit"]
+pypi = ["PyGithub"]
+go = ["github.com/google/go-github"]
+env = ["GITHUB_TOKEN", "GITHUB_APP_"]
+hosts = ["api.github.com"]
+terraform = ["github"]

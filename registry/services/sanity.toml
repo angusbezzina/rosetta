@@ -1,0 +1,7 @@
+id = "sanity"
+name = "Sanity"
+category = "cms"
+docs = "https://www.sanity.io/docs"
+npm = ["@sanity/client", "next-sanity"]
+env = ["SANITY_"]
+hosts = ["*.sanity.io"]

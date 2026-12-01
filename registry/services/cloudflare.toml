@@ -1,0 +1,10 @@
+# The Cloudflare API itself; Cloudflare resources (Workers, R2, D1) are mapped in resources/cloudflare.toml.
+id = "cloudflare"
+name = "Cloudflare API"
+category = "cdn"
+docs = "https://developers.cloudflare.com/api"
+npm = ["cloudflare"]
+pypi = ["cloudflare"]
+go = ["github.com/cloudflare/cloudflare-go"]
+env = ["CLOUDFLARE_"]
+hosts = ["api.cloudflare.com"]

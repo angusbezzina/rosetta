@@ -1,0 +1,11 @@
+id = "launchdarkly"
+name = "LaunchDarkly"
+category = "feature-flags"
+docs = "https://docs.launchdarkly.com"
+npm = ["launchdarkly-node-server-sdk", "@launchdarkly/node-server-sdk", "launchdarkly-js-client-sdk", "launchdarkly-react-client-sdk"]
+pypi = ["launchdarkly-server-sdk"]
+crates = ["launchdarkly-server-sdk"]
+go = ["github.com/launchdarkly/go-server-sdk"]
+env = ["LAUNCHDARKLY_"]
+hosts = ["*.launchdarkly.com"]
+terraform = ["launchdarkly"]

@@ -1,0 +1,6 @@
+id = "bullmq"
+name = "BullMQ"
+category = "queue"
+role = "technology"
+docs = "https://docs.bullmq.io"
+npm = ["bullmq", "bull"]

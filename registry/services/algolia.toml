@@ -1,0 +1,9 @@
+id = "algolia"
+name = "Algolia"
+category = "search"
+docs = "https://www.algolia.com/doc"
+npm = ["algoliasearch", "@algolia/client-search", "react-instantsearch", "instantsearch.js"]
+pypi = ["algoliasearch"]
+go = ["github.com/algolia/algoliasearch-client-go"]
+env = ["ALGOLIA_"]
+hosts = ["*.algolia.net", "*.algolianet.com"]

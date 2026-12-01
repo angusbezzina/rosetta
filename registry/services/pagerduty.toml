@@ -1,0 +1,10 @@
+id = "pagerduty"
+name = "PagerDuty"
+category = "incident-management"
+docs = "https://developer.pagerduty.com"
+npm = ["@pagerduty/pdjs"]
+pypi = ["pdpyras"]
+go = ["github.com/PagerDuty/go-pagerduty"]
+env = ["PAGERDUTY_"]
+hosts = ["api.pagerduty.com", "events.pagerduty.com"]
+terraform = ["pagerduty"]

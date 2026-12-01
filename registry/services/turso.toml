@@ -1,0 +1,10 @@
+id = "turso"
+name = "Turso"
+category = "database"
+kind = "datastore"
+docs = "https://docs.turso.tech"
+npm = ["@libsql/client"]
+pypi = ["libsql-client", "libsql-experimental"]
+crates = ["libsql"]
+env = ["TURSO_"]
+hosts = ["*.turso.io"]

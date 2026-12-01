@@ -1,0 +1,11 @@
+id = "sentry"
+name = "Sentry"
+category = "observability"
+docs = "https://docs.sentry.io"
+npm = ["@sentry/node", "@sentry/nextjs", "@sentry/react", "@sentry/browser", "@sentry/vue", "@sentry/sveltekit", "@sentry/remix", "@sentry/serverless", "@sentry/aws-serverless", "@sentry/bun", "@sentry/angular", "@sentry/react-native", "@sentry/electron", "@sentry/astro", "@sentry/nestjs", "@sentry/cloudflare"]
+pypi = ["sentry-sdk"]
+crates = ["sentry"]
+go = ["github.com/getsentry/sentry-go"]
+env = ["SENTRY_"]
+hosts = ["sentry.io", "*.sentry.io"]
+terraform = ["sentry"]

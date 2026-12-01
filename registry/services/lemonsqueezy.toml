@@ -1,0 +1,7 @@
+id = "lemonsqueezy"
+name = "Lemon Squeezy"
+category = "payments"
+docs = "https://docs.lemonsqueezy.com"
+npm = ["@lemonsqueezy/lemonsqueezy.js"]
+env = ["LEMONSQUEEZY_", "LEMON_SQUEEZY_"]
+hosts = ["api.lemonsqueezy.com"]

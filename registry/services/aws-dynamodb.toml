@@ -1,0 +1,9 @@
+id = "aws-dynamodb"
+name = "Amazon DynamoDB"
+category = "database"
+role = "technology"
+kind = "datastore"
+docs = "https://docs.aws.amazon.com/dynamodb"
+npm = ["@aws-sdk/client-dynamodb", "@aws-sdk/lib-dynamodb"]
+crates = ["aws-sdk-dynamodb"]
+go = ["github.com/aws/aws-sdk-go-v2/service/dynamodb"]

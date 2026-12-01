@@ -1,0 +1,9 @@
+id = "grpc"
+name = "gRPC"
+category = "rpc"
+role = "technology"
+docs = "https://grpc.io/docs/"
+npm = ["@grpc/grpc-js"]
+pypi = ["grpcio"]
+crates = ["tonic"]
+go = ["google.golang.org/grpc"]

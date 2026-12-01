@@ -1,0 +1,6 @@
+id = "netlify"
+name = "Netlify"
+category = "hosting"
+docs = "https://docs.netlify.com"
+env = ["NETLIFY_"]
+hosts = ["api.netlify.com"]

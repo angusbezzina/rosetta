@@ -1,0 +1,9 @@
+id = "clerk"
+name = "Clerk"
+category = "auth"
+docs = "https://clerk.com/docs"
+npm = ["@clerk/nextjs", "@clerk/clerk-react", "@clerk/clerk-js", "@clerk/express", "@clerk/backend", "@clerk/clerk-sdk-node", "@clerk/remix", "@clerk/astro", "@clerk/clerk-expo"]
+pypi = ["clerk-backend-api"]
+go = ["github.com/clerk/clerk-sdk-go"]
+env = ["CLERK_"]
+hosts = ["api.clerk.com", "*.clerk.accounts.dev"]

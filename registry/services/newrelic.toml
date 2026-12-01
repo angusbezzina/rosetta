@@ -1,0 +1,10 @@
+id = "newrelic"
+name = "New Relic"
+category = "observability"
+docs = "https://docs.newrelic.com"
+npm = ["newrelic", "@newrelic/browser-agent"]
+pypi = ["newrelic"]
+go = ["github.com/newrelic/go-agent"]
+env = ["NEW_RELIC_"]
+hosts = ["*.newrelic.com", "*.nr-data.net"]
+terraform = ["newrelic"]

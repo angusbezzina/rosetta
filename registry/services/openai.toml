@@ -1,0 +1,10 @@
+id = "openai"
+name = "OpenAI"
+category = "ai"
+docs = "https://platform.openai.com/docs"
+npm = ["openai", "@ai-sdk/openai", "@langchain/openai"]
+pypi = ["openai", "langchain-openai"]
+crates = ["async-openai"]
+go = ["github.com/openai/openai-go", "github.com/sashabaranov/go-openai"]
+env = ["OPENAI_"]
+hosts = ["api.openai.com"]

@@ -1,0 +1,10 @@
+id = "okta"
+name = "Okta"
+category = "auth"
+docs = "https://developer.okta.com"
+npm = ["@okta/okta-auth-js", "@okta/okta-react", "@okta/okta-sdk-nodejs", "@okta/jwt-verifier"]
+pypi = ["okta"]
+go = ["github.com/okta/okta-sdk-golang"]
+env = ["OKTA_"]
+hosts = ["*.okta.com", "*.oktapreview.com"]
+terraform = ["okta"]

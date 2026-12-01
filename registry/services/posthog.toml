@@ -1,0 +1,11 @@
+id = "posthog"
+name = "PostHog"
+category = "analytics"
+docs = "https://posthog.com/docs"
+npm = ["posthog-js", "posthog-node", "posthog-react-native"]
+pypi = ["posthog"]
+crates = ["posthog-rs"]
+go = ["github.com/posthog/posthog-go"]
+env = ["POSTHOG_"]
+hosts = ["*.posthog.com"]
+terraform = ["posthog"]

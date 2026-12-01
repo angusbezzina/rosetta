@@ -1,0 +1,9 @@
+# Terraform itself, drawn in the delivery layer by the Terraform extractor.
+id = "terraform"
+name = "Terraform"
+category = "iac"
+docs = "https://developer.hashicorp.com/terraform"
+npm = ["cdktf"]
+pypi = ["cdktf"]
+env = ["TF_CLOUD_"]
+hosts = ["app.terraform.io"]

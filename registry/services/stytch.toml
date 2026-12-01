@@ -1,0 +1,8 @@
+id = "stytch"
+name = "Stytch"
+category = "auth"
+docs = "https://stytch.com/docs"
+npm = ["stytch", "@stytch/nextjs", "@stytch/vanilla-js", "@stytch/react"]
+pypi = ["stytch"]
+env = ["STYTCH_"]
+hosts = ["api.stytch.com", "test.stytch.com"]

@@ -1,0 +1,8 @@
+id = "mapbox"
+name = "Mapbox"
+category = "maps"
+docs = "https://docs.mapbox.com"
+npm = ["mapbox-gl", "@mapbox/mapbox-sdk", "@mapbox/search-js-react"]
+pypi = ["mapbox"]
+env = ["MAPBOX_"]
+hosts = ["api.mapbox.com"]

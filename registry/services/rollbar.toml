@@ -1,0 +1,9 @@
+id = "rollbar"
+name = "Rollbar"
+category = "observability"
+docs = "https://docs.rollbar.com"
+npm = ["rollbar"]
+pypi = ["rollbar"]
+go = ["github.com/rollbar/rollbar-go"]
+env = ["ROLLBAR_"]
+hosts = ["api.rollbar.com"]

@@ -1,0 +1,9 @@
+id = "braintree"
+name = "Braintree"
+category = "payments"
+docs = "https://developer.paypal.com/braintree/docs"
+npm = ["braintree", "braintree-web"]
+pypi = ["braintree"]
+go = ["github.com/braintree-go/braintree-go"]
+env = ["BRAINTREE_"]
+hosts = ["*.braintreegateway.com"]

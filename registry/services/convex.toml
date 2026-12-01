@@ -1,0 +1,7 @@
+id = "convex"
+name = "Convex"
+category = "backend-platform"
+docs = "https://docs.convex.dev"
+npm = ["convex"]
+env = ["CONVEX_"]
+hosts = ["*.convex.cloud"]

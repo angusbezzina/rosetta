@@ -1,0 +1,13 @@
+# The Supabase client SDK is modelled as Supabase Auth: the hosted API an app calls.
+# Supabase's Postgres and Storage are stores (datastore / object_storage) that
+# other extractors find from supabase/config.toml, migrations and code; the
+# SDK alone does not say which of them a part uses.
+id = "supabase-auth"
+name = "Supabase Auth"
+category = "auth"
+docs = "https://supabase.com/docs/guides/auth"
+npm = ["@supabase/supabase-js", "@supabase/ssr", "@supabase/auth-js", "@supabase/gotrue-js", "@supabase/auth-helpers-nextjs", "@supabase/auth-helpers-react", "@supabase/auth-ui-react"]
+pypi = ["supabase", "gotrue", "supabase-auth"]
+go = ["github.com/supabase-community/supabase-go"]
+env = ["SUPABASE_"]
+hosts = ["*.supabase.co", "*.supabase.in"]

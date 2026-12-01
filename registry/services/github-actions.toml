@@ -1,0 +1,5 @@
+# Found from .github/workflows by the CI extractor; no packages reveal it.
+id = "github-actions"
+name = "GitHub Actions"
+category = "ci"
+docs = "https://docs.github.com/actions"

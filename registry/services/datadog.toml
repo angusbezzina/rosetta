@@ -1,0 +1,10 @@
+id = "datadog"
+name = "Datadog"
+category = "observability"
+docs = "https://docs.datadoghq.com"
+npm = ["dd-trace", "@datadog/browser-rum", "@datadog/browser-logs", "datadog-lambda-js", "@datadog/datadog-api-client"]
+pypi = ["ddtrace", "datadog", "datadog-lambda", "datadog-api-client"]
+go = ["gopkg.in/DataDog/dd-trace-go.v1", "github.com/DataDog/dd-trace-go", "github.com/DataDog/datadog-go", "github.com/DataDog/datadog-api-client-go"]
+env = ["DD_", "DATADOG_"]
+hosts = ["*.datadoghq.com", "*.datadoghq.eu", "*.ddog-gov.com"]
+terraform = ["datadog"]

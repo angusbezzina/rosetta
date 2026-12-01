@@ -1,0 +1,10 @@
+id = "opentelemetry"
+name = "OpenTelemetry"
+category = "observability"
+role = "technology"
+docs = "https://opentelemetry.io/docs/"
+npm = ["@opentelemetry/*"]
+pypi = ["opentelemetry-*"]
+crates = ["opentelemetry"]
+go = ["go.opentelemetry.io/otel"]
+env = ["OTEL_"]
