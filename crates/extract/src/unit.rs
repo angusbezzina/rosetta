@@ -1,28 +1,170 @@
-//! Code units: the directories that hold one part's code.
+//! Code units: the directories that hold one part's code. Every extractor
+//! that attaches facts to "the part this file belongs to" goes through here,
+//! so they all mint the same ID for the same directory.
 //!
-//! A unit is a directory with a manifest (`package.json`, `pyproject.toml`,
-//! `go.mod`, `Cargo.toml`) or a Dockerfile. Its ID is minted exactly as the
-//! Dockerfile extractor mints it (the sibling manifest's declared name, else
-//! a hash of the Dockerfile), or, for a manifest-only directory, exactly as
-//! [`crate::identity::identify`] does. A file belongs to the nearest unit at
-//! or above its directory.
+//! A unit is a directory with a Dockerfile or a manifest (`package.json`,
+//! `pyproject.toml`, `go.mod`, `Cargo.toml`). Its ID is:
+//! - the name the first manifest that declares one declares, else
+//! - a content hash of the directory's Dockerfile (`Dockerfile` first, else
+//!   the first Dockerfile-like file in sorted order), else
+//! - a content hash of the first manifest.
+//!
+//! The ID never depends on the path. A file belongs to the nearest unit at or
+//! above its directory.
 
-use crate::Context;
 use crate::extractors::dockerfile::is_dockerfile;
 use crate::files::{parent, under};
 use crate::identity::declared_name;
-use rosetta_ir::{Family, Fingerprint, Id, mint};
+use crate::{At, Context, Fragment};
+use rosetta_ir::{Family, Fingerprint, Id, Kind, Source, mint};
+use std::collections::BTreeMap;
 
-/// Manifests that name a unit, in the order the Dockerfile extractor tries them.
+/// Manifests that may name a unit, in the order they are consulted.
 pub const UNIT_MANIFESTS: &[&str] = &["package.json", "pyproject.toml", "go.mod", "Cargo.toml"];
+
+/// npm packages that make a package a user interface.
+const FRONTEND_DEPS: &[&str] = &[
+    "next",
+    "nuxt",
+    "react-scripts",
+    "react-dom",
+    "@remix-run/react",
+    "astro",
+    "gatsby",
+    "@sveltejs/kit",
+    "svelte",
+    "vue",
+    "solid-js",
+    "@angular/core",
+    "expo",
+    "react-native",
+    "electron",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unit {
+    pub id: Id,
+    /// `frontend` when its `package.json` depends on a UI framework, else `service`.
+    pub kind: Kind,
+    /// Display name: the directory name, else the declared name.
+    pub name: String,
     /// Repo-relative directory (`""` for the root).
     pub dir: String,
-    pub id: Id,
-    /// The name the manifest declares, if any.
+    /// The name a manifest declares, if any.
     pub declared: Option<String>,
+    /// The file that defines the unit: its Dockerfile, else its manifest.
+    pub file: String,
+    /// The line evidence points at in `file`.
+    pub line: Option<u32>,
+    pub fingerprint: Fingerprint,
+}
+
+impl Unit {
+    /// Add this unit to a fragment as a declared part, with evidence at the
+    /// file that defines it. Returns the node for further attrs.
+    pub fn add_to<'f>(&self, f: &'f mut Fragment) -> &'f mut rosetta_ir::Node {
+        let node = f.node(
+            self.id.clone(),
+            self.kind,
+            &self.name,
+            Source::Declared,
+            &At::new(&self.file, self.line),
+        );
+        node.path = Some(self.dir.clone());
+        node.fingerprint = Some(self.fingerprint.clone());
+        node
+    }
+}
+
+/// `dir/name`, or `name` at the root.
+pub fn in_dir(dir: &str, name: &str) -> String {
+    if dir.is_empty() {
+        name.to_string()
+    } else {
+        format!("{dir}/{name}")
+    }
+}
+
+/// The Dockerfile that defines a directory, if any.
+pub fn dockerfile_in(cx: &Context, dir: &str) -> Option<String> {
+    cx.files
+        .all()
+        .iter()
+        .filter(|p| parent(p) == dir && is_dockerfile(p))
+        .min_by_key(|p| (p.rsplit('/').next() != Some("Dockerfile"), p.as_str()))
+        .cloned()
+}
+
+/// The unit defined by exactly this directory, if it defines one.
+pub fn unit_at(cx: &Context, dir: &str) -> Option<Unit> {
+    let dockerfile = dockerfile_in(cx, dir);
+    let manifest = UNIT_MANIFESTS
+        .iter()
+        .map(|m| in_dir(dir, m))
+        .find(|p| cx.files.contains(p));
+    let declared = UNIT_MANIFESTS.iter().find_map(|m| {
+        let p = in_dir(dir, m);
+        cx.files
+            .contains(&p)
+            .then(|| cx.files.read(&p).ok())
+            .flatten()
+            .and_then(|s| declared_name(m, &s))
+    });
+    let (file, content, line) = match (dockerfile, manifest) {
+        (Some(d), _) => {
+            let s = cx.files.read(&d).ok()?;
+            let line = crate::line_of(&s, "FROM").or(Some(1));
+            (d, s, line)
+        }
+        (None, Some(m)) => {
+            let s = cx.files.read(&m).ok()?;
+            (m, s, Some(1))
+        }
+        (None, None) => return None,
+    };
+    let fingerprint = Fingerprint::of(&content);
+    let id = mint(Family::Svc, declared.as_deref(), &fingerprint);
+    let kind = if is_frontend_dir(cx, dir) {
+        Kind::Frontend
+    } else {
+        Kind::Service
+    };
+    let name = dir
+        .rsplit('/')
+        .next()
+        .filter(|d| !d.is_empty())
+        .map(str::to_string)
+        .or(declared.clone())
+        .unwrap_or_else(|| "app".into());
+    Some(Unit {
+        id,
+        kind,
+        name,
+        dir: dir.to_string(),
+        declared,
+        file,
+        line,
+        fingerprint,
+    })
+}
+
+/// The unit owning a directory: the nearest unit at or above it.
+pub fn owner_of(cx: &Context, dir: &str) -> Option<Unit> {
+    let mut d = dir.trim_matches('/');
+    loop {
+        if let Some(u) = unit_at(cx, d) {
+            return Some(u);
+        }
+        if d.is_empty() {
+            return None;
+        }
+        d = parent(d);
+    }
+}
+
+/// The unit a file belongs to.
+pub fn part_of(cx: &Context, rel: &str) -> Option<Unit> {
+    owner_of(cx, parent(rel))
 }
 
 /// Every unit in the repo, sorted by directory. Units whose files cannot be
@@ -44,57 +186,7 @@ pub fn units(cx: &Context) -> Vec<Unit> {
     dirs.into_iter().filter_map(|d| unit_at(cx, d)).collect()
 }
 
-fn in_dir(dir: &str, name: &str) -> String {
-    if dir.is_empty() {
-        name.to_string()
-    } else {
-        format!("{dir}/{name}")
-    }
-}
-
-fn unit_at(cx: &Context, dir: &str) -> Option<Unit> {
-    let declared = UNIT_MANIFESTS.iter().find_map(|m| {
-        let p = in_dir(dir, m);
-        cx.files
-            .contains(&p)
-            .then(|| cx.files.read(&p).ok())
-            .flatten()
-            .and_then(|s| declared_name(m, &s))
-    });
-    let dockerfile = cx
-        .files
-        .all()
-        .iter()
-        .find(|p| parent(p) == dir && is_dockerfile(p));
-    let fp = match dockerfile {
-        Some(df) => Fingerprint::of(&cx.files.read(df).ok()?),
-        None => {
-            // Manifest-only: identity::identify hashes the first manifest.
-            let m = UNIT_MANIFESTS
-                .iter()
-                .map(|m| in_dir(dir, m))
-                .find(|p| cx.files.contains(p))?;
-            let src = cx.files.read(&m).ok()?;
-            let name = m.rsplit('/').next().unwrap_or(&m);
-            return Some(Unit {
-                dir: dir.to_string(),
-                id: mint(
-                    Family::Svc,
-                    declared_name(name, &src).as_deref(),
-                    &Fingerprint::of(&src),
-                ),
-                declared: declared_name(name, &src),
-            });
-        }
-    };
-    Some(Unit {
-        dir: dir.to_string(),
-        id: mint(Family::Svc, declared.as_deref(), &fp),
-        declared,
-    })
-}
-
-/// The nearest unit at or above `rel`'s directory.
+/// The nearest unit at or above `rel`'s directory, from a [`units`] list.
 pub fn unit_of<'a>(units: &'a [Unit], rel: &str) -> Option<&'a Unit> {
     units
         .iter()
@@ -102,38 +194,127 @@ pub fn unit_of<'a>(units: &'a [Unit], rel: &str) -> Option<&'a Unit> {
         .max_by_key(|u| u.dir.len())
 }
 
+/// Caches [`part_of`] lookups by directory.
+#[derive(Default)]
+pub struct UnitIndex {
+    by_dir: BTreeMap<String, Option<Unit>>,
+}
+
+impl UnitIndex {
+    pub fn part_of(&mut self, cx: &Context, rel: &str) -> Option<Unit> {
+        let dir = parent(rel).to_string();
+        if let Some(p) = self.by_dir.get(&dir) {
+            return p.clone();
+        }
+        let p = part_of(cx, rel);
+        self.by_dir.insert(dir, p.clone());
+        p
+    }
+}
+
+/// Whether the directory's `package.json` depends on a UI framework.
+pub fn is_frontend_dir(cx: &Context, dir: &str) -> bool {
+    let p = in_dir(dir, "package.json");
+    if !cx.files.contains(&p) {
+        return false;
+    }
+    let Ok(src) = cx.files.read(&p) else {
+        return false;
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&src) else {
+        return false;
+    };
+    ["dependencies", "devDependencies"].iter().any(|k| {
+        v.get(k)
+            .and_then(|d| d.as_object())
+            .is_some_and(|d| FRONTEND_DEPS.iter().any(|f| d.contains_key(*f)))
+    })
+}
+
+/// A name with `${VAR}`-style and `$VAR` placeholders removed, along with
+/// the separator that joined them: `${NAME}-notifier` becomes `notifier`.
+pub fn literal_part(name: &str) -> String {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| {
+        regex::Regex::new(r"\$\{\{[^}]*\}\}|\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*")
+            .expect("valid regex")
+    });
+    let out = re.replace_all(name, " ");
+    out.split(' ')
+        .map(|s| s.trim_matches(['-', '_', '.', '/']))
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Extractor;
+    use crate::extractors::dockerfile::Dockerfile;
     use crate::identity::identify;
 
-    #[test]
-    fn ids_match_dockerfile_and_identify() {
+    fn cx(files: &[(&str, &str)]) -> (tempfile::TempDir, Context) {
         let tmp = tempfile::tempdir().unwrap();
-        let w = |p: &str, s: &str| {
+        for (p, s) in files {
             let f = tmp.path().join(p);
             std::fs::create_dir_all(f.parent().unwrap()).unwrap();
             std::fs::write(f, s).unwrap();
-        };
-        w("svc/api/Dockerfile", "FROM node:22\n");
-        w("svc/api/package.json", r#"{"name": "@acme/orders-api"}"#);
-        w("tools/Dockerfile", "FROM alpine\n");
-        w("lib/py/pyproject.toml", "[project]\nname = \"shared\"\n");
-        w("lib/py/shared/x.py", "");
+        }
         let cx = Context::scan(tmp.path(), None, &[]).unwrap();
-        let us = units(&cx);
-        let ids: Vec<&str> = us.iter().map(|u| u.id.as_str()).collect();
-        assert_eq!(ids[0], "svc:shared");
-        assert_eq!(ids[1], "svc:acme-orders-api");
-        assert!(us[2].id.is_content_hash());
-        let via_identify = identify(Family::Svc, &tmp.path().join("lib/py/pyproject.toml"))
-            .unwrap()
-            .id;
-        assert_eq!(us[0].id, via_identify);
+        (tmp, cx)
+    }
+
+    #[test]
+    fn ids_agree_with_the_dockerfile_extractor_and_identify() {
+        let (tmp, cx) = cx(&[
+            ("svc/api/Dockerfile", "FROM node:22\n"),
+            ("svc/api/package.json", r#"{"name": "@acme/orders-api"}"#),
+            ("svc/api/src/main.ts", "x"),
+            ("svc/jobs/Dockerfile", "FROM python:3.12\nCOPY . .\n"),
+            ("svc/jobs/worker/run.py", "x"),
+            ("lib/py/pyproject.toml", "[project]\nname = \"shared\"\n"),
+            ("lib/py/shared/x.py", ""),
+            ("scripts/x.sh", "x"),
+            (
+                "web/package.json",
+                r#"{"name":"web","dependencies":{"next":"14"}}"#,
+            ),
+        ]);
+        let f = Dockerfile.extract(&cx).unwrap();
+        let api = part_of(&cx, "svc/api/src/main.ts").unwrap();
+        assert_eq!(api.id.as_str(), "svc:acme-orders-api");
+        assert_eq!(api.dir, "svc/api");
+        assert_eq!(api.kind, Kind::Service);
+        let jobs = part_of(&cx, "svc/jobs/worker/run.py").unwrap();
+        assert!(jobs.id.is_content_hash());
+        for p in [&api, &jobs] {
+            let n = f.graph.nodes.iter().find(|n| n.id == p.id).unwrap();
+            assert_eq!(n.name, p.name);
+            assert_eq!(n.path.as_deref(), Some(p.dir.as_str()));
+        }
+        let shared = identify(Family::Svc, &tmp.path().join("lib/py/pyproject.toml")).unwrap();
+        assert_eq!(part_of(&cx, "lib/py/shared/x.py").unwrap().id, shared.id);
+        assert_eq!(part_of(&cx, "scripts/x.sh"), None);
+        assert_eq!(unit_at(&cx, "web").unwrap().kind, Kind::Frontend);
+
+        let all = units(&cx);
+        let dirs: Vec<&str> = all.iter().map(|u| u.dir.as_str()).collect();
+        assert_eq!(dirs, ["lib/py", "svc/api", "svc/jobs", "web"]);
         assert_eq!(
-            unit_of(&us, "lib/py/shared/x.py").map(|u| u.dir.as_str()),
-            Some("lib/py")
+            unit_of(&all, "svc/api/src/main.ts").map(|u| &u.id),
+            Some(&api.id)
         );
-        assert!(unit_of(&us, "README.md").is_none());
+        let mut idx = UnitIndex::default();
+        assert_eq!(idx.part_of(&cx, "svc/api/src/main.ts"), Some(api));
+    }
+
+    #[test]
+    fn literal_parts() {
+        assert_eq!(literal_part("${NAME}-notifier"), "notifier");
+        assert_eq!(literal_part("${{ env.APP }}-api"), "api");
+        assert_eq!(literal_part("$PREFIX-web"), "web");
+        assert_eq!(literal_part("checkout"), "checkout");
+        assert_eq!(literal_part("${NAME}"), "");
     }
 }

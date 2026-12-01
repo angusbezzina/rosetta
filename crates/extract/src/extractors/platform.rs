@@ -27,14 +27,14 @@
 //! - `Procfile`: process types on the app; Heroku hosting is inferred.
 //!
 //! Parts in a directory with a manifest or Dockerfile take that unit's ID
-//! (see [`crate::locate`]); others take the name the platform file declares.
+//! (see [`crate::unit`]); others take the name the platform file declares.
 //! Env values are never read.
 
 use crate::files::{join, parent};
-use crate::locate::{Unit, in_dir, literal_part, owner_of, unit_at};
-use crate::registry::{Registry, Role};
-use crate::{At, Context, ExtractError, Extractor, Fragment, RecordKind, WarningCode, env_id};
 use crate::line_of;
+use crate::registry::{Registry, Role};
+use crate::unit::{Unit, in_dir, literal_part, owner_of, unit_at};
+use crate::{At, Context, ExtractError, Extractor, Fragment, RecordKind, WarningCode, env_id};
 use rosetta_ir::{EdgeKind, Family, Fingerprint, Id, Kind, Source, mint};
 use serde_json::Value as Json;
 use serde_yaml_ng::Value as Yaml;
@@ -128,7 +128,13 @@ fn is_fly_file(rel: &str) -> bool {
 
 fn is_next_config(rel: &str) -> bool {
     let name = rel.rsplit('/').next().unwrap_or(rel);
-    ["next.config.js", "next.config.mjs", "next.config.cjs", "next.config.ts"].contains(&name)
+    [
+        "next.config.js",
+        "next.config.mjs",
+        "next.config.cjs",
+        "next.config.ts",
+    ]
+    .contains(&name)
 }
 
 /// Strip `//` and `/* */` comments and trailing commas from JSONC.
@@ -316,7 +322,9 @@ fn vercel(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), St
     let has_next = ["js", "mjs", "cjs", "ts"]
         .iter()
         .any(|e| cx.files.contains(&in_dir(dir, &format!("next.config.{e}"))));
-    let kind = if framework.is_some() || has_next || unit.as_ref().is_some_and(|u| u.kind == Kind::Frontend)
+    let kind = if framework.is_some()
+        || has_next
+        || unit.as_ref().is_some_and(|u| u.kind == Kind::Frontend)
     {
         Kind::Frontend
     } else {
@@ -359,7 +367,13 @@ fn vercel(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), St
         let schedule = c.get("schedule").and_then(Json::as_str);
         let cat = At::new(rel, line_of(src, &format!("\"{path}\"")));
         let cron = svc_id("vercel-cron").expect("valid");
-        f.node(cron.clone(), Kind::Entry, "Vercel Cron", Source::Declared, &cat);
+        f.node(
+            cron.clone(),
+            Kind::Entry,
+            "Vercel Cron",
+            Source::Declared,
+            &cat,
+        );
         host(f, &cron, "vercel", None, None, Source::Declared, &cat);
         f.edge(&cron, EdgeKind::Calls, &id, Source::Declared, &cat)
             .label = Some("cron".into());
@@ -400,7 +414,13 @@ fn next_on_vercel(f: &mut Fragment, cx: &Context, rel: &str, _src: &str) {
     }
     let Some(unit) = unit_at(cx, dir) else { return };
     let at = At::new(rel, Some(1));
-    let node = f.node(unit.id.clone(), Kind::Frontend, &unit.name, Source::Inferred, &at);
+    let node = f.node(
+        unit.id.clone(),
+        Kind::Frontend,
+        &unit.name,
+        Source::Inferred,
+        &at,
+    );
     node.path = Some(dir.to_string());
     node.attrs.insert("framework".into(), "nextjs".into());
     host(f, &unit.id, "vercel", None, None, Source::Inferred, &at);
@@ -477,10 +497,7 @@ fn netlify(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), S
 
     let fn_dir = build
         .and_then(|b| b.get("functions"))
-        .or_else(|| {
-            t.get("functions")
-                .and_then(|x| x.get("directory"))
-        })
+        .or_else(|| t.get("functions").and_then(|x| x.get("directory")))
         .and_then(toml::Value::as_str)
         .and_then(|d| join(&base, d))
         .unwrap_or_else(|| in_dir(&base, "netlify/functions"));
@@ -536,15 +553,24 @@ fn wrangler(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
     }
     host(f, &id, "cloudflare", None, None, Source::Declared, &at);
 
-    let arr = |v: Option<&Json>| -> Vec<Json> {
-        v.and_then(Json::as_array).cloned().unwrap_or_default()
-    };
+    let arr =
+        |v: Option<&Json>| -> Vec<Json> { v.and_then(Json::as_array).cloned().unwrap_or_default() };
     let s = |v: &Json, k: &str| v.get(k).and_then(Json::as_str).map(str::to_string);
     // (key, field holding the resource name, kind, label)
     let tables: [(&str, &[&str], Kind, &str); 3] = [
         ("kv_namespaces", &["binding"], Kind::Datastore, "kv"),
-        ("r2_buckets", &["bucket_name", "binding"], Kind::ObjectStorage, "r2"),
-        ("d1_databases", &["database_name", "binding"], Kind::Datastore, "d1"),
+        (
+            "r2_buckets",
+            &["bucket_name", "binding"],
+            Kind::ObjectStorage,
+            "r2",
+        ),
+        (
+            "d1_databases",
+            &["database_name", "binding"],
+            Kind::Datastore,
+            "d1",
+        ),
     ];
     for (key, fields, kind, label) in tables {
         for b in arr(v.get(key)) {
@@ -552,12 +578,22 @@ fn wrangler(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
                 continue;
             };
             let bat = At::new(rel, line_of(src, &rname).or(line_of(src, key)));
-            stateful(f, &id, &rname, kind, label, &bat, &[EdgeKind::Reads, EdgeKind::Writes]);
+            stateful(
+                f,
+                &id,
+                &rname,
+                kind,
+                label,
+                &bat,
+                &[EdgeKind::Reads, EdgeKind::Writes],
+            );
         }
     }
     let dos = v.get("durable_objects").and_then(|d| d.get("bindings"));
     for b in arr(dos) {
-        let Some(class) = s(&b, "class_name") else { continue };
+        let Some(class) = s(&b, "class_name") else {
+            continue;
+        };
         let bat = At::new(rel, line_of(src, &class));
         stateful(
             f,
@@ -570,15 +606,22 @@ fn wrangler(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
         );
     }
     let queues = v.get("queues");
-    for (key, edge) in [("producers", EdgeKind::Publishes), ("consumers", EdgeKind::Consumes)] {
+    for (key, edge) in [
+        ("producers", EdgeKind::Publishes),
+        ("consumers", EdgeKind::Consumes),
+    ] {
         for q in arr(queues.and_then(|q| q.get(key))) {
-            let Some(qname) = s(&q, "queue") else { continue };
+            let Some(qname) = s(&q, "queue") else {
+                continue;
+            };
             let qat = At::new(rel, line_of(src, &qname));
             stateful(f, &id, &qname, Kind::Queue, "queue", &qat, &[edge]);
         }
     }
     for svc in arr(v.get("services")) {
-        let Some(target) = s(&svc, "service") else { continue };
+        let Some(target) = s(&svc, "service") else {
+            continue;
+        };
         let Some(tid) = svc_id(&target) else { continue };
         if tid == id {
             continue;
@@ -640,7 +683,15 @@ fn render(f: &mut Fragment, rel: &str, src: &str) -> Result<(), String> {
         let at = At::new(rel, line_of(src, &format!("name: {name}")));
         f.node(id.clone(), Kind::Datastore, &name, Source::Declared, &at);
         let region = ys(db, "region");
-        host(f, &id, "render", None, region.as_deref(), Source::Declared, &at);
+        host(
+            f,
+            &id,
+            "render",
+            None,
+            region.as_deref(),
+            Source::Declared,
+            &at,
+        );
         declared.push((name, id));
     }
     let services = doc.get("services").and_then(Yaml::as_sequence);
@@ -648,7 +699,9 @@ fn render(f: &mut Fragment, rel: &str, src: &str) -> Result<(), String> {
     for s in services.into_iter().flatten() {
         let Some(name) = ys(s, "name") else { continue };
         let ty = ys(s, "type").unwrap_or_else(|| "web".into());
-        let runtime = ys(s, "runtime").or_else(|| ys(s, "env")).unwrap_or_default();
+        let runtime = ys(s, "runtime")
+            .or_else(|| ys(s, "env"))
+            .unwrap_or_default();
         let kind = match ty.as_str() {
             "web" if runtime == "static" => Kind::Frontend,
             "static" => Kind::Frontend,
@@ -666,7 +719,15 @@ fn render(f: &mut Fragment, rel: &str, src: &str) -> Result<(), String> {
             node.path = join("", &root).or(Some(root));
         }
         let region = ys(s, "region");
-        host(f, &id, "render", None, region.as_deref(), Source::Declared, &at);
+        host(
+            f,
+            &id,
+            "render",
+            None,
+            region.as_deref(),
+            Source::Declared,
+            &at,
+        );
         if let Some(sched) = ys(s, "schedule") {
             f.record(
                 RecordKind::EntryPoint,
@@ -798,7 +859,15 @@ fn serverless(f: &mut Fragment, rel: &str, src: &str) -> Result<(), String> {
         let Some(id) = store_id(&name) else { continue };
         let at = At::new(rel, line_of(src, &format!("{lid}:")));
         f.node(id.clone(), kind, &name, Source::Declared, &at);
-        host(f, &id, &pname, stage.as_deref(), region.as_deref(), Source::Declared, &at);
+        host(
+            f,
+            &id,
+            &pname,
+            stage.as_deref(),
+            region.as_deref(),
+            Source::Declared,
+            &at,
+        );
         logical.push((lid.to_string(), id));
     }
 
@@ -806,7 +875,10 @@ fn serverless(f: &mut Fragment, rel: &str, src: &str) -> Result<(), String> {
     for (k, func) in functions.into_iter().flatten() {
         let Some(key) = k.as_str() else { continue };
         let Some(id) = svc_id(key) else { continue };
-        let at = At::new(rel, line_of(src, &format!("  {key}:")).or(line_of(src, key)));
+        let at = At::new(
+            rel,
+            line_of(src, &format!("  {key}:")).or(line_of(src, key)),
+        );
         let node = f.node(id.clone(), Kind::Function, key, Source::Declared, &at);
         if let Some(h) = ys(func, "handler") {
             let file = h.rsplit_once('.').map(|(p, _)| p).unwrap_or(&h);
@@ -815,7 +887,15 @@ fn serverless(f: &mut Fragment, rel: &str, src: &str) -> Result<(), String> {
         if let Some(s) = &service {
             node.attrs.insert("service".into(), s.clone());
         }
-        host(f, &id, &pname, stage.as_deref(), region.as_deref(), Source::Declared, &at);
+        host(
+            f,
+            &id,
+            &pname,
+            stage.as_deref(),
+            region.as_deref(),
+            Source::Declared,
+            &at,
+        );
         let events = func.get("events").and_then(Yaml::as_sequence);
         for ev in events.into_iter().flatten() {
             let Some(m) = ev.as_mapping() else { continue };
@@ -833,7 +913,9 @@ fn serverless(f: &mut Fragment, rel: &str, src: &str) -> Result<(), String> {
                                 )
                             }
                             b => (
-                                ys(b, "method").unwrap_or_else(|| "ANY".into()).to_uppercase(),
+                                ys(b, "method")
+                                    .unwrap_or_else(|| "ANY".into())
+                                    .to_uppercase(),
                                 ys(b, "path").unwrap_or_else(|| "/".into()),
                             ),
                         };
@@ -926,7 +1008,9 @@ fn firebase(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
             .get("source")
             .and_then(Json::as_str)
             .unwrap_or("functions");
-        let Some(fdir) = join(dir, source) else { continue };
+        let Some(fdir) = join(dir, source) else {
+            continue;
+        };
         let at = At::new(rel, line_of(src, "\"functions\""));
         let (id, name) = match unit_at(cx, &fdir) {
             Some(u) => (u.id, u.name),
@@ -947,8 +1031,18 @@ fn firebase(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
     }
     for (key, id, kind, name) in [
         ("firestore", "firestore", Kind::Datastore, "Firestore"),
-        ("storage", "firebase-storage", Kind::ObjectStorage, "Cloud Storage for Firebase"),
-        ("database", "firebase-rtdb", Kind::Datastore, "Realtime Database"),
+        (
+            "storage",
+            "firebase-storage",
+            Kind::ObjectStorage,
+            "Cloud Storage for Firebase",
+        ),
+        (
+            "database",
+            "firebase-rtdb",
+            Kind::Datastore,
+            "Realtime Database",
+        ),
     ] {
         if v.get(key).is_some() {
             let sid = store_id(id).expect("valid");
@@ -1003,7 +1097,13 @@ fn supabase(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
     // Postgres: every project has one. The [db] port is the local stack.
     let db = supabase_db_id();
     let dat = At::new(rel, line_of(src, "[db]").or(top.line));
-    let node = f.node(db.clone(), Kind::Datastore, "Supabase Postgres", Source::Declared, &dat);
+    let node = f.node(
+        db.clone(),
+        Kind::Datastore,
+        "Supabase Postgres",
+        Source::Declared,
+        &dat,
+    );
     let migrations = in_dir(sdir, "migrations");
     if cx.files.under(&migrations).next().is_some() {
         node.path = Some(migrations);
@@ -1022,7 +1122,13 @@ fn supabase(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
         if !buckets.is_empty() || enabled("storage") == Some(true) {
             let sid = store_id("supabase-storage").expect("valid");
             let sat = At::new(rel, line_of(src, "[storage]"));
-            let n = f.node(sid.clone(), Kind::ObjectStorage, "Supabase Storage", Source::Declared, &sat);
+            let n = f.node(
+                sid.clone(),
+                Kind::ObjectStorage,
+                "Supabase Storage",
+                Source::Declared,
+                &sat,
+            );
             for b in buckets {
                 if !n.members.contains(&b) {
                     n.members.push(b);
@@ -1036,9 +1142,15 @@ fn supabase(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
     if enabled("auth") == Some(true) {
         let aid = Id::from_name(Family::Ext, "supabase-auth").expect("valid");
         let aat = At::new(rel, line_of(src, "[auth]"));
-        f.node(aid.clone(), Kind::External, "Supabase Auth", Source::Declared, &aat)
-            .attrs
-            .insert("category".into(), "auth".into());
+        f.node(
+            aid.clone(),
+            Kind::External,
+            "Supabase Auth",
+            Source::Declared,
+            &aat,
+        )
+        .attrs
+        .insert("category".into(), "auth".into());
         let smtp = t
             .get("auth")
             .and_then(|a| a.get("email"))
@@ -1056,9 +1168,15 @@ fn supabase(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
             && let Some(vid) = Id::from_name(Family::Ext, &svc.id)
         {
             let hat = At::new(rel, line_of(src, h));
-            f.node(vid.clone(), Kind::External, &svc.name, Source::Declared, &hat)
-                .attrs
-                .insert("category".into(), svc.category.clone());
+            f.node(
+                vid.clone(),
+                Kind::External,
+                &svc.name,
+                Source::Declared,
+                &hat,
+            )
+            .attrs
+            .insert("category".into(), svc.category.clone());
             f.edge(&aid, EdgeKind::Calls, &vid, Source::Declared, &hat)
                 .label = Some("smtp".into());
         }
@@ -1164,14 +1282,22 @@ mod tests {
                 "vercel.json",
                 r#"{"framework":"nextjs","regions":["iad1"],"crons":[{"path":"/api/cron/x","schedule":"0 7 * * 1"}]}"#,
             ),
-            ("package.json", r#"{"name":"mealplot","dependencies":{"next":"14"}}"#),
+            (
+                "package.json",
+                r#"{"name":"mealplot","dependencies":{"next":"14"}}"#,
+            ),
             ("next.config.js", "module.exports = {}\n"),
         ]);
         let f = Platform.extract(&cx).unwrap();
         assert_eq!(ids(&f), ["svc:mealplot", "svc:vercel-cron"]);
         assert_eq!(f.graph.nodes[0].kind, Kind::Frontend);
         assert!(has_edge(&f, "svc:mealplot", EdgeKind::RunsOn, "env:vercel"));
-        assert!(has_edge(&f, "svc:vercel-cron", EdgeKind::Calls, "svc:mealplot"));
+        assert!(has_edge(
+            &f,
+            "svc:vercel-cron",
+            EdgeKind::Calls,
+            "svc:mealplot"
+        ));
         assert_eq!(f.graph.environments[0].provider.as_deref(), Some("vercel"));
         assert_eq!(f.graph.environments[0].region.as_deref(), Some("iad1"));
         assert_eq!(f.records[0].name, "GET /api/cron/x");
@@ -1180,7 +1306,10 @@ mod tests {
     #[test]
     fn next_config_alone_infers_vercel() {
         let (_t, cx) = cx(&[
-            ("apps/web/package.json", r#"{"name":"web","dependencies":{"next":"14"}}"#),
+            (
+                "apps/web/package.json",
+                r#"{"name":"web","dependencies":{"next":"14"}}"#,
+            ),
             ("apps/web/next.config.mjs", "export default {}\n"),
             ("apps/api/package.json", r#"{"name":"api"}"#),
             ("apps/api/Dockerfile", "FROM node\n"),
@@ -1208,7 +1337,12 @@ mod tests {
         assert_eq!(f.graph.nodes[0].kind, Kind::Service);
         assert_eq!(f.graph.nodes[0].attrs["region"], "iad");
         assert_eq!(f.graph.nodes[1].kind, Kind::Worker);
-        assert!(has_edge(&f, "svc:inkwell-jobs", EdgeKind::RunsOn, "env:fly-staging"));
+        assert!(has_edge(
+            &f,
+            "svc:inkwell-jobs",
+            EdgeKind::RunsOn,
+            "env:fly-staging"
+        ));
         assert_eq!(f.graph.environments[1].stage.as_deref(), Some("staging"));
         assert!(!format!("{f:?}").contains("SECRET_THING"));
     }
@@ -1232,14 +1366,54 @@ mod tests {
         )]);
         let f = Platform.extract(&cx).unwrap();
         assert!(f.warnings.is_empty(), "{:?}", f.warnings);
-        assert!(has_edge(&f, "svc:edge-api", EdgeKind::RunsOn, "env:cloudflare"));
-        assert!(has_edge(&f, "svc:edge-api", EdgeKind::Writes, "store:sessions"));
-        assert!(has_edge(&f, "svc:edge-api", EdgeKind::Reads, "store:uploads"));
-        assert!(has_edge(&f, "svc:edge-api", EdgeKind::Writes, "store:app-db"));
-        assert!(has_edge(&f, "svc:edge-api", EdgeKind::Publishes, "store:jobs"));
-        assert!(has_edge(&f, "svc:edge-api", EdgeKind::Consumes, "store:jobs"));
-        assert!(has_edge(&f, "svc:edge-api", EdgeKind::Reads, "store:chatroom"));
-        assert!(has_edge(&f, "svc:edge-api", EdgeKind::Calls, "svc:auth-worker"));
+        assert!(has_edge(
+            &f,
+            "svc:edge-api",
+            EdgeKind::RunsOn,
+            "env:cloudflare"
+        ));
+        assert!(has_edge(
+            &f,
+            "svc:edge-api",
+            EdgeKind::Writes,
+            "store:sessions"
+        ));
+        assert!(has_edge(
+            &f,
+            "svc:edge-api",
+            EdgeKind::Reads,
+            "store:uploads"
+        ));
+        assert!(has_edge(
+            &f,
+            "svc:edge-api",
+            EdgeKind::Writes,
+            "store:app-db"
+        ));
+        assert!(has_edge(
+            &f,
+            "svc:edge-api",
+            EdgeKind::Publishes,
+            "store:jobs"
+        ));
+        assert!(has_edge(
+            &f,
+            "svc:edge-api",
+            EdgeKind::Consumes,
+            "store:jobs"
+        ));
+        assert!(has_edge(
+            &f,
+            "svc:edge-api",
+            EdgeKind::Reads,
+            "store:chatroom"
+        ));
+        assert!(has_edge(
+            &f,
+            "svc:edge-api",
+            EdgeKind::Calls,
+            "svc:auth-worker"
+        ));
         assert_eq!(f.records.len(), 1);
     }
 
@@ -1263,9 +1437,21 @@ mod tests {
         assert!(has_edge(&f, "svc:api", EdgeKind::Reads, "store:main-db"));
         assert!(has_edge(&f, "svc:api", EdgeKind::Writes, "store:cache"));
         assert!(has_edge(&f, "svc:mailer", EdgeKind::RunsOn, "env:render"));
-        let api = f.graph.nodes.iter().find(|n| n.id.as_str() == "svc:api").unwrap();
+        let api = f
+            .graph
+            .nodes
+            .iter()
+            .find(|n| n.id.as_str() == "svc:api")
+            .unwrap();
         assert_eq!(api.path.as_deref(), Some("api"));
-        let k = |id: &str| f.graph.nodes.iter().find(|n| n.id.as_str() == id).unwrap().kind;
+        let k = |id: &str| {
+            f.graph
+                .nodes
+                .iter()
+                .find(|n| n.id.as_str() == id)
+                .unwrap()
+                .kind
+        };
         assert_eq!(k("svc:mailer"), Kind::Worker);
         assert_eq!(k("store:cache"), Kind::Cache);
         assert_eq!(k("svc:nightly"), Kind::Function);
@@ -1279,13 +1465,31 @@ mod tests {
         )]);
         let f = Platform.extract(&cx).unwrap();
         assert!(f.warnings.is_empty(), "{:?}", f.warnings);
-        assert!(has_edge(&f, "svc:create", EdgeKind::Consumes, "store:orders"));
+        assert!(has_edge(
+            &f,
+            "svc:create",
+            EdgeKind::Consumes,
+            "store:orders"
+        ));
         assert!(has_edge(&f, "svc:create", EdgeKind::RunsOn, "env:aws-prod"));
-        assert!(has_edge(&f, "svc:nightly", EdgeKind::Reads, "store:uploads"));
-        let create = f.graph.nodes.iter().find(|n| n.id.as_str() == "svc:create").unwrap();
+        assert!(has_edge(
+            &f,
+            "svc:nightly",
+            EdgeKind::Reads,
+            "store:uploads"
+        ));
+        let create = f
+            .graph
+            .nodes
+            .iter()
+            .find(|n| n.id.as_str() == "svc:create")
+            .unwrap();
         assert_eq!(create.path.as_deref(), Some("svc/src/handlers"));
         assert!(f.records.iter().any(|r| r.name == "POST /orders"));
-        assert_eq!(serverless_functions(&cx.files.read("svc/serverless.yml").unwrap()).len(), 2);
+        assert_eq!(
+            serverless_functions(&cx.files.read("svc/serverless.yml").unwrap()).len(),
+            2
+        );
     }
 
     #[test]
@@ -1295,12 +1499,20 @@ mod tests {
                 "firebase.json",
                 r#"{"hosting":{"public":"dist"},"functions":{"source":"functions"},"firestore":{"rules":"firestore.rules"},"storage":{"rules":"storage.rules"}}"#,
             ),
-            ("package.json", r#"{"name":"site","dependencies":{"react-dom":"18"}}"#),
+            (
+                "package.json",
+                r#"{"name":"site","dependencies":{"react-dom":"18"}}"#,
+            ),
             ("functions/package.json", r#"{"name":"api-fns"}"#),
         ]);
         let f = Platform.extract(&cx).unwrap();
         assert!(has_edge(&f, "svc:site", EdgeKind::RunsOn, "env:firebase"));
-        assert!(has_edge(&f, "svc:api-fns", EdgeKind::RunsOn, "env:firebase"));
+        assert!(has_edge(
+            &f,
+            "svc:api-fns",
+            EdgeKind::RunsOn,
+            "env:firebase"
+        ));
         assert!(f.has(&Id::parse("store:firestore").unwrap()));
         assert!(f.has(&Id::parse("store:firebase-storage").unwrap()));
     }
@@ -1328,16 +1540,25 @@ mod tests {
                 "svc:other"
             ]
         );
-        assert_eq!(f.graph.nodes[0].path.as_deref(), Some("supabase/migrations"));
+        assert_eq!(
+            f.graph.nodes[0].path.as_deref(),
+            Some("supabase/migrations")
+        );
         assert_eq!(f.graph.nodes[1].members, ["avatars"]);
         assert!(has_edge(&f, "svc:digest", EdgeKind::RunsOn, "env:supabase"));
-        assert_eq!(f.graph.nodes[3].path.as_deref(), Some("supabase/functions/digest"));
+        assert_eq!(
+            f.graph.nodes[3].path.as_deref(),
+            Some("supabase/functions/digest")
+        );
     }
 
     #[test]
     fn procfile_processes() {
         let (_t, cx) = cx(&[
-            ("Procfile", "web: gunicorn app:app\nworker: celery -A app worker\nrelease: migrate\n"),
+            (
+                "Procfile",
+                "web: gunicorn app:app\nworker: celery -A app worker\nrelease: migrate\n",
+            ),
             ("pyproject.toml", "[project]\nname = \"shop\"\n"),
         ]);
         let f = Platform.extract(&cx).unwrap();
@@ -1349,7 +1570,10 @@ mod tests {
     #[test]
     fn netlify_site_and_functions() {
         let (_t, cx) = cx(&[
-            ("netlify.toml", "[build]\n  publish = \"dist\"\n  functions = \"netlify/functions\"\n"),
+            (
+                "netlify.toml",
+                "[build]\n  publish = \"dist\"\n  functions = \"netlify/functions\"\n",
+            ),
             ("package.json", r#"{"name":"blog"}"#),
             ("netlify/functions/hello.ts", ""),
             ("netlify/functions/big/index.ts", ""),

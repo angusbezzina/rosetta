@@ -101,17 +101,18 @@ impl Doc {
 /// dash, starts with `needle` followed by a non-name character (so
 /// `name: cart` does not match `name: cart-db`).
 fn line_starting(text: &str, needle: &str) -> Option<u32> {
-    text.lines().position(|l| {
-        let l = l.trim_start();
-        let l = l.strip_prefix("- ").unwrap_or(l).trim_start();
-        l.strip_prefix(needle).is_some_and(|rest| {
-            !rest
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_alphanumeric() || "-_./".contains(c))
+    text.lines()
+        .position(|l| {
+            let l = l.trim_start();
+            let l = l.strip_prefix("- ").unwrap_or(l).trim_start();
+            l.strip_prefix(needle).is_some_and(|rest| {
+                !rest
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_alphanumeric() || "-_./".contains(c))
+            })
         })
-    })
-    .map(|i| i as u32 + 1)
+        .map(|i| i as u32 + 1)
 }
 
 /// A parsed `kustomization.yaml`.
@@ -131,7 +132,10 @@ fn strings(v: Option<&Value>) -> Vec<String> {
             s.iter()
                 .filter_map(|x| match x {
                     Value::String(s) => Some(s.clone()),
-                    other => other.get("path").and_then(Value::as_str).map(str::to_string),
+                    other => other
+                        .get("path")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
                 })
                 .collect()
         })
@@ -167,12 +171,7 @@ fn effective_namespaces(ks: &[Kustomization], i: usize, depth: u32) -> Vec<Optio
     let parents: Vec<usize> = ks
         .iter()
         .enumerate()
-        .filter(|(j, p)| {
-            *j != i
-                && p.resources
-                    .iter()
-                    .any(|r| *r == k.dir || *r == k.file)
-        })
+        .filter(|(j, p)| *j != i && p.resources.iter().any(|r| *r == k.dir || *r == k.file))
         .map(|(j, _)| j)
         .collect();
     if parents.is_empty() || depth > 8 {
@@ -358,7 +357,11 @@ fn string_map(v: Option<&Value>) -> BTreeMap<String, String> {
 
 fn keys(v: Option<&Value>) -> Vec<String> {
     v.and_then(Value::as_mapping)
-        .map(|m| m.keys().filter_map(|k| k.as_str().map(str::to_string)).collect())
+        .map(|m| {
+            m.keys()
+                .filter_map(|k| k.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -439,7 +442,11 @@ impl Extractor for Kubernetes {
                             "not a valid kustomization",
                         ),
                     },
-                    Err(e) => f.warn(WarningCode::Refused, &At::new(rel.as_str(), None), e.to_string()),
+                    Err(e) => f.warn(
+                        WarningCode::Refused,
+                        &At::new(rel.as_str(), None),
+                        e.to_string(),
+                    ),
                 }
             }
         }
@@ -466,7 +473,11 @@ impl Extractor for Kubernetes {
             let mut out: Vec<String> = match ks_ns {
                 Some(list) => list
                     .iter()
-                    .map(|n| n.clone().or(own.clone()).unwrap_or_else(|| "default".into()))
+                    .map(|n| {
+                        n.clone()
+                            .or(own.clone())
+                            .unwrap_or_else(|| "default".into())
+                    })
                     .collect(),
                 None => vec![own.unwrap_or_else(|| "default".into())],
             };
@@ -569,7 +580,9 @@ impl Extractor for Kubernetes {
                 if !is_yaml(rel) {
                     continue;
                 }
-                let Ok(src) = cx.files.read(rel) else { continue };
+                let Ok(src) = cx.files.read(rel) else {
+                    continue;
+                };
                 if src.contains("{{") {
                     f.warn(
                         WarningCode::Unparsed,
@@ -652,12 +665,10 @@ impl Kubernetes {
             })
             .collect();
         let selects = |svc: &Doc, sel: &BTreeMap<String, String>, w: &Doc| {
-            !sel.is_empty()
-                && svc.shares_namespace(w)
-                && {
-                    let labels = pod_labels(w);
-                    sel.iter().all(|(k, v)| labels.get(k) == Some(v))
-                }
+            !sel.is_empty() && svc.shares_namespace(w) && {
+                let labels = pod_labels(w);
+                sel.iter().all(|(k, v)| labels.get(k) == Some(v))
+            }
         };
 
         // Ingress backends: (ingress doc, path, host, service name).
@@ -698,11 +709,19 @@ impl Kubernetes {
                 }
             }
         }
-        let services_named = |name: &str, near: &Doc| -> Vec<&(usize, &Doc, BTreeMap<String, String>)> {
-            let all: Vec<_> = services.iter().filter(|(_, d, _)| d.name() == Some(name)).collect();
-            let close: Vec<_> = all.iter().copied().filter(|(_, d, _)| d.shares_namespace(near)).collect();
-            if close.is_empty() { all } else { close }
-        };
+        let services_named =
+            |name: &str, near: &Doc| -> Vec<&(usize, &Doc, BTreeMap<String, String>)> {
+                let all: Vec<_> = services
+                    .iter()
+                    .filter(|(_, d, _)| d.name() == Some(name))
+                    .collect();
+                let close: Vec<_> = all
+                    .iter()
+                    .copied()
+                    .filter(|(_, d, _)| d.shares_namespace(near))
+                    .collect();
+                if close.is_empty() { all } else { close }
+            };
 
         // Workloads.
         let mut workloads: Vec<Workload> = Vec::new();
@@ -747,7 +766,9 @@ impl Kubernetes {
                     _ => Kind::Service,
                 },
             };
-            let Some(id) = Id::from_name(kind.family(), name) else { continue };
+            let Some(id) = Id::from_name(kind.family(), name) else {
+                continue;
+            };
             let node = f.node(id.clone(), kind, name, Source::Declared, &at);
             node.attrs.insert("k8s_kind".into(), d.kind().to_string());
             if let Some(img) = image {
@@ -797,10 +818,7 @@ impl Kubernetes {
             let svcs = services_named(svc_name, near);
             workloads
                 .iter()
-                .filter(|w| {
-                    svcs.iter()
-                        .any(|(_, s, sel)| selects(s, sel, &docs[w.doc]))
-                })
+                .filter(|w| svcs.iter().any(|(_, s, sel)| selects(s, sel, &docs[w.doc])))
                 .collect()
         };
 
@@ -962,9 +980,13 @@ impl Kubernetes {
                 }
             }
             for (vid, at) in vendors {
-                let Some(s) = registry.service(vid) else { continue };
+                let Some(s) = registry.service(vid) else {
+                    continue;
+                };
                 let kind = s.kind.unwrap_or(Kind::External);
-                let Some(ext) = Id::from_name(kind.family(), &s.id) else { continue };
+                let Some(ext) = Id::from_name(kind.family(), &s.id) else {
+                    continue;
+                };
                 f.node(ext.clone(), kind, &s.name, Source::Inferred, at);
                 f.edge(&w.id, EdgeKind::Calls, &ext, Source::Inferred, at);
             }
@@ -1164,7 +1186,13 @@ spec:
         let f = Kubernetes.extract(&cx).unwrap();
         assert_eq!(
             ids(&f),
-            ["ext:stripe", "store:db", "svc:api", "svc:nightly", "svc:users"]
+            [
+                "ext:stripe",
+                "store:db",
+                "svc:api",
+                "svc:nightly",
+                "svc:users"
+            ]
         );
         let node = |id: &str| f.graph.nodes.iter().find(|n| n.id.as_str() == id).unwrap();
         assert_eq!(node("svc:api").kind, Kind::Frontend);

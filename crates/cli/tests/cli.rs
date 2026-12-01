@@ -130,9 +130,16 @@ fn no_canary_in_cli_output() {
     for r in repos {
         for args in [vec!["extract", r], vec!["extract", r, "--graph-only"]] {
             let out = rosetta(&args);
-            assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+            assert!(
+                out.status.success(),
+                "{args:?}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
             for stream in [&out.stdout, &out.stderr] {
-                assert!(!String::from_utf8_lossy(stream).contains("ROSETTA-CANARY"), "canary leaked from {args:?}");
+                assert!(
+                    !String::from_utf8_lossy(stream).contains("ROSETTA-CANARY"),
+                    "canary leaked from {args:?}"
+                );
             }
         }
     }

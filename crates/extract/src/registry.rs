@@ -53,6 +53,10 @@ pub struct Service {
     /// Hostnames; `*.example.com` matches any subdomain.
     #[serde(default)]
     pub hosts: Vec<String>,
+    /// Terraform provider names (`stripe` for `stripe/stripe`); resources of
+    /// these providers that the resource files don't list belong to this service.
+    #[serde(default)]
+    pub terraform: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -174,23 +178,52 @@ impl Registry {
         self.services.iter().find(|s| s.id == id)
     }
 
-    /// The service a package reveals.
+    /// The service a package reveals. Package names may end in `*`
+    /// (`@aws-sdk/*`); an exact match beats a wildcard, and a longer
+    /// wildcard beats a shorter one.
     pub fn for_package(&self, eco: Ecosystem, name: &str) -> Option<&Service> {
-        self.services.iter().find(|s| match eco {
-            Ecosystem::Npm => s.npm.iter().any(|p| p == name),
-            Ecosystem::Pypi => s
-                .pypi
-                .iter()
-                .any(|p| normalize_pypi(p) == normalize_pypi(name)),
-            Ecosystem::Crates => s
-                .crates
-                .iter()
-                .any(|p| p.replace('_', "-") == name.replace('_', "-")),
-            Ecosystem::Go => {
-                s.go.iter()
-                    .any(|p| name == p || name.starts_with(&format!("{p}/")))
+        let norm = |p: &str| match eco {
+            Ecosystem::Pypi => normalize_pypi(p),
+            Ecosystem::Crates => p.replace('_', "-"),
+            Ecosystem::Npm | Ecosystem::Go => p.to_string(),
+        };
+        let name = norm(name);
+        let mut best: Option<(usize, &Service)> = None;
+        for s in &self.services {
+            let list = match eco {
+                Ecosystem::Npm => &s.npm,
+                Ecosystem::Pypi => &s.pypi,
+                Ecosystem::Crates => &s.crates,
+                Ecosystem::Go => &s.go,
+            };
+            for p in list {
+                let p = norm(p);
+                let score = if let Some(prefix) = p.strip_suffix('*') {
+                    name.starts_with(prefix).then_some(prefix.len())
+                } else if p == name {
+                    Some(usize::MAX)
+                } else if eco == Ecosystem::Go && name.starts_with(&format!("{p}/")) {
+                    // A Go module under a listed path: as strong as the path.
+                    Some(p.len())
+                } else {
+                    None
+                };
+                if let Some(score) = score
+                    && best.is_none_or(|(b, _)| score > b)
+                {
+                    best = Some((score, s));
+                }
             }
-        })
+        }
+        best.map(|(_, s)| s)
+    }
+
+    /// The service a Terraform provider (`stripe`, or `hashicorp/aws`) belongs to.
+    pub fn for_terraform_provider(&self, provider: &str) -> Option<&Service> {
+        let short = provider.rsplit('/').next().unwrap_or(provider);
+        self.services
+            .iter()
+            .find(|s| s.terraform.iter().any(|t| t == short || t == provider))
     }
 
     /// The service an env var name reveals: the longest matching prefix wins.
@@ -254,6 +287,31 @@ mod tests {
             Some(Kind::Datastore)
         );
         assert_eq!(r.resource("aws_iam_role").unwrap().part_kind(), None);
+        assert_eq!(r.for_terraform_provider("stripe").unwrap().id, "stripe");
+    }
+
+    #[test]
+    fn wildcards_lose_to_exact_and_longer_matches() {
+        let r = Registry::parse(&[
+            (
+                "services/aws.toml",
+                "id = \"aws\"\nname = \"AWS\"\ncategory = \"cloud\"\nnpm = [\"@aws-sdk/*\"]\n",
+            ),
+            (
+                "services/s3.toml",
+                "id = \"s3\"\nname = \"S3\"\ncategory = \"storage\"\nnpm = [\"@aws-sdk/client-s3\"]\n",
+            ),
+            (
+                "services/ses.toml",
+                "id = \"ses\"\nname = \"SES\"\ncategory = \"email\"\nnpm = [\"@aws-sdk/client-ses*\"]\n",
+            ),
+        ])
+        .unwrap();
+        let id = |n| r.for_package(Ecosystem::Npm, n).map(|s| s.id.as_str());
+        assert_eq!(id("@aws-sdk/client-s3"), Some("s3"));
+        assert_eq!(id("@aws-sdk/client-sesv2"), Some("ses"));
+        assert_eq!(id("@aws-sdk/client-sqs"), Some("aws"));
+        assert_eq!(id("aws-sdk"), None);
     }
 
     #[test]

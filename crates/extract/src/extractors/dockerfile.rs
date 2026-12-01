@@ -1,15 +1,14 @@
 //! Dockerfiles (E2.2).
 //!
-//! A Dockerfile marks a directory as a container's code root. The part's ID
-//! comes from the name declared by a manifest beside it (`package.json`,
-//! `pyproject.toml`, `go.mod`, `Cargo.toml`), falling back to a content hash
-//! (see `docs/ir.md`). Its display name is the directory name. Base image
+//! A Dockerfile marks a directory as a container's code root: one part per
+//! directory, identified by the shared rules in [`crate::unit`] (the name a
+//! manifest beside it declares, else a content hash). Its display name is
+//! the directory name. Base image
 //! and exposed ports become attrs. `ARG` and `ENV` values are never read.
 
 use crate::files::parent;
-use crate::identity::declared_name;
+use crate::unit::{dockerfile_in, unit_at};
 use crate::{At, Context, ExtractError, Extractor, Fragment, WarningCode};
-use rosetta_ir::{Family, Fingerprint, Kind, Source, mint};
 
 pub struct Dockerfile;
 
@@ -41,8 +40,6 @@ fn summarize(src: &str) -> (Option<String>, Vec<String>) {
     (base, ports)
 }
 
-const SIBLING_MANIFESTS: &[&str] = &["package.json", "pyproject.toml", "go.mod", "Cargo.toml"];
-
 impl Extractor for Dockerfile {
     fn name(&self) -> &'static str {
         "dockerfile"
@@ -50,54 +47,32 @@ impl Extractor for Dockerfile {
 
     fn extract(&self, cx: &Context) -> Result<Fragment, ExtractError> {
         let mut f = cx.fragment(self.name());
-        let files: Vec<&str> = cx
+        let mut dirs: Vec<&str> = cx
             .files
             .all()
             .iter()
             .map(String::as_str)
             .filter(|p| is_dockerfile(p))
+            .map(parent)
             .collect();
-        for rel in files {
-            let src = match cx.files.read(rel) {
+        dirs.dedup();
+        for dir in dirs {
+            // The unit's Dockerfile: `Dockerfile`, else the first in sorted order.
+            let Some(rel) = dockerfile_in(cx, dir) else {
+                continue;
+            };
+            let src = match cx.files.read(&rel) {
                 Ok(s) => s,
                 Err(e) => {
-                    f.warn(WarningCode::Refused, &At::new(rel, None), e.to_string());
+                    f.warn(WarningCode::Refused, &At::new(&rel, None), e.to_string());
                     continue;
                 }
             };
-            let dir = parent(rel);
-            let declared = SIBLING_MANIFESTS.iter().find_map(|m| {
-                let p = if dir.is_empty() {
-                    m.to_string()
-                } else {
-                    format!("{dir}/{m}")
-                };
-                cx.files
-                    .contains(&p)
-                    .then(|| cx.files.read(&p).ok())
-                    .flatten()
-                    .and_then(|s| declared_name(m, &s))
-            });
-            let fp = Fingerprint::of(&src);
-            let id = mint(Family::Svc, declared.as_deref(), &fp);
-            let display = dir
-                .rsplit('/')
-                .next()
-                .filter(|d| !d.is_empty())
-                .map(str::to_string)
-                .or(declared.clone())
-                .unwrap_or_else(|| "container".into());
+            let Some(unit) = unit_at(cx, dir) else {
+                continue;
+            };
             let (base, ports) = summarize(&src);
-            let from_line = crate::line_of(&src, "FROM").or(Some(1));
-            let node = f.node(
-                id,
-                Kind::Service,
-                &display,
-                Source::Declared,
-                &At::new(rel, from_line),
-            );
-            node.path = Some(dir.to_string());
-            node.fingerprint = Some(fp);
+            let node = unit.add_to(&mut f);
             if let Some(b) = base {
                 node.attrs.insert("base_image".into(), b);
             }

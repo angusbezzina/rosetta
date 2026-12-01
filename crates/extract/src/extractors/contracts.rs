@@ -23,8 +23,8 @@
 //! or manifest, with IDs minted exactly as the Dockerfile extractor does
 //! (see [`crate::parts`]).
 
-use crate::parts::{CodePart, PartIndex};
 use crate::record::RecordKind;
+use crate::unit::{Unit, UnitIndex};
 use crate::{At, Context, ExtractError, Extractor, Fragment, WarningCode, line_at, line_of};
 use regex::Regex;
 use rosetta_ir::{EdgeKind, Source};
@@ -204,7 +204,7 @@ impl GrpcPatterns {
 
 /// One side of a gRPC service found in code.
 struct Use {
-    part: CodePart,
+    part: Unit,
     at: At,
 }
 
@@ -230,7 +230,7 @@ fn key_line(src: &str, key: &str) -> Option<u32> {
 }
 
 impl Contracts {
-    fn protos(&self, cx: &Context, f: &mut Fragment, parts: &mut PartIndex) {
+    fn protos(&self, cx: &Context, f: &mut Fragment, parts: &mut UnitIndex) {
         let mut services = Vec::new();
         for rel in cx.files.ending(".proto") {
             match cx.files.read(rel) {
@@ -285,7 +285,7 @@ impl Contracts {
 
         for svc in &services {
             let k = names.binary_search(&svc.name.as_str()).expect("listed");
-            let mut serving: Vec<&CodePart> = Vec::new();
+            let mut serving: Vec<&Unit> = Vec::new();
             for u in &servers[k] {
                 if !serving.iter().any(|p| p.id == u.part.id) {
                     serving.push(&u.part);
@@ -344,7 +344,7 @@ impl Contracts {
         }
     }
 
-    fn openapi(&self, f: &mut Fragment, rel: &str, src: &str, part: Option<&CodePart>) {
+    fn openapi(&self, f: &mut Fragment, rel: &str, src: &str, part: Option<&Unit>) {
         let Ok(doc) = serde_yaml_ng::from_str::<Value>(src) else {
             f.warn(
                 WarningCode::Unparsed,
@@ -364,7 +364,9 @@ impl Contracts {
         for (path, ops) in paths {
             let Some(path) = path.as_str() else { continue };
             let line = key_line(src, path);
-            let Some(ops) = ops.as_mapping() else { continue };
+            let Some(ops) = ops.as_mapping() else {
+                continue;
+            };
             for (method, op) in ops {
                 let Some(method) = method.as_str().filter(|m| http_method(m)) else {
                     continue;
@@ -387,7 +389,7 @@ impl Contracts {
         }
     }
 
-    fn asyncapi(&self, f: &mut Fragment, rel: &str, src: &str, part: Option<&CodePart>) {
+    fn asyncapi(&self, f: &mut Fragment, rel: &str, src: &str, part: Option<&Unit>) {
         let Ok(doc) = serde_yaml_ng::from_str::<Value>(src) else {
             f.warn(
                 WarningCode::Unparsed,
@@ -442,7 +444,7 @@ impl Contracts {
         }
     }
 
-    fn graphql(&self, f: &mut Fragment, rel: &str, src: &str, part: Option<&CodePart>) {
+    fn graphql(&self, f: &mut Fragment, rel: &str, src: &str, part: Option<&Unit>) {
         // Blank out comments and descriptions, keeping offsets.
         let mut clean = String::with_capacity(src.len());
         let mut in_block = false;
@@ -474,7 +476,11 @@ impl Contracts {
                         }
                         (_, Some(h)) => {
                             keep.push_str(&rest[..h]);
-                            keep.extend(rest[h..].chars().map(|c| if c == '\n' { '\n' } else { ' ' }));
+                            keep.extend(
+                                rest[h..]
+                                    .chars()
+                                    .map(|c| if c == '\n' { '\n' } else { ' ' }),
+                            );
                             break;
                         }
                         _ => {
@@ -539,10 +545,11 @@ impl Extractor for Contracts {
 
     fn extract(&self, cx: &Context) -> Result<Fragment, ExtractError> {
         let mut f = cx.fragment(self.name());
-        let mut parts = PartIndex::default();
+        let mut parts = UnitIndex::default();
         self.protos(cx, &mut f, &mut parts);
 
-        let top_key = Regex::new(r#"(?m)^["']?(openapi|swagger|asyncapi)["']?\s*:"#).expect("regex");
+        let top_key =
+            Regex::new(r#"(?m)^["']?(openapi|swagger|asyncapi)["']?\s*:"#).expect("regex");
         let json_key = Regex::new(r#""(openapi|swagger|asyncapi)"\s*:"#).expect("regex");
         for rel in cx.files.all() {
             let rel = rel.as_str();
@@ -664,8 +671,14 @@ mod tests {
             .collect();
         edges.sort();
         assert_eq!(edges.len(), 2, "{edges:?}");
-        assert_eq!(edges[0], "svc:acme-web -calls-> svc:users @web/src/clients.ts:1");
-        assert!(edges[1].ends_with("-calls-> svc:users @jobs/run.py:1"), "{edges:?}");
+        assert_eq!(
+            edges[0],
+            "svc:acme-web -calls-> svc:users @web/src/clients.ts:1"
+        );
+        assert!(
+            edges[1].ends_with("-calls-> svc:users @jobs/run.py:1"),
+            "{edges:?}"
+        );
         assert_eq!(f.graph.edges[0].provenance[0].source, Source::Inferred);
         assert_eq!(
             records(&f),
