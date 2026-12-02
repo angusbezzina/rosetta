@@ -589,6 +589,26 @@ fn action_keeps_one_comment_and_one_drift_issue() {
     assert!(!calls.contains("issue create"), "{calls}");
     let calls = run(&["issue", "0", r], "7");
     assert!(calls.contains("issue close 7"), "{calls}");
+
+    // Map images go to the images branch and into the report.
+    let imgs = tmp.path().join("imgs");
+    std::fs::create_dir(&imgs).unwrap();
+    for n in ["before", "after"] {
+        std::fs::write(imgs.join(format!("{n}.png")), b"\x89PNG").unwrap();
+    }
+    let calls = run(
+        &["images", "5", "0123456789abcdef", imgs.to_str().unwrap(), r],
+        "x",
+    );
+    assert!(
+        calls.contains("api -X PUT repos/acme/shop/contents/pr-5/0123456789ab/after.png"),
+        "{calls}"
+    );
+    let body = std::fs::read_to_string(&report).unwrap();
+    assert!(
+        body.contains("![after](https://github.com/acme/shop/blob/rosetta-images/pr-5/0123456789ab/after.png?raw=true)"),
+        "{body}"
+    );
     let calls = run(&["issue", "0", r], "");
     assert!(
         !calls.contains("issue close") && !calls.contains("issue create"),
@@ -625,13 +645,13 @@ fn layout_lock_keeps_parts_in_place_and_is_checked() {
     // A new service: every existing line of the lock stays as it was.
     write(
         &d,
-        "worker/package.json",
-        r#"{"name":"shop-worker","version":"1.0.0"}"#,
+        "docker-compose.yml",
+        "services:\n  worker:\n    image: shop/worker:1\n",
     );
-    write(&d, "worker/Dockerfile", "FROM node:22\n");
     let o = rosetta(&d, &["atlas", "build"]);
     assert!(o.status.success(), "{}", stderr(&o));
     let after = std::fs::read_to_string(d.join(".rosetta/layout.lock")).unwrap();
+    assert!(after.contains("\"svc:worker\" = ["), "{after}");
     for line in lock.lines().filter(|l| l.starts_with("\"svc:shop-api\"")) {
         assert!(after.contains(line), "{line} moved:\n{after}");
     }
@@ -690,4 +710,104 @@ fn layout_command_prints_both_projections() {
         regions.iter().any(|r| r["id"] == "region:fly/~any/iad"),
         "{regions:?}"
     );
+}
+
+// ── Exports (E6.5, E4.4, E4.10) ─────────────────────────────────────────────
+
+#[test]
+fn html_export_is_one_offline_file() {
+    let t = product();
+    let d = dir(&t);
+    let o = rosetta(&d, &["atlas", "export", "-o", "out/atlas.html"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let html = std::fs::read_to_string(d.join("out/atlas.html")).unwrap();
+    assert!(html.starts_with("<!doctype html>"));
+    assert!(html.contains(r#"<script type="application/json" id="rosetta-bundle">"#));
+    assert!(html.contains("<title>Shop · atlas</title>"));
+    // Nothing is fetched: no external scripts, styles or images.
+    for bad in ["<script src", "<link", "<img", "@import"] {
+        assert!(!html.contains(bad), "{bad}");
+    }
+    // PNG and SVG come from Rust.
+    let o = rosetta(&d, &["atlas", "export", "--format", "png", "-o", "map.png"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert_eq!(&std::fs::read(d.join("map.png")).unwrap()[1..4], b"PNG");
+    let o = rosetta(&d, &["atlas", "export", "--format", "svg", "-o", "-"]);
+    assert!(stdout(&o).starts_with("<svg"), "{}", stderr(&o));
+}
+
+/// The bundle JSON inside an exported page.
+fn embedded(html: &str) -> &str {
+    let start = html.find(r#"id="rosetta-bundle">"#).unwrap() + r#"id="rosetta-bundle">"#.len();
+    let end = start + html[start..].find("</script>").unwrap();
+    &html[start..end]
+}
+
+#[test]
+fn redacted_exports_hide_every_fixture_identifier() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let host =
+        regex::Regex::new(r"\b(?:[a-z0-9-]+\.)+(?:com|io|net|org|dev|app|internal)\b").unwrap();
+    let mut checked = 0;
+    for name in [
+        "small-product",
+        "microservices",
+        "terraform-heavy",
+        "governed",
+        "hygiene",
+    ] {
+        let repo = fixtures.join(name).join("repo");
+        let o = rosetta(&repo, &["atlas", "bundle"]);
+        assert!(o.status.success(), "{name}: {}", stderr(&o));
+        let plain = stdout(&o);
+        let b: serde_json::Value = serde_json::from_str(&plain).unwrap();
+        let mut secrets: Vec<String> = Vec::new();
+        for e in b["graph"]["environments"].as_array().into_iter().flatten() {
+            for k in ["region", "account"] {
+                if let Some(v) = e[k].as_str() {
+                    secrets.push(v.to_string());
+                }
+            }
+        }
+        secrets.extend(host.find_iter(&plain).map(|m| m.as_str().to_string()));
+        secrets.sort();
+        secrets.dedup();
+        let tmp = tempfile::tempdir().unwrap();
+        let out = tmp.path().join("r.html");
+        let o = rosetta(
+            &repo,
+            &["atlas", "export", "--redact", "-o", out.to_str().unwrap()],
+        );
+        assert!(o.status.success(), "{name}: {}", stderr(&o));
+        let html = std::fs::read_to_string(&out).unwrap();
+        let json = embedded(&html);
+        for s in &secrets {
+            let word = regex::Regex::new(&format!(r"\b{}\b", regex::escape(s))).unwrap();
+            assert!(!word.is_match(json), "{name}: `{s}` survives redaction");
+        }
+        checked += secrets.len();
+    }
+    assert!(checked > 0, "the fixtures have identifiers to hide");
+}
+
+#[test]
+fn diff_images_mark_what_changed() {
+    let t = product();
+    let d = dir(&t);
+    write(
+        &d,
+        "docker-compose.yml",
+        "services:\n  worker:\n    image: shop/worker:1\n",
+    );
+    let o = rosetta(&d, &["atlas", "diff", "HEAD", "--images", "imgs"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    for f in ["before.png", "after.png", "before.svg", "after.svg"] {
+        assert!(d.join("imgs").join(f).is_file(), "{f}");
+    }
+    let after = std::fs::read_to_string(d.join("imgs/after.svg")).unwrap();
+    assert!(after.contains("#1a7f37"), "added part marked");
+    // No shape change, no images.
+    let o = rosetta(&d, &["atlas", "diff", "HEAD..HEAD", "--images", "none"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    assert!(!d.join("none").exists());
 }

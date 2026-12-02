@@ -20,6 +20,9 @@ inputs:
   base:
     description: Base revision for the diff (default the PR's base commit).
     default: ""
+  images:
+    description: "Add before and after map images to the PR comment when the shape changes. They are pushed to the `rosetta-images` branch, so the job needs `contents: write`."
+    default: "false"
   token:
     description: Token for comments and issues.
     default: ${{ github.token }}
@@ -58,6 +61,7 @@ runs:
       env:
         BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
         MODE: ${{ inputs.mode }}
+        IMAGES: ${{ inputs.images }}
       run: |
         set -uo pipefail
         out="$RUNNER_TEMP/rosetta-report.md"
@@ -81,7 +85,9 @@ runs:
             echo
             echo "<details open><summary>Map diff</summary>"
             echo
-            "$ROSETTA" atlas diff "$BASE.." --format markdown || echo "_The map diff could not be computed._"
+            images=()
+            if [ "$IMAGES" = true ]; then images=(--images "$RUNNER_TEMP/rosetta-images"); fi
+            "$ROSETTA" atlas diff "$BASE.." --format markdown "${images[@]}" || echo "_The map diff could not be computed._"
             echo
             echo "</details>"
           fi
@@ -89,6 +95,19 @@ runs:
         cat "$out" >> "$GITHUB_STEP_SUMMARY"
         echo "report=$out" >> "$GITHUB_OUTPUT"
         echo "status=$status" >> "$GITHUB_OUTPUT"
+
+    - name: Publish map images
+      if: inputs.mode == 'pr' && inputs.images == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR: ${{ github.event.pull_request.number }}
+        SHA: ${{ github.event.pull_request.head.sha }}
+        REPORT: ${{ steps.check.outputs.report }}
+      run: |
+        if [ -f "$RUNNER_TEMP/rosetta-images/after.png" ]; then
+          bash "$GITHUB_ACTION_PATH/action/sticky.sh" images "$PR" "$SHA" "$RUNNER_TEMP/rosetta-images" "$REPORT"
+        fi
 
     - name: Comment on the PR
       if: inputs.mode == 'pr' && github.event.pull_request.number

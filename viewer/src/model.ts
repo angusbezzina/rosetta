@@ -1,0 +1,194 @@
+// The bundle, indexed for the views: lookups, connections, blast radius,
+// search and evidence. Pure functions only, so they run under test without
+// a DOM.
+import type {
+  Bundle,
+  Edge,
+  EdgeKind,
+  Environment,
+  Evidence,
+  Layout,
+  Node,
+  Note,
+  Placed,
+  Projection,
+} from "./generated/bundle";
+
+export type { Bundle, Edge, Layout, Node, Note, Placed, Projection };
+
+/** Edges that carry requests or data; hosting and ownership are not flows. */
+export const FLOW_KINDS: ReadonlySet<EdgeKind> = new Set<EdgeKind>([
+  "calls",
+  "publishes",
+  "consumes",
+  "reads",
+  "writes",
+]);
+
+export type Direction = "up" | "down";
+
+export class Model {
+  readonly bundle: Bundle;
+  readonly nodes = new Map<string, Node>();
+  readonly envs = new Map<string, Environment>();
+  readonly out = new Map<string, Edge[]>();
+  readonly in = new Map<string, Edge[]>();
+  readonly hidden: ReadonlySet<string>;
+  private readonly notes = new Map<string, Note[]>();
+  private readonly aliases = new Map<string, string>();
+
+  constructor(bundle: Bundle) {
+    this.bundle = bundle;
+    this.hidden = new Set(bundle.view.hidden);
+    for (const n of bundle.graph.nodes) {
+      this.nodes.set(n.id, n);
+      for (const a of n.aliases ?? []) this.aliases.set(a, n.id);
+    }
+    for (const e of bundle.graph.environments ?? []) this.envs.set(e.id, e);
+    for (const e of bundle.graph.edges) {
+      push(this.out, e.from, e);
+      push(this.in, e.to, e);
+    }
+    for (const n of bundle.notes) {
+      for (const t of n.targets) push(this.notes, this.resolve(t) ?? t, n);
+    }
+  }
+
+  /** A part ID, following aliases. */
+  resolve(id: string): string | undefined {
+    if (this.nodes.has(id)) return id;
+    return this.aliases.get(id);
+  }
+
+  node(id: string): Node | undefined {
+    return this.nodes.get(id);
+  }
+
+  layout(p: Projection): Layout {
+    return p === "deployment" ? this.bundle.layouts.deployment : this.bundle.layouts.logical;
+  }
+
+  notesFor(id: string): Note[] {
+    return this.notes.get(id) ?? [];
+  }
+
+  domainName(id: string | null | undefined): string {
+    if (!id) return "Unassigned";
+    return this.bundle.domains.find((d) => d.id === id)?.name ?? id;
+  }
+
+  /** Environments a part runs on. */
+  hosts(id: string): Environment[] {
+    return (this.out.get(id) ?? [])
+      .filter((e) => e.kind === "runs_on")
+      .map((e) => this.envs.get(e.to))
+      .filter((e): e is Environment => e !== undefined);
+  }
+
+  /** Flow edges into or out of a part. */
+  flows(id: string, dir: Direction): Edge[] {
+    const list = dir === "down" ? this.out.get(id) : this.in.get(id);
+    return (list ?? []).filter((e) => FLOW_KINDS.has(e.kind));
+  }
+
+  /**
+   * Blast radius: parts reachable over flow edges, with their distance in
+   * hops. Downstream follows what a part depends on; upstream, what
+   * depends on it. The part itself is at hop 0.
+   */
+  blast(id: string, dir: Direction | "both", maxHops = 3): Map<string, number> {
+    const seen = new Map<string, number>([[id, 0]]);
+    const dirs: Direction[] = dir === "both" ? ["up", "down"] : [dir];
+    for (const d of dirs) {
+      let frontier = [id];
+      for (let hop = 1; hop <= maxHops && frontier.length > 0; hop++) {
+        const next: string[] = [];
+        for (const p of frontier) {
+          for (const e of this.flows(p, d)) {
+            const q = d === "down" ? e.to : e.from;
+            const had = seen.get(q);
+            if (had === undefined || had > hop) {
+              seen.set(q, hop);
+              next.push(q);
+            }
+          }
+        }
+        frontier = next;
+      }
+    }
+    return seen;
+  }
+
+  /**
+   * Parts matching a query, best first: exact ID or name, then prefix, then
+   * substring, then alias or description. Hidden parts are left out.
+   */
+  search(query: string, limit = 20): Node[] {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const scored: [number, Node][] = [];
+    for (const n of this.bundle.graph.nodes) {
+      if (this.hidden.has(n.id)) continue;
+      const name = n.name.toLowerCase();
+      const id = n.id.toLowerCase();
+      const slug = id.slice(id.indexOf(":") + 1);
+      let s = -1;
+      if (name === q || id === q || slug === q) s = 0;
+      else if (name.startsWith(q) || slug.startsWith(q)) s = 1;
+      else if (name.includes(q) || id.includes(q)) s = 2;
+      else if ((n.aliases ?? []).some((a) => a.toLowerCase().includes(q))) s = 3;
+      else if (n.description?.toLowerCase().includes(q)) s = 4;
+      if (s >= 0) scored.push([s, n]);
+    }
+    scored.sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name) || a[1].id.localeCompare(b[1].id));
+    return scored.slice(0, limit).map(([, n]) => n);
+  }
+
+  /**
+   * Evidence for a part, infrastructure-as-code first (it says where the
+   * part really is), then config, then code; duplicates removed.
+   */
+  evidence(id: string): (Evidence & { by?: string | null; source: string })[] {
+    const n = this.nodes.get(id);
+    if (!n) return [];
+    const out: (Evidence & { by?: string | null; source: string })[] = [];
+    const seen = new Set<string>();
+    for (const p of n.provenance ?? []) {
+      for (const e of p.evidence ?? []) {
+        const key = `${e.repo ?? ""}:${e.file}:${e.line ?? ""}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ ...e, by: p.by, source: p.source });
+      }
+    }
+    out.sort((a, b) => fileRank(a.file) - fileRank(b.file) || a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0));
+    return out;
+  }
+}
+
+/** Lower sorts first: IaC, then deploy config, then manifests, then code. */
+export function fileRank(file: string): number {
+  const f = file.toLowerCase();
+  if (/\.(tf|tf\.json|bicep)$/.test(f) || f.includes("pulumi") || f.includes("cdk")) return 0;
+  if (/(^|\/)(k8s|kubernetes|helm|charts?|deploy|infra)\//.test(f) || /(compose|fly|render|vercel|netlify|app|wrangler|serverless)\.(ya?ml|toml|json)$/.test(f)) return 1;
+  if (/(package\.json|cargo\.toml|go\.mod|pyproject\.toml|requirements\.txt|dockerfile)$/.test(f)) return 2;
+  return 3;
+}
+
+/** An open-in-editor link, when the bundle came from a local server. */
+export function editorLink(b: Bundle, file: string, line?: number | null): string | null {
+  if (!b.source) return null;
+  const root = b.source.root.replace(/\/$/, "");
+  return b.source.editor.replace("{path}", `${root}/${file}`).replace("{line}", String(line ?? 1));
+}
+
+function push<K, V>(m: Map<K, V[]>, k: K, v: V): void {
+  const list = m.get(k);
+  if (list) list.push(v);
+  else m.set(k, [v]);
+}
+
+/** Center of a placed part, in lots. */
+export function center(p: Placed): [number, number] {
+  return [p.rect.x + p.rect.w / 2, p.rect.y + p.rect.h / 2];
+}

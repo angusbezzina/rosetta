@@ -274,7 +274,12 @@ pub fn build(root: &Path, check_only: bool) -> Result<ExitCode> {
 // ── rosetta atlas diff ──────────────────────────────────────────────────────
 
 /// `BASE..HEAD`, `BASE..` or `BASE` (both against the working tree).
-pub fn diff_cmd(root: &Path, range: &str, format: Format) -> Result<ExitCode> {
+pub fn diff_cmd(
+    root: &Path,
+    range: &str,
+    format: Format,
+    images: Option<&Path>,
+) -> Result<ExitCode> {
     let (base, head) = match range.split_once("..") {
         Some((b, h)) => (b, (!h.is_empty()).then_some(h)),
         None => (range, None),
@@ -283,6 +288,11 @@ pub fn diff_cmd(root: &Path, range: &str, format: Format) -> Result<ExitCode> {
     let head_atlas = atlas_at(root, head)?;
     let d = diff(&base_atlas, &head_atlas);
     print_diff(&d, format)?;
+    // Images only when the shape changed: notes alone change no picture.
+    if let Some(dir) = images.filter(|_| d.shape_changed()) {
+        let base = if base.is_empty() { "HEAD" } else { base };
+        diff_images(root, base, head, &d, dir)?;
+    }
     Ok(ExitCode::SUCCESS)
 }
 
@@ -701,6 +711,247 @@ pub fn layout_cmd(
     };
     println!("{json}");
     Ok(ExitCode::SUCCESS)
+}
+
+// ── the viewer's bundle ─────────────────────────────────────────────────────
+
+/// Everything the viewer draws, built from `root` as it is now. With
+/// `source`, it carries the repo's absolute path for open-in-editor links
+/// (a local server only; exports never do).
+pub fn make_bundle(root: &Path, source: bool, redact: bool) -> Result<rosetta_serve::Bundle> {
+    let overlay = match load_overlay(root) {
+        Some(Err(diags)) => bail!(
+            "{}",
+            diags
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+        ),
+        Some(Ok(o)) => Some(o),
+        None => None,
+    };
+    let mut g = extract(root)?;
+    let redactions = redact.then(|| rosetta_serve::redact::graph(&mut g));
+    let o = layout_options(overlay.as_ref());
+    let layouts = rosetta_layout::Layouts {
+        logical: rosetta_layout::logical(&g, &o, read_layout_lock(root).as_ref()),
+        deployment: rosetta_layout::deployment(&g, &o),
+    };
+    let reviewed = rosetta_overlay::relink::read_reviewed(&overlay_dir(root));
+    let top = git_place(root)
+        .map(|(t, _)| t)
+        .unwrap_or_else(|_| root.to_path_buf());
+    let codeowners = [
+        top.join(".github/CODEOWNERS"),
+        root.join(".github/CODEOWNERS"),
+    ]
+    .iter()
+    .find_map(|p| std::fs::read_to_string(p).ok());
+    let today = crate::today();
+    let mut b = rosetta_serve::bundle::build(
+        g,
+        layouts,
+        &rosetta_serve::Inputs {
+            root,
+            overlay: overlay.as_ref(),
+            reviewed: &reviewed,
+            today: &today,
+            codeowners: codeowners.as_deref(),
+        },
+    );
+    if overlay.is_none()
+        && let Ok(abs) = root.canonicalize()
+        && let Some(n) = abs.file_name()
+    {
+        b.product.name = n.to_string_lossy().to_string();
+    }
+    if let Some(r) = &redactions {
+        rosetta_serve::redact::bundle(&mut b, r);
+    }
+    if source && redactions.is_none() {
+        let abs = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        b.source = Some(rosetta_serve::bundle::SourceInfo {
+            root: abs.to_string_lossy().to_string(),
+            editor: std::env::var("ROSETTA_EDITOR")
+                .unwrap_or_else(|_| "vscode://file/{path}:{line}".to_string()),
+        });
+    }
+    Ok(b)
+}
+
+/// `rosetta atlas bundle`: print the viewer's bundle as JSON.
+pub fn bundle_cmd(root: &Path) -> Result<ExitCode> {
+    println!("{}", make_bundle(root, false, false)?.to_json());
+    Ok(ExitCode::SUCCESS)
+}
+
+// ── rosetta atlas export ────────────────────────────────────────────────────
+
+#[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum ExportFormat {
+    /// One HTML file with the 2D Map and the Outline; opens offline.
+    Html,
+    Svg,
+    Png,
+}
+
+pub struct ExportArgs {
+    pub format: ExportFormat,
+    pub out: Option<PathBuf>,
+    pub projection: rosetta_layout::Projection,
+    pub dark: bool,
+    pub edges: bool,
+    pub redact: bool,
+}
+
+/// `rosetta atlas export`: the map as one HTML file, an SVG or a PNG.
+pub fn export_cmd(root: &Path, a: &ExportArgs) -> Result<ExitCode> {
+    let b = make_bundle(root, false, a.redact)?;
+    let ext = match a.format {
+        ExportFormat::Html => "html",
+        ExportFormat::Svg => "svg",
+        ExportFormat::Png => "png",
+    };
+    let out = a
+        .out
+        .clone()
+        .unwrap_or_else(|| PathBuf::from(format!("atlas.{ext}")));
+    let bytes = match a.format {
+        ExportFormat::Html => {
+            let mut b = b;
+            b.view.projection = a.projection;
+            rosetta_render::html::export(&b.to_json(), &b.product.name).into_bytes()
+        }
+        ExportFormat::Svg | ExportFormat::Png => {
+            let layout = match a.projection {
+                rosetta_layout::Projection::Logical => &b.layouts.logical,
+                rosetta_layout::Projection::Deployment => &b.layouts.deployment,
+            };
+            let svg = rosetta_render::svg::map_svg(
+                layout,
+                &b.graph,
+                &rosetta_render::svg::Options {
+                    theme: if a.dark {
+                        rosetta_render::svg::Theme::Dark
+                    } else {
+                        rosetta_render::svg::Theme::Light
+                    },
+                    title: Some(b.product.name.clone()),
+                    edges: a.edges,
+                    ..Default::default()
+                },
+            );
+            if a.format == ExportFormat::Svg {
+                svg.into_bytes()
+            } else {
+                rosetta_render::svg::to_png(&svg).map_err(|e| anyhow::anyhow!("{e}"))?
+            }
+        }
+    };
+    if out.as_os_str() == "-" {
+        use std::io::Write;
+        std::io::stdout().write_all(&bytes)?;
+    } else {
+        if let Some(d) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
+            std::fs::create_dir_all(d)?;
+        }
+        std::fs::write(&out, bytes)?;
+        eprintln!("wrote {}", out.display());
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Graph and logical layout of `root` as it is, or at a revision.
+fn map_at(root: &Path, rev: Option<&str>) -> Result<(Graph, rosetta_layout::Layout)> {
+    let (_tmp, at) = match rev {
+        Some(r) => {
+            let (t, p) = snapshot(root, r)?;
+            (Some(t), p)
+        }
+        None => (None, root.to_path_buf()),
+    };
+    let g = extract(&at)?;
+    let overlay = match load_overlay(&at) {
+        Some(Ok(o)) => Some(o),
+        _ => None,
+    };
+    let l = rosetta_layout::logical(
+        &g,
+        &layout_options(overlay.as_ref()),
+        read_layout_lock(&at).as_ref(),
+    );
+    Ok((g, l))
+}
+
+/// Before and after images of a change (E4.4): `before.{svg,png}` with
+/// removed and changed parts marked, `after.{svg,png}` with added and
+/// changed parts marked.
+fn diff_images(root: &Path, base: &str, head: Option<&str>, d: &MapDiff, dir: &Path) -> Result<()> {
+    use rosetta_check::diff::Op;
+    use rosetta_render::svg::{Mark, Options, map_svg, to_png};
+    let mut before = std::collections::BTreeMap::new();
+    let mut after = std::collections::BTreeMap::new();
+    for c in &d.parts {
+        match c.op {
+            Op::Added => {
+                after.insert(c.id.clone(), Mark::Added);
+            }
+            Op::Removed => {
+                before.insert(c.id.clone(), Mark::Removed);
+            }
+            Op::Renamed => {
+                before.insert(c.id.clone(), Mark::Changed);
+                if let Some(now) = c.text.strip_prefix("now ") {
+                    after.insert(now.to_string(), Mark::Changed);
+                }
+            }
+            _ => {
+                before.insert(c.id.clone(), Mark::Changed);
+                after.insert(c.id.clone(), Mark::Changed);
+            }
+        }
+    }
+    for c in &d.hosting {
+        before.entry(c.id.clone()).or_insert(Mark::Changed);
+        after.entry(c.id.clone()).or_insert(Mark::Changed);
+    }
+    for c in &d.edges {
+        let mut ends = c.id.split(' ');
+        let (Some(from), _, Some(to)) = (ends.next(), ends.next(), ends.next()) else {
+            continue;
+        };
+        for id in [from, to] {
+            if c.op != Op::Added {
+                before.entry(id.to_string()).or_insert(Mark::Changed);
+            }
+            if c.op != Op::Removed {
+                after.entry(id.to_string()).or_insert(Mark::Changed);
+            }
+        }
+    }
+    std::fs::create_dir_all(dir)?;
+    for (name, rev, marks) in [("before", Some(base), before), ("after", head, after)] {
+        let (g, l) = map_at(root, rev)?;
+        let svg = map_svg(
+            &l,
+            &g,
+            &Options {
+                marks,
+                title: Some(format!(
+                    "{} ({})",
+                    if name == "before" { "Before" } else { "After" },
+                    rev.unwrap_or("working tree")
+                )),
+                ..Default::default()
+            },
+        );
+        std::fs::write(dir.join(format!("{name}.svg")), &svg)?;
+        let png = to_png(&svg).map_err(|e| anyhow::anyhow!("{e}"))?;
+        std::fs::write(dir.join(format!("{name}.png")), png)?;
+    }
+    eprintln!("wrote before and after images to {}", dir.display());
+    Ok(())
 }
 
 #[cfg(test)]
