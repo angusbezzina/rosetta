@@ -502,6 +502,61 @@ svg.map.far .edge-label {
   padding: 2rem;
 }
 
+.city {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.city-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.city-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.city-labels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--fg);
+  text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg);
+}
+
+.city-labels span.district {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.city-tip,
+.city-stats {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--region-stroke);
+  pointer-events: none;
+  font-size: 12px;
+}
+
+.city-stats {
+  left: auto;
+  right: 0.6rem;
+  top: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── motion and print ──────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {

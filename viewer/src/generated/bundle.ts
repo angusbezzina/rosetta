@@ -1,13 +1,13 @@
 /* Generated from schema/bundle.schema.json by scripts/gen-types.sh. Do not edit. */
 
 /**
- * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
- */
-export type Id = string;
-/**
  * How two parts relate. Edges point in the direction of the action.
  */
 export type EdgeKind = "calls" | "publishes" | "consumes" | "reads" | "writes" | "runs_on" | "deploys_to" | "owned_by";
+/**
+ * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
+ */
+export type Id = string;
 /**
  * Where a claim about a part or edge came from.
  */
@@ -59,6 +59,10 @@ export type Status = "proposed" | "accepted";
 
 export interface Bundle {
   /**
+   * Connections that must not exist (`[[boundary]]` in atlas.toml).
+   */
+  boundaries?: BoundaryInfo[];
+  /**
    * Sorted by ID.
    */
   domains: DomainInfo[];
@@ -84,6 +88,23 @@ export interface Bundle {
   terms: TermInfo[];
   tours: TourInfo[];
   view: ViewInfo;
+}
+export interface BoundaryInfo {
+  except?: string[];
+  /**
+   * `*`, a domain id or a part ID.
+   */
+  from: string;
+  id: string;
+  /**
+   * Edge kinds covered; empty means calls, publishes, consumes, reads, writes.
+   */
+  kinds?: EdgeKind[];
+  text: string;
+  /**
+   * A domain id or a part ID.
+   */
+  to: string;
 }
 export interface DomainInfo {
   description?: string | null;

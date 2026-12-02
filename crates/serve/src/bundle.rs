@@ -32,6 +32,9 @@ pub struct Bundle {
     /// Glossary terms, sorted.
     pub terms: Vec<TermInfo>,
     pub tours: Vec<TourInfo>,
+    /// Connections that must not exist (`[[boundary]]` in atlas.toml).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boundaries: Vec<BoundaryInfo>,
     /// Where the source lives, for open-in-editor links. Only a local
     /// server sets it; exports never carry paths from the machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -140,6 +143,21 @@ pub struct StepInfo {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BoundaryInfo {
+    pub id: String,
+    pub text: String,
+    /// `*`, a domain id or a part ID.
+    pub from: String,
+    /// A domain id or a part ID.
+    pub to: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub except: Vec<String>,
+    /// Edge kinds covered; empty means calls, publishes, consumes, reads, writes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kinds: Vec<rosetta_ir::EdgeKind>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct SourceInfo {
     /// Absolute path of the repo root.
     pub root: String,
@@ -211,6 +229,7 @@ pub fn build(graph: Graph, layouts: Layouts, i: &Inputs) -> Bundle {
         notes: Vec::new(),
         terms: Vec::new(),
         tours: Vec::new(),
+        boundaries: Vec::new(),
         source: None,
     };
     let Some(o) = i.overlay else {
@@ -232,6 +251,18 @@ pub fn build(graph: Graph, layouts: Layouts, i: &Inputs) -> Bundle {
         layers: a.view.layers.clone(),
         hidden: a.view.hidden.iter().map(|h| h.get_ref().clone()).collect(),
     };
+    b.boundaries = a
+        .boundaries
+        .iter()
+        .map(|x| BoundaryInfo {
+            id: x.id.get_ref().clone(),
+            text: x.text.clone(),
+            from: x.from.get_ref().clone(),
+            to: x.to.get_ref().clone(),
+            except: x.except.iter().map(|e| e.get_ref().clone()).collect(),
+            kinds: x.kinds.clone(),
+        })
+        .collect();
     let max_age = i64::from(a.check.stale_after_days);
     let today = days(i.today);
     for d in &o.domains {

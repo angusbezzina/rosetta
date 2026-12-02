@@ -12,7 +12,7 @@ async function load(): Promise<Bundle> {
 
 const root = document.getElementById("app") ?? document.body;
 load()
-  .then((b) => mount(root, b, { city: true, remember: true }))
+  .then((b) => mount(root, b, { city: () => import("./city"), remember: true }))
   .catch((e: unknown) => {
     root.textContent = String(e instanceof Error ? e.message : e);
   });

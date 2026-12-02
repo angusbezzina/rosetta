@@ -58,6 +58,7 @@ cargo test --workspace
 - `docs/check.md`, `docs/atlas-lock.md`, `docs/atlas-diff.md`: the rules, the lock, the diff
 - `docs/layout.md`: the layout engine: districts, vacant lots, docks and gates, the deployment projection
 - `docs/viewer.md`: the 2D Map, the Outline, search and the details panel, exports, PR images, redaction, accessibility
+- `docs/city.md`: the 3D City: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
 - `docs/truth-format.md`: ground truths for scoring extractors
 - `fixtures/`: four public fixtures with hand-written ground truths
 

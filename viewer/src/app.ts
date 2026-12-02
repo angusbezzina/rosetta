@@ -12,8 +12,8 @@ import { Search } from "./search";
 import { DEFAULTS, type State, Store, type View, fromHash, toHash } from "./state";
 
 export interface AppOptions {
-  /** Offer the 3D City (not in single-file exports). */
-  city: boolean;
+  /** Load the 3D City; absent in single-file exports, which have no City. */
+  city?: () => Promise<{ mount(model: Model, store: Store): ViewHandle }>;
   /** Remember the last view in localStorage (D5). */
   remember: boolean;
 }
@@ -125,7 +125,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): Stor
     if (st.view === "outline") handle = new OutlineView(model, store);
     else if (st.view === "city" && opts.city) {
       main.append(h("p", { class: "muted loading" }, "Loading the City…"));
-      const city = await import("./city");
+      const city = await opts.city();
       if (ticket !== loading) return;
       clear(main);
       handle = city.mount(model, store);

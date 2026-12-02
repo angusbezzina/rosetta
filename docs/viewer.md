@@ -26,8 +26,8 @@ environment and tour position. The URL hash mirrors it
 and a reload lands in the same place. The Map opens first (D5), and the
 last view chosen is remembered.
 
-The 3D City is a separate chunk that loads only when the City opens. The
-Map needs no WebGL. The initial load (`dist/app.js` and `dist/app.css`) is
+The 3D City ([city.md](city.md)) is a separate chunk that loads only when
+the City opens. The Map needs no WebGL. The initial load (`dist/app.js` and `dist/app.css`) is
 about 13 KB gzipped against a 250 KB budget, which CI enforces with
 `npm run size`.
 
