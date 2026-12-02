@@ -163,6 +163,7 @@ impl Fragment {
                     id,
                     name: name.to_string(),
                     provider: None,
+                    account: None,
                     region: None,
                     stage: None,
                     provenance: Vec::new(),

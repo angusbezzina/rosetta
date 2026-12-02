@@ -1,62 +1,319 @@
-//! Stable layout shared by the 2D Map and the 3D City (D4): both views draw
-//! the same coordinates, so switching views never loses your place.
+//! Stable layout shared by the 2D Map, the 3D City and PR images (D4): every
+//! view draws the same coordinates, so switching views never loses your
+//! place. Position belongs to the layout; layers and skins never move
+//! anything.
 //!
-//! Skeleton for E1. The layout engine arrives with E5.
+//! The plane is a grid of **lots** (one unit each). There are two projections:
+//!
+//! - **Logical** (the default): one **district** per domain, laid out as an
+//!   ordered strip treemap; parts sit on lots inside their district, with at
+//!   least [`VACANCY`] of each district left as vacant lots so new parts
+//!   have somewhere to go. External services are **docks** on the east edge,
+//!   grouped by category in a fixed order; actors and entry points are
+//!   **gates** on the west edge. A committed [`LayoutLock`] keeps every part
+//!   where it was: adding a part moves nothing outside its district.
+//! - **Deployment** (D6): regions nested provider › account › region. Parts
+//!   keep their ID, footprint and archetype, so a viewer can morph between
+//!   the two.
+//!
+//! See `docs/layout.md`.
 
-use rosetta_ir::{Graph, Id};
+mod deployment;
+pub mod footprint;
+mod lock;
+mod logical;
+pub mod pack;
+mod perimeter;
 
-/// A part's position on the shared plane, in layout units.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Point {
-    pub x: f64,
-    pub y: f64,
+pub use footprint::{Archetype, Footprint};
+pub use lock::LayoutLock;
+
+use rosetta_ir::{Graph, Id, Kind};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Version of the layout document.
+pub const SCHEMA_VERSION: u32 = 1;
+/// Lots between neighbouring districts (a road).
+pub const ROAD: i32 = 1;
+/// The share of every freshly laid-out district kept as vacant lots.
+pub const VACANCY: f64 = 0.125;
+
+/// An axis-aligned rectangle on the lot grid. `y` grows southwards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
 }
 
-/// Where each part sits.
-#[derive(Debug, Clone, Default, PartialEq)]
+impl Rect {
+    pub fn new(x: i32, y: i32, w: i32, h: i32) -> Rect {
+        Rect { x, y, w, h }
+    }
+    pub fn right(&self) -> i32 {
+        self.x + self.w
+    }
+    pub fn bottom(&self) -> i32 {
+        self.y + self.h
+    }
+    pub fn area(&self) -> i64 {
+        i64::from(self.w) * i64::from(self.h)
+    }
+    pub fn contains(&self, o: &Rect) -> bool {
+        o.x >= self.x && o.y >= self.y && o.right() <= self.right() && o.bottom() <= self.bottom()
+    }
+    pub fn overlaps(&self, o: &Rect) -> bool {
+        self.x < o.right() && o.x < self.right() && self.y < o.bottom() && o.y < self.bottom()
+    }
+    /// The smallest rectangle holding both.
+    pub fn union(&self, o: &Rect) -> Rect {
+        let x = self.x.min(o.x);
+        let y = self.y.min(o.y);
+        Rect::new(
+            x,
+            y,
+            self.right().max(o.right()) - x,
+            self.bottom().max(o.bottom()) - y,
+        )
+    }
+}
+
+/// Which grouping the layout shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Projection {
+    /// Districts by domain.
+    #[default]
+    Logical,
+    /// Provider › account › region.
+    Deployment,
+}
+
+/// What a region is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RegionKind {
+    /// A domain's district (logical projection).
+    District,
+    /// A category of external services on the east edge.
+    Docks,
+    /// Actors or entry points on the west edge.
+    Gates,
+    /// Deployment projection: a hosting provider.
+    Provider,
+    /// Deployment projection: an account or project within a provider.
+    Account,
+    /// Deployment projection: a region within an account.
+    Region,
+}
+
+/// A labelled area of the map.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Region {
+    /// `domain:<slug>`, `docks:<category>`, `gates:<actor|entry>`,
+    /// `provider:<p>`, `account:<p>/<a>` or `region:<p>/<a>/<r>`.
+    pub id: String,
+    pub label: String,
+    pub kind: RegionKind,
+    /// The enclosing region, in the deployment projection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    pub rect: Rect,
+    /// Lots covered by parts.
+    pub used: i64,
+}
+
+/// Where a part sits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Slot {
+    /// On lots inside a district or deployment region.
+    Lot,
+    /// An external service, on the east edge.
+    Dock,
+    /// An actor or entry point, on the west edge.
+    Gate,
+}
+
+/// A part's place on the map.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Placed {
+    pub id: Id,
+    pub kind: Kind,
+    pub archetype: Archetype,
+    pub slot: Slot,
+    /// The region it sits in.
+    pub region: String,
+    pub rect: Rect,
+    /// Placed where the overlay pins it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
+}
+
+/// One projection of the map: the document the viewer draws.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Layout {
-    pub positions: Vec<(Id, Point)>,
+    /// Layout document version; always 1.
+    pub schema: u32,
+    pub projection: Projection,
+    /// Width of the plane that holds districts or deployment regions; docks
+    /// sit east of it, gates west of it.
+    pub width: i32,
+    /// Everything drawn, in lots.
+    pub bounds: Rect,
+    /// Sorted by ID.
+    pub regions: Vec<Region>,
+    /// Sorted by ID.
+    pub parts: Vec<Placed>,
+    /// Pins that could not be honoured, and similar notes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
-/// Place parts on a grid in ID order. A deterministic placeholder until the
-/// real engine lands; it already has the property that matters: the same
-/// graph always gives the same layout.
-pub fn grid(graph: &Graph) -> Layout {
-    let mut ids: Vec<&Id> = graph.nodes.iter().map(|n| &n.id).collect();
-    ids.sort();
-    let cols = (ids.len() as f64).sqrt().ceil().max(1.0) as usize;
-    Layout {
-        positions: ids
-            .into_iter()
-            .enumerate()
-            .map(|(i, id)| {
-                let p = Point {
-                    x: (i % cols) as f64,
-                    y: (i / cols) as f64,
-                };
-                (id.clone(), p)
-            })
-            .collect(),
+impl Layout {
+    pub fn part(&self, id: &Id) -> Option<&Placed> {
+        self.parts
+            .binary_search_by(|p| p.id.cmp(id))
+            .ok()
+            .map(|i| &self.parts[i])
     }
-}
+    pub fn region(&self, id: &str) -> Option<&Region> {
+        self.regions
+            .binary_search_by(|r| r.id.as_str().cmp(id))
+            .ok()
+            .map(|i| &self.regions[i])
+    }
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).expect("layout serialises")
+    }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use rosetta_ir::{Kind, Node};
-
-    #[test]
-    fn grid_is_deterministic() {
-        let mut g = Graph::default();
-        for name in ["b", "a", "c"] {
-            g.nodes.push(Node::new(
-                Id::parse(&format!("svc:{name}")).unwrap(),
-                Kind::Service,
-                name,
-            ));
+    fn finish(mut self) -> Layout {
+        self.regions.sort_by(|a, b| a.id.cmp(&b.id));
+        self.parts.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut bounds: Option<Rect> = None;
+        for r in self
+            .regions
+            .iter()
+            .map(|r| r.rect)
+            .chain(self.parts.iter().map(|p| p.rect))
+        {
+            bounds = Some(bounds.map_or(r, |b| b.union(&r)));
         }
-        let l = grid(&g);
-        assert_eq!(l, grid(&g));
-        assert_eq!(l.positions[0].0.as_str(), "svc:a");
+        self.bounds = bounds.unwrap_or_default();
+        self
     }
+}
+
+/// A part pinned to a lot in its district, from the overlay.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pin {
+    pub part: Id,
+    /// Column and row within the district, from its north-west corner.
+    pub at: (i32, i32),
+}
+
+/// What the overlay says about layout.
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    /// District order for a fresh layout; unlisted domains follow by ID.
+    pub order: Vec<String>,
+    pub pins: Vec<Pin>,
+    /// Parts hidden from every view; they get no place.
+    pub hidden: Vec<Id>,
+}
+
+/// Region ID of a domain's district. Parts without a domain share
+/// `domain:~unassigned`, which sorts last.
+pub fn district_id(domain: Option<&str>) -> String {
+    format!("domain:{}", domain.unwrap_or(UNASSIGNED))
+}
+
+const UNASSIGNED: &str = "~unassigned";
+
+/// Lay out the logical projection. With `previous` (the committed lock),
+/// parts and districts stay where they were; without it the layout is
+/// fresh. Either way the result depends only on the inputs.
+pub fn logical(graph: &Graph, options: &Options, previous: Option<&LayoutLock>) -> Layout {
+    logical::layout(graph, options, previous)
+}
+
+/// Lay out the deployment projection (provider › account › region).
+pub fn deployment(graph: &Graph, options: &Options) -> Layout {
+    deployment::layout(graph, options)
+}
+
+/// A part to place, with its ground.
+pub(crate) struct Entry<'a> {
+    pub node: &'a rosetta_ir::Node,
+    pub fp: Footprint,
+    pub arch: Archetype,
+}
+
+impl Entry<'_> {
+    pub fn placed(&self, slot: Slot, region: &str, rect: Rect, pinned: bool) -> Placed {
+        Placed {
+            id: self.node.id.clone(),
+            kind: self.node.kind,
+            archetype: self.arch,
+            slot,
+            region: region.to_string(),
+            rect,
+            pinned,
+        }
+    }
+}
+
+/// The parts to place, split by slot, each list in its stable order:
+/// archetype, then ID.
+pub(crate) struct Collected<'a> {
+    pub lots: Vec<Entry<'a>>,
+    pub docks: Vec<Entry<'a>>,
+    pub gates: Vec<Entry<'a>>,
+}
+
+pub(crate) fn collect<'a>(graph: &'a Graph, options: &Options) -> Collected<'a> {
+    let hidden: std::collections::BTreeSet<&Id> = options.hidden.iter().collect();
+    let mut c = Collected {
+        lots: Vec::new(),
+        docks: Vec::new(),
+        gates: Vec::new(),
+    };
+    for node in &graph.nodes {
+        if hidden.contains(&node.id) {
+            continue;
+        }
+        let arch = Archetype::of(node.kind);
+        let e = Entry {
+            node,
+            fp: Footprint::of(node),
+            arch,
+        };
+        match arch {
+            Archetype::External => c.docks.push(e),
+            Archetype::Gate => c.gates.push(e),
+            _ => c.lots.push(e),
+        }
+    }
+    for v in [&mut c.lots, &mut c.docks, &mut c.gates] {
+        v.sort_by(|a, b| (a.arch, &a.node.id).cmp(&(b.arch, &b.node.id)));
+        v.dedup_by(|a, b| a.node.id == b.node.id);
+    }
+    c
+}
+
+/// Both projections, as the viewer loads them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Layouts {
+    pub logical: Layout,
+    pub deployment: Layout,
+}
+
+/// JSON Schema of [`Layouts`], for the viewer's generated types.
+pub fn json_schema() -> String {
+    let schema = schemars::schema_for!(Layouts);
+    let mut s = serde_json::to_string_pretty(&schema).expect("schema serialises");
+    s.push('\n');
+    s
 }

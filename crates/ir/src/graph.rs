@@ -189,6 +189,9 @@ pub struct Environment {
     /// Provider, such as `gcp`, `aws`, `cloudflare`, `vercel`, `device`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// Account, project or subscription within the provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<String>,
     /// Stage, such as `staging` or `prod`.

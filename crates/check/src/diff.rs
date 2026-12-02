@@ -8,7 +8,7 @@
 //! | Parts | added, removed, renamed (the old ID is now an alias; or one part of the same kind and name, or of the same kind and mostly the same connections, replaced it), changed kind, name, domain or layer |
 //! | Hosting | a part that moved to other environments, or started or stopped running on one |
 //! | Edges | added, removed; an inferred edge whose confidence changed, or that became declared (or the reverse) |
-//! | Environments | added, removed, changed provider, region or stage |
+//! | Environments | added, removed, changed provider, account, region or stage |
 //! | Notes | whys, decisions, hosting reasons and glossary terms added, removed, changed or accepted |
 //!
 //! Renames are followed before anything else is compared, so renaming a
@@ -605,7 +605,7 @@ pub fn diff(base: &Atlas, head: &Atlas) -> MapDiff {
 }
 
 fn env_text(e: &crate::shape::EnvShape) -> String {
-    let parts: Vec<&str> = [&e.provider, &e.region, &e.stage]
+    let parts: Vec<&str> = [&e.provider, &e.account, &e.region, &e.stage]
         .into_iter()
         .filter_map(|x| x.as_deref())
         .collect();

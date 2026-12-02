@@ -1,0 +1,366 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Layouts",
+  "description": "Both projections, as the viewer loads them.",
+  "type": "object",
+  "properties": {
+    "deployment": {
+      "$ref": "#/$defs/Layout"
+    },
+    "logical": {
+      "$ref": "#/$defs/Layout"
+    }
+  },
+  "required": [
+    "logical",
+    "deployment"
+  ],
+  "$defs": {
+    "Archetype": {
+      "description": "A skin-neutral shape class. Skins decide how each one looks.",
+      "oneOf": [
+        {
+          "description": "Frontends.",
+          "type": "string",
+          "const": "interface"
+        },
+        {
+          "description": "Services and workers.",
+          "type": "string",
+          "const": "compute"
+        },
+        {
+          "description": "Functions and jobs.",
+          "type": "string",
+          "const": "function"
+        },
+        {
+          "description": "Queues, topics and streams.",
+          "type": "string",
+          "const": "stream"
+        },
+        {
+          "description": "Databases and caches.",
+          "type": "string",
+          "const": "store"
+        },
+        {
+          "description": "Object storage.",
+          "type": "string",
+          "const": "blob"
+        },
+        {
+          "description": "Packages.",
+          "type": "string",
+          "const": "library"
+        },
+        {
+          "description": "Third-party services (docks).",
+          "type": "string",
+          "const": "external"
+        },
+        {
+          "description": "Actors and entry points (gates).",
+          "type": "string",
+          "const": "gate"
+        }
+      ]
+    },
+    "Id": {
+      "description": "Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.",
+      "type": "string",
+      "pattern": "^(actor|svc|store|ext|env):[a-z0-9][a-z0-9._-]*$|^(pkg|mod):[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
+    },
+    "Kind": {
+      "description": "What a part is. Twelve kinds; the kind decides the part's ID family.",
+      "oneOf": [
+        {
+          "description": "A person or system outside the product that starts interactions.",
+          "type": "string",
+          "const": "actor"
+        },
+        {
+          "description": "A way in that is not a UI: a CLI, an MCP server, a public API gateway.",
+          "type": "string",
+          "const": "entry"
+        },
+        {
+          "description": "A user interface: web app, desktop app, mobile app, browser extension.",
+          "type": "string",
+          "const": "frontend"
+        },
+        {
+          "description": "A long-running process that answers requests.",
+          "type": "string",
+          "const": "service"
+        },
+        {
+          "description": "A long-running process that does background work.",
+          "type": "string",
+          "const": "worker"
+        },
+        {
+          "description": "A serverless or scheduled function, or a one-off job.",
+          "type": "string",
+          "const": "function"
+        },
+        {
+          "description": "A database.",
+          "type": "string",
+          "const": "datastore"
+        },
+        {
+          "description": "A cache.",
+          "type": "string",
+          "const": "cache"
+        },
+        {
+          "description": "A queue, topic or stream.",
+          "type": "string",
+          "const": "queue"
+        },
+        {
+          "description": "Object or blob storage.",
+          "type": "string",
+          "const": "object_storage"
+        },
+        {
+          "description": "A third-party service the product depends on.",
+          "type": "string",
+          "const": "external"
+        },
+        {
+          "description": "A published package or module other parts consume.",
+          "type": "string",
+          "const": "package"
+        }
+      ]
+    },
+    "Layout": {
+      "description": "One projection of the map: the document the viewer draws.",
+      "type": "object",
+      "properties": {
+        "bounds": {
+          "description": "Everything drawn, in lots.",
+          "$ref": "#/$defs/Rect"
+        },
+        "parts": {
+          "description": "Sorted by ID.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Placed"
+          }
+        },
+        "projection": {
+          "$ref": "#/$defs/Projection"
+        },
+        "regions": {
+          "description": "Sorted by ID.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Region"
+          }
+        },
+        "schema": {
+          "description": "Layout document version; always 1.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "warnings": {
+          "description": "Pins that could not be honoured, and similar notes.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "width": {
+          "description": "Width of the plane that holds districts or deployment regions; docks\nsit east of it, gates west of it.",
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "schema",
+        "projection",
+        "width",
+        "bounds",
+        "regions",
+        "parts"
+      ]
+    },
+    "Placed": {
+      "description": "A part's place on the map.",
+      "type": "object",
+      "properties": {
+        "archetype": {
+          "$ref": "#/$defs/Archetype"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "pinned": {
+          "description": "Placed where the overlay pins it.",
+          "type": "boolean"
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "region": {
+          "description": "The region it sits in.",
+          "type": "string"
+        },
+        "slot": {
+          "$ref": "#/$defs/Slot"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "archetype",
+        "slot",
+        "region",
+        "rect"
+      ]
+    },
+    "Projection": {
+      "description": "Which grouping the layout shows.",
+      "oneOf": [
+        {
+          "description": "Districts by domain.",
+          "type": "string",
+          "const": "logical"
+        },
+        {
+          "description": "Provider › account › region.",
+          "type": "string",
+          "const": "deployment"
+        }
+      ]
+    },
+    "Rect": {
+      "description": "An axis-aligned rectangle on the lot grid. `y` grows southwards.",
+      "type": "object",
+      "properties": {
+        "h": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "w": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "x": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "y": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ]
+    },
+    "Region": {
+      "description": "A labelled area of the map.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "`domain:<slug>`, `docks:<category>`, `gates:<actor|entry>`,\n`provider:<p>`, `account:<p>/<a>` or `region:<p>/<a>/<r>`.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RegionKind"
+        },
+        "label": {
+          "type": "string"
+        },
+        "parent": {
+          "description": "The enclosing region, in the deployment projection.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "used": {
+          "description": "Lots covered by parts.",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "rect",
+        "used"
+      ]
+    },
+    "RegionKind": {
+      "description": "What a region is.",
+      "oneOf": [
+        {
+          "description": "A domain's district (logical projection).",
+          "type": "string",
+          "const": "district"
+        },
+        {
+          "description": "A category of external services on the east edge.",
+          "type": "string",
+          "const": "docks"
+        },
+        {
+          "description": "Actors or entry points on the west edge.",
+          "type": "string",
+          "const": "gates"
+        },
+        {
+          "description": "Deployment projection: a hosting provider.",
+          "type": "string",
+          "const": "provider"
+        },
+        {
+          "description": "Deployment projection: an account or project within a provider.",
+          "type": "string",
+          "const": "account"
+        },
+        {
+          "description": "Deployment projection: a region within an account.",
+          "type": "string",
+          "const": "region"
+        }
+      ]
+    },
+    "Slot": {
+      "description": "Where a part sits.",
+      "oneOf": [
+        {
+          "description": "On lots inside a district or deployment region.",
+          "type": "string",
+          "const": "lot"
+        },
+        {
+          "description": "An external service, on the east edge.",
+          "type": "string",
+          "const": "dock"
+        },
+        {
+          "description": "An actor or entry point, on the west edge.",
+          "type": "string",
+          "const": "gate"
+        }
+      ]
+    }
+  }
+}

@@ -745,35 +745,67 @@ fn region(cx: &Context, dir: &str, d: &Dir) -> Option<(String, String)> {
         let Some(e) = attr(b.body(), "region").or_else(|| attr(b.body(), "location")) else {
             continue;
         };
-        if let Some(s) = text(e).filter(|s| !s.contains("${")) {
-            return Some((provider, s.to_string()));
+        return resolve(cx, dir, d, e).map(|r| (provider, r));
+    }
+    None
+}
+
+/// The account, project or subscription the root's default provider
+/// targets: Google's `project`, AWS's first `allowed_account_ids`, Azure's
+/// `subscription_id`. Literal values and variables with a value only.
+fn account(cx: &Context, dir: &str, d: &Dir) -> Option<String> {
+    for (_, b) in d.blocks("provider") {
+        if b.body().attributes().any(|a| a.key() == "alias") {
+            continue;
         }
-        let Some(var) = var_ref(e) else { continue };
-        let tfvars: Vec<&str> = cx
-            .files
-            .all()
-            .iter()
-            .map(String::as_str)
-            .filter(|p| {
-                parent(p) == dir && (p.ends_with("terraform.tfvars") || p.ends_with(".auto.tfvars"))
-            })
-            .collect();
-        for p in tfvars {
-            if let Ok(src) = cx.files.read(p)
-                && let Ok(body) = hcl::parse(&src)
-                && let Some(v) = attr(&body, var).and_then(text)
-            {
-                return Some((provider, v.to_string()));
-            }
+        let key = match label(b, 0)? {
+            "google" | "google-beta" => "project",
+            "aws" => "allowed_account_ids",
+            "azurerm" => "subscription_id",
+            _ => continue,
+        };
+        let Some(e) = attr(b.body(), key) else {
+            continue;
+        };
+        let e = match e {
+            hcl::Expression::Array(items) => items.first()?,
+            e => e,
+        };
+        return resolve(cx, dir, d, e);
+    }
+    None
+}
+
+/// A literal string, or a variable's value from the root's tfvars or its
+/// default.
+fn resolve(cx: &Context, dir: &str, d: &Dir, e: &hcl::Expression) -> Option<String> {
+    if let Some(s) = text(e).filter(|s| !s.contains("${")) {
+        return Some(s.to_string());
+    }
+    let var = var_ref(e)?;
+    let tfvars: Vec<&str> = cx
+        .files
+        .all()
+        .iter()
+        .map(String::as_str)
+        .filter(|p| {
+            parent(p) == dir && (p.ends_with("terraform.tfvars") || p.ends_with(".auto.tfvars"))
+        })
+        .collect();
+    for p in tfvars {
+        if let Ok(src) = cx.files.read(p)
+            && let Ok(body) = hcl::parse(&src)
+            && let Some(v) = attr(&body, var).and_then(text)
+        {
+            return Some(v.to_string());
         }
-        for (_, vb) in d.blocks("variable") {
-            if label(vb, 0) == Some(var)
-                && let Some(v) = attr(vb.body(), "default").and_then(text)
-            {
-                return Some((provider, v.to_string()));
-            }
+    }
+    for (_, vb) in d.blocks("variable") {
+        if label(vb, 0) == Some(var)
+            && let Some(v) = attr(vb.body(), "default").and_then(text)
+        {
+            return Some(v.to_string());
         }
-        return None;
     }
     None
 }
@@ -850,6 +882,9 @@ impl Extractor for Terraform {
                 e.stage = stage.map(str::to_string);
                 if let Some((_, r)) = &reg {
                     e.region = Some(r.clone());
+                }
+                if let Some(a) = account(cx, root, d) {
+                    e.account = Some(a);
                 }
             }
 
@@ -1123,6 +1158,30 @@ resource "aws_frobnicator" "x" {}
                 .any(|w| w.code == WarningCode::Inactive && w.message.contains("search"))
         );
         assert!(!format!("{f:?}").contains("canary-value"));
+    }
+
+    #[test]
+    fn provider_account_becomes_the_environment_account() {
+        let (_t, cx) = cx(&[
+            (
+                "infra/prod/main.tf",
+                "terraform {\n  backend \"gcs\" { bucket = \"s\" }\n}\nvariable \"project\" { default = \"acme-prod\" }\nprovider \"google\" {\n  project = var.project\n  region  = \"europe-west1\"\n}\nresource \"google_storage_bucket\" \"b\" { name = \"b\" }\n",
+            ),
+            (
+                "infra/aws/main.tf",
+                "terraform {\n  backend \"s3\" { bucket = \"s\" }\n}\nprovider \"aws\" {\n  region = \"us-east-1\"\n  allowed_account_ids = [\"123456789012\"]\n}\nresource \"aws_s3_bucket\" \"b\" { bucket = \"c\" }\n",
+            ),
+        ]);
+        let f = Terraform.extract(&cx).unwrap();
+        let acct = |p: &str| {
+            f.graph
+                .environments
+                .iter()
+                .find(|e| e.provider.as_deref() == Some(p))
+                .and_then(|e| e.account.clone())
+        };
+        assert_eq!(acct("google").as_deref(), Some("acme-prod"));
+        assert_eq!(acct("aws").as_deref(), Some("123456789012"));
     }
 
     #[test]

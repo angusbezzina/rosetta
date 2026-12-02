@@ -24,7 +24,8 @@ cargo test --workspace
 |---|---|
 | `rosetta init [repo] [--owner @team]` | Set up an atlas: `.rosetta/`, CODEOWNERS, PR and drift workflows, the lock |
 | `rosetta check [repo] [--base REV]` | Fail when the atlas lies (`--format text\|json\|markdown`) |
-| `rosetta atlas build [repo] [--check]` | Rebuild `.rosetta/atlas.lock`, the committed shape of the map |
+| `rosetta atlas build [repo] [--check]` | Rebuild `.rosetta/atlas.lock`, the committed shape of the map, and `layout.lock`, where everything sits |
+| `rosetta atlas layout [repo] [--projection P]` | The map's coordinates as JSON: logical districts and the deployment projection |
 | `rosetta atlas diff [BASE..HEAD]` | What a change does to the map |
 | `rosetta atlas why PART "TEXT"` | Record why a part exists (agents: as proposed) |
 | `rosetta atlas accept PART… \| --all` | Accept proposed content (people only) |
@@ -53,6 +54,7 @@ cargo test --workspace
 - `docs/domains.md`, `docs/triage.md`, `docs/glossary-candidates.md`, `docs/relink.md`: curation
 - `docs/governance.md`: change control: `init`, the lock, `check`, the action, proposals, drift
 - `docs/check.md`, `docs/atlas-lock.md`, `docs/atlas-diff.md`: the rules, the lock, the diff
+- `docs/layout.md`: the layout engine: districts, vacant lots, docks and gates, the deployment projection
 - `docs/truth-format.md`: ground truths for scoring extractors
 - `fixtures/`: four public fixtures with hand-written ground truths
 

@@ -1,0 +1,132 @@
+/* Generated from schema/layout.schema.json by scripts/gen-types.sh. Do not edit. */
+
+/**
+ * A skin-neutral shape class. Skins decide how each one looks.
+ */
+export type Archetype =
+  "interface" | "compute" | "function" | "stream" | "store" | "blob" | "library" | "external" | "gate";
+/**
+ * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
+ */
+export type Id = string;
+/**
+ * What a part is. Twelve kinds; the kind decides the part's ID family.
+ */
+export type Kind =
+  | "actor"
+  | "entry"
+  | "frontend"
+  | "service"
+  | "worker"
+  | "function"
+  | "datastore"
+  | "cache"
+  | "queue"
+  | "object_storage"
+  | "external"
+  | "package";
+/**
+ * Where a part sits.
+ */
+export type Slot = "lot" | "dock" | "gate";
+/**
+ * Which grouping the layout shows.
+ */
+export type Projection = "logical" | "deployment";
+/**
+ * What a region is.
+ */
+export type RegionKind = "district" | "docks" | "gates" | "provider" | "account" | "region";
+
+/**
+ * Both projections, as the viewer loads them.
+ */
+export interface Layouts {
+  deployment: Layout;
+  logical: Layout;
+}
+/**
+ * One projection of the map: the document the viewer draws.
+ */
+export interface Layout {
+  bounds: Rect;
+  /**
+   * Sorted by ID.
+   */
+  parts: Placed[];
+  projection: Projection;
+  /**
+   * Sorted by ID.
+   */
+  regions: Region[];
+  /**
+   * Layout document version; always 1.
+   */
+  schema: number;
+  /**
+   * Pins that could not be honoured, and similar notes.
+   */
+  warnings?: string[];
+  /**
+   * Width of the plane that holds districts or deployment regions; docks
+   * sit east of it, gates west of it.
+   */
+  width: number;
+}
+/**
+ * Everything drawn, in lots.
+ */
+export interface Rect {
+  h: number;
+  w: number;
+  x: number;
+  y: number;
+}
+/**
+ * A part's place on the map.
+ */
+export interface Placed {
+  archetype: Archetype;
+  id: Id;
+  kind: Kind;
+  /**
+   * Placed where the overlay pins it.
+   */
+  pinned?: boolean;
+  rect: Rect1;
+  /**
+   * The region it sits in.
+   */
+  region: string;
+  slot: Slot;
+}
+/**
+ * An axis-aligned rectangle on the lot grid. `y` grows southwards.
+ */
+export interface Rect1 {
+  h: number;
+  w: number;
+  x: number;
+  y: number;
+}
+/**
+ * A labelled area of the map.
+ */
+export interface Region {
+  /**
+   * `domain:<slug>`, `docks:<category>`, `gates:<actor|entry>`,
+   * `provider:<p>`, `account:<p>/<a>` or `region:<p>/<a>/<r>`.
+   */
+  id: string;
+  kind: RegionKind;
+  label: string;
+  /**
+   * The enclosing region, in the deployment projection.
+   */
+  parent?: string | null;
+  rect: Rect1;
+  /**
+   * Lots covered by parts.
+   */
+  used: number;
+}

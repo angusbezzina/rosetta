@@ -14,6 +14,10 @@
       "description": "What `rosetta check` enforces (D2).",
       "$ref": "#/$defs/CheckPolicy"
     },
+    "layout": {
+      "description": "Where things go on the map (see `docs/layout.md`).",
+      "$ref": "#/$defs/LayoutPrefs"
+    },
     "outputs": {
       "description": "Files `rosetta atlas build` writes besides `atlas.lock`.",
       "$ref": "#/$defs/Outputs"
@@ -155,6 +159,52 @@
           "const": "owned_by"
         }
       ]
+    },
+    "LayoutPin": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "`[column, row]` from the district's north-west corner, in lots.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "part": {
+          "description": "The part's ID.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "part",
+        "at"
+      ]
+    },
+    "LayoutPrefs": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "description": "District order when the map is laid out afresh, by domain id.\nUnlisted domains follow by id. A committed `layout.lock` wins.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "pin": {
+          "description": "Parts pinned to a lot in their district.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LayoutPin"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "Outputs": {
       "type": "object",
