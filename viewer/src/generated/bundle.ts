@@ -1,0 +1,473 @@
+/* Generated from schema/bundle.schema.json by scripts/gen-types.sh. Do not edit. */
+
+/**
+ * How two parts relate. Edges point in the direction of the action.
+ */
+export type EdgeKind = "calls" | "publishes" | "consumes" | "reads" | "writes" | "runs_on" | "deploys_to" | "owned_by";
+export type Severity = "error" | "warn" | "off";
+/**
+ * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
+ */
+export type Id = string;
+/**
+ * Where a claim about a part or edge came from.
+ */
+export type Source = "declared" | "inferred" | "observed" | "curated" | "agent";
+/**
+ * What a part is. Twelve kinds; the kind decides the part's ID family.
+ */
+export type Kind =
+  | "actor"
+  | "entry"
+  | "frontend"
+  | "service"
+  | "worker"
+  | "function"
+  | "datastore"
+  | "cache"
+  | "queue"
+  | "object_storage"
+  | "external"
+  | "package";
+/**
+ * A skin-neutral shape class. Skins decide how each one looks.
+ */
+export type Archetype =
+  "interface" | "compute" | "function" | "stream" | "store" | "blob" | "library" | "external" | "gate";
+/**
+ * Where a part sits.
+ */
+export type Slot = "lot" | "dock" | "gate";
+/**
+ * Which grouping the layout shows.
+ */
+export type Projection = "logical" | "deployment";
+/**
+ * What a region is.
+ */
+export type RegionKind = "district" | "docks" | "gates" | "provider" | "account" | "region";
+/**
+ * Who wrote a piece of curated content.
+ */
+export type Author = "human" | "agent";
+export type NoteKind = "why" | "decision" | "hosting";
+export type DecisionState = "active" | "superseded";
+/**
+ * Review status of curated content (D7). Agents may only write `proposed`;
+ * a human-approved PR makes it `accepted`.
+ */
+export type Status = "proposed" | "accepted";
+
+export interface Bundle {
+  /**
+   * Connections that must not exist (`[[boundary]]` in atlas.toml).
+   */
+  boundaries?: BoundaryInfo[];
+  /**
+   * Sorted by ID.
+   */
+  domains: DomainInfo[];
+  /**
+   * What `rosetta check` finds right now, for the failing-checks layer.
+   */
+  findings?: FindingInfo[];
+  graph: Graph;
+  layouts: Layouts;
+  /**
+   * Whys, decisions and hosting reasons, in file order.
+   */
+  notes: Note[];
+  product: ProductInfo;
+  /**
+   * Always 1.
+   */
+  schema: number;
+  /**
+   * Where the source lives, for open-in-editor links. Only a local
+   * server sets it; exports never carry paths from the machine.
+   */
+  source?: SourceInfo | null;
+  /**
+   * Glossary terms, sorted.
+   */
+  terms: TermInfo[];
+  tours: TourInfo[];
+  view: ViewInfo;
+}
+export interface BoundaryInfo {
+  except?: string[];
+  /**
+   * `*`, a domain id or a part ID.
+   */
+  from: string;
+  id: string;
+  /**
+   * Edge kinds covered; empty means calls, publishes, consumes, reads, writes.
+   */
+  kinds?: EdgeKind[];
+  text: string;
+  /**
+   * A domain id or a part ID.
+   */
+  to: string;
+}
+export interface DomainInfo {
+  description?: string | null;
+  id: string;
+  name: string;
+  /**
+   * Code owners of the domain's file.
+   */
+  owners?: string[];
+}
+export interface FindingInfo {
+  file: string;
+  line: number;
+  message: string;
+  /**
+   * Part IDs the finding names.
+   */
+  parts?: string[];
+  rule: string;
+  severity: Severity;
+}
+/**
+ * The whole product graph.
+ */
+export interface Graph {
+  edges: Edge[];
+  environments?: Environment[];
+  nodes: Node[];
+  /**
+   * IR version; always 2 for this crate.
+   */
+  schema: number;
+}
+/**
+ * A typed connection between two parts, or from a part to an environment.
+ */
+export interface Edge {
+  from: Id;
+  kind: EdgeKind;
+  label?: string | null;
+  layer?: string | null;
+  provenance?: Provenance[];
+  to: Id;
+}
+/**
+ * One source's claim, with its evidence.
+ */
+export interface Provenance {
+  /**
+   * The extractor, curator or agent that made the claim, such as `npm` or `terraform`.
+   */
+  by?: string | null;
+  /**
+   * How sure the claim is, as a percentage. Absent means stated outright;
+   * the linker sets it on every identity join and inferred edge.
+   */
+  confidence?: number | null;
+  evidence?: Evidence[];
+  source: Source;
+}
+/**
+ * A pointer to the evidence for a claim.
+ */
+export interface Evidence {
+  /**
+   * Last line, 1-based, inclusive.
+   */
+  end_line?: number | null;
+  /**
+   * A short excerpt. Never a secret value.
+   */
+  excerpt?: string | null;
+  /**
+   * Path relative to the repo root, `/`-separated.
+   */
+  file: string;
+  /**
+   * First line, 1-based.
+   */
+  line?: number | null;
+  /**
+   * Repo name, when the graph spans several repos.
+   */
+  repo?: string | null;
+}
+/**
+ * Where parts run: a provider, account or region, and stage.
+ */
+export interface Environment {
+  /**
+   * Account, project or subscription within the provider.
+   */
+  account?: string | null;
+  /**
+   * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
+   */
+  id: string;
+  name: string;
+  provenance?: Provenance[];
+  /**
+   * Provider, such as `gcp`, `aws`, `cloudflare`, `vercel`, `device`.
+   */
+  provider?: string | null;
+  region?: string | null;
+  /**
+   * Stage, such as `staging` or `prod`.
+   */
+  stage?: string | null;
+}
+/**
+ * A system-level part of the product.
+ */
+export interface Node {
+  /**
+   * Other IDs sources gave this part, joined into it by the linker. The
+   * overlay may name a part by any of them.
+   */
+  aliases?: Id[];
+  /**
+   * Extractor-specific extras, such as a runtime or an image name.
+   */
+  attrs?: {
+    [k: string]: string;
+  };
+  description?: string | null;
+  /**
+   * The domain (a slug) the part is grouped under in the logical view.
+   * The overlay decides when it names the part; otherwise the linker
+   * assigns one (see `rosetta_link::domains`).
+   */
+  domain?: string | null;
+  fingerprint?: Fingerprint | null;
+  id: Id;
+  kind: Kind;
+  /**
+   * Layer this part belongs to; absent means the default layer.
+   */
+  layer?: string | null;
+  /**
+   * Grouped resources folded into this part.
+   */
+  members?: string[];
+  /**
+   * Display name.
+   */
+  name: string;
+  /**
+   * Main source directory, relative to the repo root.
+   */
+  path?: string | null;
+  provenance?: Provenance[];
+  /**
+   * Repo that defines the part, in a multi-repo product.
+   */
+  repo?: string | null;
+  /**
+   * True when this repo only references the part; another repo defines it.
+   */
+  stub?: boolean;
+}
+/**
+ * A path-independent summary of a part's defining content.
+ *
+ * `digest` identifies identical content; `simhash` lets [`reconcile`] pair
+ * parts whose content changed a little between runs.
+ */
+export interface Fingerprint {
+  /**
+   * SHA-256 of the normalised content, hex.
+   */
+  digest: string;
+  /**
+   * 64-bit SimHash of the normalised content's tokens, hex.
+   */
+  simhash: string;
+}
+/**
+ * Both projections, as the viewer loads them.
+ */
+export interface Layouts {
+  deployment: Layout;
+  logical: Layout;
+}
+/**
+ * One projection of the map: the document the viewer draws.
+ */
+export interface Layout {
+  bounds: Rect;
+  /**
+   * Sorted by ID.
+   */
+  parts: Placed[];
+  projection: Projection;
+  /**
+   * Sorted by ID.
+   */
+  regions: Region[];
+  /**
+   * Layout document version; always 1.
+   */
+  schema: number;
+  /**
+   * Pins that could not be honoured, and similar notes.
+   */
+  warnings?: string[];
+  /**
+   * Width of the plane that holds districts or deployment regions; docks
+   * sit east of it, gates west of it.
+   */
+  width: number;
+}
+/**
+ * Everything drawn, in lots.
+ */
+export interface Rect {
+  h: number;
+  w: number;
+  x: number;
+  y: number;
+}
+/**
+ * A part's place on the map.
+ */
+export interface Placed {
+  archetype: Archetype;
+  id: Id;
+  kind: Kind;
+  /**
+   * Placed where the overlay pins it.
+   */
+  pinned?: boolean;
+  rect: Rect1;
+  /**
+   * The region it sits in.
+   */
+  region: string;
+  slot: Slot;
+}
+/**
+ * An axis-aligned rectangle on the lot grid. `y` grows southwards.
+ */
+export interface Rect1 {
+  h: number;
+  w: number;
+  x: number;
+  y: number;
+}
+/**
+ * A labelled area of the map.
+ */
+export interface Region {
+  /**
+   * `domain:<slug>`, `docks:<category>`, `gates:<actor|entry>`,
+   * `provider:<p>`, `account:<p>/<a>` or `region:<p>/<a>/<r>`.
+   */
+  id: string;
+  kind: RegionKind;
+  label: string;
+  /**
+   * The enclosing region, in the deployment projection.
+   */
+  parent?: string | null;
+  rect: Rect1;
+  /**
+   * Lots covered by parts.
+   */
+  used: number;
+}
+/**
+ * A reason a person (or an agent) gave about parts.
+ */
+export interface Note {
+  approved_by?: string | null;
+  author: Author;
+  by: string;
+  date: string;
+  domain: string;
+  /**
+   * The overlay file, relative to the repo root.
+   */
+  file: string;
+  /**
+   * Where it runs, for a hosting reason.
+   */
+  host?: string | null;
+  kind: NoteKind;
+  line: number;
+  reviewed?: string | null;
+  /**
+   * Why it may no longer hold; empty when it is fresh.
+   */
+  stale?: string[];
+  /**
+   * A decision's state.
+   */
+  state?: DecisionState | null;
+  status: Status;
+  /**
+   * Part IDs it is about.
+   */
+  targets: string[];
+  text: string;
+  /**
+   * A decision's title.
+   */
+  title?: string | null;
+}
+export interface ProductInfo {
+  description?: string | null;
+  name: string;
+}
+export interface SourceInfo {
+  /**
+   * Link template with `{path}` (absolute) and `{line}`, such as
+   * `vscode://file/{path}:{line}`.
+   */
+  editor: string;
+  /**
+   * Absolute path of the repo root.
+   */
+  root: string;
+}
+export interface TermInfo {
+  aliases?: string[];
+  avoid?: string[];
+  definition: string;
+  refs?: string[];
+  status: Status;
+  term: string;
+}
+export interface TourInfo {
+  description?: string | null;
+  id: string;
+  steps: StepInfo[];
+  title: string;
+}
+export interface StepInfo {
+  target: string;
+  text: string;
+  title?: string | null;
+}
+export interface ViewInfo {
+  /**
+   * The view new readers open on.
+   */
+  default: "map" | "city" | "outline";
+  /**
+   * Parts hidden from every view.
+   */
+  hidden: string[];
+  /**
+   * Layers shown by default, by name.
+   */
+  layers: {
+    [k: string]: boolean;
+  };
+  /**
+   * Which grouping the layout shows.
+   */
+  projection: "logical" | "deployment";
+}

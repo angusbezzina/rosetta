@@ -1,0 +1,31 @@
+# DEPRECATED: recommendations were switched off in 2024. Scaled to zero and
+# dropped from kustomization.yaml; kept until the proto and image are removed.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recommendations
+  labels: {app: recommendations}
+spec:
+  replicas: 0
+  selector:
+    matchLabels: {app: recommendations}
+  template:
+    metadata:
+      labels: {app: recommendations}
+    spec:
+      containers:
+        - name: recommendations
+          image: larder/recommendations:2024-03-01
+          env:
+            - name: REDIS_ADDR
+              value: "redis:6379"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recommendations
+spec:
+  selector: {app: recommendations}
+  ports:
+    - name: grpc
+      port: 9090

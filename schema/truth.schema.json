@@ -1,0 +1,357 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Truth",
+  "type": "object",
+  "properties": {
+    "edge": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TruthEdge"
+      }
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "node": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TruthNode"
+      }
+    },
+    "trap": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Trap"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "meta"
+  ],
+  "$defs": {
+    "Conf": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "seen",
+            "guess"
+          ]
+        },
+        {
+          "description": "Left by a walk-through for the owner to settle. Fails validation.",
+          "type": "string",
+          "const": "check"
+        }
+      ]
+    },
+    "EdgeKind": {
+      "description": "How two parts relate. Edges point in the direction of the action.",
+      "oneOf": [
+        {
+          "description": "Synchronous request: HTTP, gRPC, SDK call, webhook delivery.",
+          "type": "string",
+          "const": "calls"
+        },
+        {
+          "description": "Puts messages on a queue or topic.",
+          "type": "string",
+          "const": "publishes"
+        },
+        {
+          "description": "Takes messages from a queue or topic.",
+          "type": "string",
+          "const": "consumes"
+        },
+        {
+          "description": "Reads from a store.",
+          "type": "string",
+          "const": "reads"
+        },
+        {
+          "description": "Writes to a store.",
+          "type": "string",
+          "const": "writes"
+        },
+        {
+          "description": "Runs on an environment (target is an `env:` ID).",
+          "type": "string",
+          "const": "runs_on"
+        },
+        {
+          "description": "Delivery tooling ships the target.",
+          "type": "string",
+          "const": "deploys_to"
+        },
+        {
+          "description": "Owned by a team or actor.",
+          "type": "string",
+          "const": "owned_by"
+        }
+      ]
+    },
+    "Kind": {
+      "description": "What a part is. Twelve kinds; the kind decides the part's ID family.",
+      "oneOf": [
+        {
+          "description": "A person or system outside the product that starts interactions.",
+          "type": "string",
+          "const": "actor"
+        },
+        {
+          "description": "A way in that is not a UI: a CLI, an MCP server, a public API gateway.",
+          "type": "string",
+          "const": "entry"
+        },
+        {
+          "description": "A user interface: web app, desktop app, mobile app, browser extension.",
+          "type": "string",
+          "const": "frontend"
+        },
+        {
+          "description": "A long-running process that answers requests.",
+          "type": "string",
+          "const": "service"
+        },
+        {
+          "description": "A long-running process that does background work.",
+          "type": "string",
+          "const": "worker"
+        },
+        {
+          "description": "A serverless or scheduled function, or a one-off job.",
+          "type": "string",
+          "const": "function"
+        },
+        {
+          "description": "A database.",
+          "type": "string",
+          "const": "datastore"
+        },
+        {
+          "description": "A cache.",
+          "type": "string",
+          "const": "cache"
+        },
+        {
+          "description": "A queue, topic or stream.",
+          "type": "string",
+          "const": "queue"
+        },
+        {
+          "description": "Object or blob storage.",
+          "type": "string",
+          "const": "object_storage"
+        },
+        {
+          "description": "A third-party service the product depends on.",
+          "type": "string",
+          "const": "external"
+        },
+        {
+          "description": "A published package or module other parts consume.",
+          "type": "string",
+          "const": "package"
+        }
+      ]
+    },
+    "Meta": {
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "grouping": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "ignore": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "layers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "repo": {
+          "type": "string"
+        },
+        "scored_env": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "workspace": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "repo"
+      ]
+    },
+    "Trap": {
+      "type": "object",
+      "properties": {
+        "conf": {
+          "$ref": "#/$defs/Conf"
+        },
+        "expect": {
+          "type": "string"
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "what",
+        "expect"
+      ]
+    },
+    "TruthEdge": {
+      "type": "object",
+      "properties": {
+        "conf": {
+          "$ref": "#/$defs/Conf"
+        },
+        "from": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EdgeKind"
+        },
+        "layer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "kind"
+      ]
+    },
+    "TruthNode": {
+      "type": "object",
+      "properties": {
+        "aliases": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "conf": {
+          "$ref": "#/$defs/Conf"
+        },
+        "host": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "layer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "members": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "stub": {
+          "type": "boolean",
+          "default": false
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "why_by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "why_date": {
+          "description": "A TOML date or a `YYYY-MM-DD` string.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind"
+      ]
+    }
+  }
+}

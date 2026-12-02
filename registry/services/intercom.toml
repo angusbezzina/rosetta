@@ -1,0 +1,7 @@
+id = "intercom"
+name = "Intercom"
+category = "customer-messaging"
+docs = "https://developers.intercom.com"
+npm = ["intercom-client", "@intercom/messenger-js-sdk"]
+env = ["INTERCOM_"]
+hosts = ["api.intercom.io"]

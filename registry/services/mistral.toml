@@ -1,0 +1,8 @@
+id = "mistral"
+name = "Mistral AI"
+category = "ai"
+docs = "https://docs.mistral.ai"
+npm = ["@mistralai/mistralai", "@ai-sdk/mistral"]
+pypi = ["mistralai"]
+env = ["MISTRAL_"]
+hosts = ["api.mistral.ai"]

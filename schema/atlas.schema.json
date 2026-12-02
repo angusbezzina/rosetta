@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AtlasFile",
+  "type": "object",
+  "properties": {
+    "boundary": {
+      "description": "Connections that must not exist.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Boundary"
+      }
+    },
+    "check": {
+      "description": "What `rosetta check` enforces (D2).",
+      "$ref": "#/$defs/CheckPolicy"
+    },
+    "layout": {
+      "description": "Where things go on the map (see `docs/layout.md`).",
+      "$ref": "#/$defs/LayoutPrefs"
+    },
+    "outputs": {
+      "description": "Files `rosetta atlas build` writes besides `atlas.lock`.",
+      "$ref": "#/$defs/Outputs"
+    },
+    "product": {
+      "$ref": "#/$defs/Product"
+    },
+    "schema": {
+      "description": "Overlay schema version. Always 1.",
+      "type": "integer",
+      "format": "uint32",
+      "default": 1,
+      "minimum": 0
+    },
+    "view": {
+      "$ref": "#/$defs/View"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "product"
+  ],
+  "$defs": {
+    "Boundary": {
+      "description": "A connection that must not exist: no edge from `from` to `to`.",
+      "type": "object",
+      "properties": {
+        "except": {
+          "description": "Parts allowed to cross anyway.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "description": "`*` (anything outside `to`), a domain id or a part ID.",
+          "type": "string"
+        },
+        "id": {
+          "description": "A slug, unique in the file.",
+          "type": "string"
+        },
+        "kinds": {
+          "description": "Edge kinds the boundary covers; default: calls, publishes, consumes, reads, writes.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EdgeKind"
+          }
+        },
+        "text": {
+          "description": "Why the boundary exists.",
+          "type": "string"
+        },
+        "to": {
+          "description": "A domain id or a part ID.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "text",
+        "from",
+        "to"
+      ]
+    },
+    "CheckPolicy": {
+      "type": "object",
+      "properties": {
+        "severity": {
+          "description": "Severity per rule, overriding the default.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Severity"
+          },
+          "default": {}
+        },
+        "stale_after_days": {
+          "description": "A why, decision or hosting reason not reviewed for this many days is stale.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 365,
+          "minimum": 0
+        },
+        "why_required": {
+          "description": "Part families (`svc`, `store`, `ext`...) where every part needs a why.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "EdgeKind": {
+      "description": "How two parts relate. Edges point in the direction of the action.",
+      "oneOf": [
+        {
+          "description": "Synchronous request: HTTP, gRPC, SDK call, webhook delivery.",
+          "type": "string",
+          "const": "calls"
+        },
+        {
+          "description": "Puts messages on a queue or topic.",
+          "type": "string",
+          "const": "publishes"
+        },
+        {
+          "description": "Takes messages from a queue or topic.",
+          "type": "string",
+          "const": "consumes"
+        },
+        {
+          "description": "Reads from a store.",
+          "type": "string",
+          "const": "reads"
+        },
+        {
+          "description": "Writes to a store.",
+          "type": "string",
+          "const": "writes"
+        },
+        {
+          "description": "Runs on an environment (target is an `env:` ID).",
+          "type": "string",
+          "const": "runs_on"
+        },
+        {
+          "description": "Delivery tooling ships the target.",
+          "type": "string",
+          "const": "deploys_to"
+        },
+        {
+          "description": "Owned by a team or actor.",
+          "type": "string",
+          "const": "owned_by"
+        }
+      ]
+    },
+    "LayoutPin": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "`[column, row]` from the district's north-west corner, in lots.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "part": {
+          "description": "The part's ID.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "part",
+        "at"
+      ]
+    },
+    "LayoutPrefs": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "description": "District order when the map is laid out afresh, by domain id.\nUnlisted domains follow by id. A committed `layout.lock` wins.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "pin": {
+          "description": "Parts pinned to a lot in their district.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LayoutPin"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Outputs": {
+      "type": "object",
+      "properties": {
+        "atlas": {
+          "description": "Write the map as a document here (`ATLAS.md`).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "glossary": {
+          "description": "Write the published glossary here (`GLOSSARY.md`).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "mermaid": {
+          "description": "Write the map as Mermaid to this path (relative to the repo root).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "tours": {
+          "description": "Write each tour as `<id>.md` (numbered steps and a Mermaid sequence\ndiagram) into this directory.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "Product": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "Projection": {
+      "oneOf": [
+        {
+          "description": "Grouped by domain.",
+          "type": "string",
+          "const": "logical"
+        },
+        {
+          "description": "Grouped by provider, account and region.",
+          "type": "string",
+          "const": "deployment"
+        }
+      ]
+    },
+    "Severity": {
+      "oneOf": [
+        {
+          "description": "Fails the check.",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "Reported; does not fail.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Not run.",
+          "type": "string",
+          "const": "off"
+        }
+      ]
+    },
+    "View": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "The view new readers open on (D5: the 2D Map).",
+          "$ref": "#/$defs/ViewMode",
+          "default": "map"
+        },
+        "hidden": {
+          "description": "Parts hidden from every view, by ID.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "layers": {
+          "description": "Which layers are shown by default, by name. Unlisted layers are off.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "default": {}
+        },
+        "projection": {
+          "description": "The grouping the map opens with (D6).",
+          "$ref": "#/$defs/Projection",
+          "default": "logical"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ViewMode": {
+      "type": "string",
+      "enum": [
+        "map",
+        "city",
+        "outline"
+      ]
+    }
+  }
+}

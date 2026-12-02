@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  labels: {app: catalog}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: catalog}
+  template:
+    metadata:
+      labels: {app: catalog}
+    spec:
+      containers:
+        - name: catalog
+          image: larder/catalog
+          ports:
+            - containerPort: 9090
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: larder-secrets, key: DATABASE_URL}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+spec:
+  selector: {app: catalog}
+  ports:
+    - name: grpc
+      port: 9090

@@ -1,0 +1,14 @@
+# Local development only.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: inkwell
+      POSTGRES_USER: inkwell
+      POSTGRES_PASSWORD: placeholder
+    ports: ["5432:5432"]
+  localstack:
+    image: localstack/localstack:3.4
+    environment:
+      SERVICES: sqs
+    ports: ["4566:4566"]

@@ -1,0 +1,11 @@
+id = "mysql"
+name = "MySQL"
+category = "database"
+role = "technology"
+kind = "datastore"
+docs = "https://dev.mysql.com/doc/"
+npm = ["mysql", "mysql2"]
+pypi = ["mysqlclient", "PyMySQL", "mysql-connector-python", "aiomysql"]
+crates = ["mysql", "mysql_async"]
+go = ["github.com/go-sql-driver/mysql"]
+env = ["MYSQL_"]

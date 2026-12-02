@@ -1,0 +1,21 @@
+[package]
+name = "rosetta-layout"
+description = "Rosetta layout: stable coordinates shared by the 2D Map and the 3D City"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rosetta-ir.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+rosetta-extract.workspace = true
+
+[lints]
+workspace = true

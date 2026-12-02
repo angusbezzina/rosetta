@@ -1,0 +1,9 @@
+id = "sendgrid"
+name = "SendGrid"
+category = "email"
+docs = "https://www.twilio.com/docs/sendgrid"
+npm = ["@sendgrid/mail", "@sendgrid/client"]
+pypi = ["sendgrid"]
+go = ["github.com/sendgrid/sendgrid-go"]
+env = ["SENDGRID_"]
+hosts = ["api.sendgrid.com", "smtp.sendgrid.net"]

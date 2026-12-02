@@ -1,0 +1,17 @@
+id = "books"
+name = "Books"
+members = ["store:ledger-db", "svc:tally-api"]
+
+[[why]]
+target = "store:ledger-db"
+text = "The journal is append-only; Postgres gives us that with a trigger."
+by = "owner"
+date = 2026-12-01
+
+[[why]]
+target = "svc:tally-api"
+text = "Keeps each customer's counter up to date."
+by = "agent"
+date = 2026-12-01
+status = "proposed"
+author = "agent"

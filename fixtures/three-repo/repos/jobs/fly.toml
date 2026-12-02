@@ -1,0 +1,15 @@
+app = "inkwell-jobs"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  SEND_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/000000000000/inkwell-send"
+  AWS_REGION = "us-east-1"
+  POSTMARK_MESSAGE_STREAM = "broadcast"
+
+[processes]
+  worker = "python -m worker.main"
+
+# DATABASE_URL, POSTMARK_SERVER_TOKEN and AWS credentials are set with `fly secrets set`.

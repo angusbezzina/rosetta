@@ -1,0 +1,9 @@
+id = "pusher"
+name = "Pusher"
+category = "realtime"
+docs = "https://pusher.com/docs"
+npm = ["pusher", "pusher-js"]
+pypi = ["pusher"]
+go = ["github.com/pusher/pusher-http-go"]
+env = ["PUSHER_"]
+hosts = ["*.pusher.com", "*.pusherapp.com"]

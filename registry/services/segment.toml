@@ -1,0 +1,9 @@
+id = "segment"
+name = "Segment"
+category = "analytics"
+docs = "https://segment.com/docs"
+npm = ["@segment/analytics-node", "@segment/analytics-next", "analytics-node"]
+pypi = ["segment-analytics-python", "analytics-python"]
+go = ["github.com/segmentio/analytics-go"]
+env = ["SEGMENT_"]
+hosts = ["api.segment.io", "cdn.segment.com"]

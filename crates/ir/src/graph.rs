@@ -1,0 +1,368 @@
+//! The product graph: parts, typed edges, environments and provenance.
+
+use crate::id::{Fingerprint, Id};
+use crate::kind::{EdgeKind, Family, Kind};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Version of the IR this crate reads and writes.
+pub const SCHEMA_VERSION: u32 = 2;
+
+/// Where a claim about a part or edge came from.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    /// Stated outright in config: a manifest, IaC, a deploy file.
+    Declared,
+    /// Derived from code: an SDK import, a URL, an env var read.
+    Inferred,
+    /// Seen at runtime: traces, logs, cloud inventory.
+    Observed,
+    /// Written by a person in the overlay and approved in a PR.
+    Curated,
+    /// Proposed by an agent; never accepted without human approval.
+    Agent,
+}
+
+/// A pointer to the evidence for a claim.
+#[derive(
+    Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+pub struct Evidence {
+    /// Path relative to the repo root, `/`-separated.
+    pub file: String,
+    /// Repo name, when the graph spans several repos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    /// First line, 1-based.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<u32>,
+    /// Last line, 1-based, inclusive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_line: Option<u32>,
+    /// A short excerpt. Never a secret value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub excerpt: Option<String>,
+}
+
+/// One source's claim, with its evidence.
+#[derive(
+    Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+pub struct Provenance {
+    pub source: Source,
+    /// The extractor, curator or agent that made the claim, such as `npm` or `terraform`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<Evidence>,
+    /// How sure the claim is, as a percentage. Absent means stated outright;
+    /// the linker sets it on every identity join and inferred edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<u8>,
+}
+
+/// A system-level part of the product.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Node {
+    pub id: Id,
+    pub kind: Kind,
+    /// Display name.
+    pub name: String,
+    /// Other IDs sources gave this part, joined into it by the linker. The
+    /// overlay may name a part by any of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<Id>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Repo that defines the part, in a multi-repo product.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
+    /// Main source directory, relative to the repo root.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// Layer this part belongs to; absent means the default layer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<String>,
+    /// The domain (a slug) the part is grouped under in the logical view.
+    /// The overlay decides when it names the part; otherwise the linker
+    /// assigns one (see `rosetta_link::domains`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
+    /// Grouped resources folded into this part.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<String>,
+    /// True when this repo only references the part; another repo defines it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stub: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<Fingerprint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provenance: Vec<Provenance>,
+    /// Extractor-specific extras, such as a runtime or an image name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attrs: BTreeMap<String, String>,
+}
+
+impl Node {
+    pub fn new(id: Id, kind: Kind, name: impl Into<String>) -> Node {
+        Node {
+            id,
+            kind,
+            name: name.into(),
+            aliases: Vec::new(),
+            description: None,
+            repo: None,
+            path: None,
+            layer: None,
+            domain: None,
+            members: Vec::new(),
+            stub: false,
+            fingerprint: None,
+            provenance: Vec::new(),
+            attrs: BTreeMap::new(),
+        }
+    }
+}
+
+/// A typed connection between two parts, or from a part to an environment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Edge {
+    pub from: Id,
+    pub to: Id,
+    pub kind: EdgeKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provenance: Vec<Provenance>,
+}
+
+impl Edge {
+    pub fn new(from: Id, kind: EdgeKind, to: Id) -> Edge {
+        Edge {
+            from,
+            to,
+            kind,
+            label: None,
+            layer: None,
+            provenance: Vec::new(),
+        }
+    }
+
+    /// Edges are identified by `(from, kind, to)`.
+    pub fn key(&self) -> (&Id, EdgeKind, &Id) {
+        (&self.from, self.kind, &self.to)
+    }
+
+    /// True when no claim states the edge outright: every source is
+    /// `inferred` or `agent`. Renderers and exports must show such edges
+    /// as inferred, never as declared.
+    pub fn is_inferred(&self) -> bool {
+        !self.provenance.is_empty()
+            && self
+                .provenance
+                .iter()
+                .all(|p| matches!(p.source, Source::Inferred | Source::Agent))
+    }
+
+    /// The highest confidence among the edge's claims; `None` when a claim
+    /// states it outright or none carries a confidence.
+    pub fn confidence(&self) -> Option<u8> {
+        if !self.is_inferred() {
+            return None;
+        }
+        self.provenance.iter().filter_map(|p| p.confidence).max()
+    }
+}
+
+/// Where parts run: a provider, account or region, and stage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Environment {
+    /// An `env:` ID, such as `env:gcp-staging`.
+    pub id: Id,
+    pub name: String,
+    /// Provider, such as `gcp`, `aws`, `cloudflare`, `vercel`, `device`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// Account, project or subscription within the provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+    /// Stage, such as `staging` or `prod`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provenance: Vec<Provenance>,
+}
+
+/// The whole product graph.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Graph {
+    /// IR version; always 2 for this crate.
+    pub schema: u32,
+    pub nodes: Vec<Node>,
+    pub edges: Vec<Edge>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub environments: Vec<Environment>,
+}
+
+impl Default for Graph {
+    fn default() -> Self {
+        Graph {
+            schema: SCHEMA_VERSION,
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            environments: Vec::new(),
+        }
+    }
+}
+
+/// A structural problem in a graph.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum GraphError {
+    #[error("unsupported IR schema version {0} (expected {SCHEMA_VERSION})")]
+    Version(u32),
+    #[error("duplicate ID `{0}`")]
+    DuplicateId(Id),
+    #[error("node `{id}` has kind `{kind}`, which belongs to the `{expected}` family")]
+    FamilyMismatch {
+        id: Id,
+        kind: Kind,
+        expected: Family,
+    },
+    #[error("environment ID `{0}` must use the `env` family")]
+    EnvFamily(Id),
+    #[error("edge {from} -{kind}-> {to}: unknown endpoint `{missing}`")]
+    DanglingEdge {
+        from: Id,
+        kind: EdgeKind,
+        to: Id,
+        missing: Id,
+    },
+    #[error(
+        "edge {from} -{kind}-> {to}: `runs_on` must point at an environment, and only `runs_on` may"
+    )]
+    EnvEdge { from: Id, kind: EdgeKind, to: Id },
+    #[error("duplicate edge {from} -{kind}-> {to}")]
+    DuplicateEdge { from: Id, kind: EdgeKind, to: Id },
+}
+
+impl Graph {
+    pub fn node(&self, id: &Id) -> Option<&Node> {
+        self.nodes.iter().find(|n| &n.id == id)
+    }
+
+    /// Check the graph's structure. Returns every problem found.
+    pub fn validate(&self) -> Result<(), Vec<GraphError>> {
+        let mut errs = Vec::new();
+        if self.schema != SCHEMA_VERSION {
+            errs.push(GraphError::Version(self.schema));
+        }
+        let mut seen = BTreeSet::new();
+        for n in &self.nodes {
+            if !seen.insert(&n.id) {
+                errs.push(GraphError::DuplicateId(n.id.clone()));
+            }
+            let expected = n.kind.family();
+            let fam = n.id.family();
+            // Packages may use `pkg:` or `mod:`.
+            let ok = fam == expected || (n.kind == Kind::Package && fam == Family::Mod);
+            if !ok {
+                errs.push(GraphError::FamilyMismatch {
+                    id: n.id.clone(),
+                    kind: n.kind,
+                    expected,
+                });
+            }
+        }
+        let mut envs = BTreeSet::new();
+        for e in &self.environments {
+            if !seen.insert(&e.id) {
+                errs.push(GraphError::DuplicateId(e.id.clone()));
+            }
+            if e.id.family() != Family::Env {
+                errs.push(GraphError::EnvFamily(e.id.clone()));
+            }
+            envs.insert(&e.id);
+        }
+        let nodes: BTreeSet<&Id> = self.nodes.iter().map(|n| &n.id).collect();
+        let mut edge_keys = BTreeSet::new();
+        for e in &self.edges {
+            if !nodes.contains(&e.from) {
+                errs.push(dangling(e, &e.from));
+            }
+            let to_env = envs.contains(&e.to);
+            if !to_env && !nodes.contains(&e.to) {
+                errs.push(dangling(e, &e.to));
+            } else if to_env != (e.kind == EdgeKind::RunsOn) {
+                errs.push(GraphError::EnvEdge {
+                    from: e.from.clone(),
+                    kind: e.kind,
+                    to: e.to.clone(),
+                });
+            }
+            if !edge_keys.insert(e.key()) {
+                errs.push(GraphError::DuplicateEdge {
+                    from: e.from.clone(),
+                    kind: e.kind,
+                    to: e.to.clone(),
+                });
+            }
+        }
+        if errs.is_empty() { Ok(()) } else { Err(errs) }
+    }
+
+    /// Sort everything into a canonical order so that equal graphs serialise
+    /// to identical bytes: nodes and environments by ID, edges by
+    /// `(from, kind, to)`, provenance and evidence sorted and deduplicated.
+    pub fn canonicalize(&mut self) {
+        for n in &mut self.nodes {
+            canon_prov(&mut n.provenance);
+            n.aliases.sort();
+            n.aliases.dedup();
+            n.members.sort();
+            n.members.dedup();
+        }
+        for e in &mut self.edges {
+            canon_prov(&mut e.provenance);
+        }
+        for e in &mut self.environments {
+            canon_prov(&mut e.provenance);
+        }
+        self.nodes.sort_by(|a, b| a.id.cmp(&b.id));
+        self.environments.sort_by(|a, b| a.id.cmp(&b.id));
+        self.edges.sort_by(|a, b| a.key().cmp(&b.key()));
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("graph serialises") + "\n"
+    }
+
+    pub fn from_json(s: &str) -> Result<Graph, serde_json::Error> {
+        serde_json::from_str(s)
+    }
+}
+
+fn dangling(e: &Edge, missing: &Id) -> GraphError {
+    GraphError::DanglingEdge {
+        from: e.from.clone(),
+        kind: e.kind,
+        to: e.to.clone(),
+        missing: missing.clone(),
+    }
+}
+
+fn canon_prov(p: &mut Vec<Provenance>) {
+    for x in p.iter_mut() {
+        x.evidence.sort();
+        x.evidence.dedup();
+    }
+    p.sort();
+    p.dedup();
+}

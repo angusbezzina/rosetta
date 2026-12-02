@@ -1,0 +1,197 @@
+//! E1.2 acceptance: the IR round-trips through JSON, canonical form is
+//! stable, validation catches structural errors, and the published JSON
+//! Schema accepts what serde writes and rejects what serde rejects.
+
+use rosetta_ir::*;
+
+fn id(s: &str) -> Id {
+    Id::parse(s).unwrap()
+}
+
+fn sample() -> Graph {
+    let ev = |file: &str, line| Evidence {
+        file: file.into(),
+        repo: None,
+        line: Some(line),
+        end_line: None,
+        excerpt: None,
+    };
+    let prov = |source, by: &str, file: &str, line| Provenance {
+        source,
+        by: Some(by.into()),
+        evidence: vec![ev(file, line)],
+        confidence: None,
+    };
+
+    let mut portal = Node::new(id("svc:portal"), Kind::Service, "Portal");
+    portal.path = Some("apps/portal".into());
+    portal.provenance = vec![prov(Source::Declared, "pulumi", "infra/src/portal.ts", 12)];
+    portal.fingerprint = Some(Fingerprint::of("name = portal\n"));
+    portal.attrs.insert("runtime".into(), "nextjs".into());
+
+    let mut db = Node::new(id("store:portal-db"), Kind::Datastore, "Portal DB");
+    db.members = vec!["portal".into(), "portal-shadow".into()];
+    db.provenance = vec![prov(Source::Declared, "pulumi", "infra/src/sql.ts", 40)];
+
+    let mut stripe = Node::new(id("ext:stripe"), Kind::External, "Stripe");
+    stripe.provenance = vec![
+        prov(Source::Inferred, "npm", "apps/portal/package.json", 18),
+        Provenance {
+            source: Source::Curated,
+            by: Some("owner".into()),
+            evidence: vec![],
+            confidence: None,
+        },
+    ];
+
+    let mut member = Node::new(id("actor:member"), Kind::Actor, "Member");
+    member.description = Some("A paying user".into());
+
+    let mut sdk = Node::new(id("pkg:acme/sdk"), Kind::Package, "SDK");
+    sdk.layer = Some("delivery".into());
+
+    let mut writes = Edge::new(id("svc:portal"), EdgeKind::Writes, id("store:portal-db"));
+    writes.provenance = vec![prov(Source::Observed, "otel", "traces/portal.json", 1)];
+    let mut hook = Edge::new(id("ext:stripe"), EdgeKind::Calls, id("svc:portal"));
+    hook.label = Some("webhook".into());
+
+    Graph {
+        schema: SCHEMA_VERSION,
+        nodes: vec![portal, db, stripe, member, sdk],
+        edges: vec![
+            writes,
+            hook,
+            Edge::new(id("actor:member"), EdgeKind::Calls, id("svc:portal")),
+            Edge::new(id("svc:portal"), EdgeKind::RunsOn, id("env:gcp-staging")),
+        ],
+        environments: vec![Environment {
+            id: id("env:gcp-staging"),
+            name: "GCP staging".into(),
+            provider: Some("gcp".into()),
+            account: Some("acme-staging".into()),
+            region: Some("europe-west1".into()),
+            stage: Some("staging".into()),
+            provenance: vec![],
+        }],
+    }
+}
+
+#[test]
+fn json_round_trip_is_lossless() {
+    let g = sample();
+    g.validate().unwrap();
+    let json = g.to_json();
+    let back = Graph::from_json(&json).unwrap();
+    assert_eq!(back, g);
+    assert_eq!(back.to_json(), json);
+}
+
+#[test]
+fn canonical_form_is_order_independent() {
+    let mut a = sample();
+    let mut b = sample();
+    b.nodes.reverse();
+    b.edges.reverse();
+    b.nodes[0].provenance.reverse();
+    a.canonicalize();
+    b.canonicalize();
+    assert_eq!(a.to_json(), b.to_json());
+    let once = a.to_json();
+    a.canonicalize();
+    assert_eq!(a.to_json(), once, "canonicalize is idempotent");
+}
+
+#[test]
+fn every_kind_and_edge_kind_round_trips() {
+    for k in Kind::ALL {
+        let s = serde_json::to_string(&k).unwrap();
+        assert_eq!(s, format!("\"{}\"", k.as_str()));
+        assert_eq!(serde_json::from_str::<Kind>(&s).unwrap(), k);
+    }
+    for k in EdgeKind::ALL {
+        let s = serde_json::to_string(&k).unwrap();
+        assert_eq!(serde_json::from_str::<EdgeKind>(&s).unwrap(), k);
+    }
+    assert_eq!(
+        serde_json::from_str::<Kind>("\"object-storage\"").unwrap(),
+        Kind::ObjectStorage
+    );
+    assert_eq!(Kind::ALL.len(), 12);
+}
+
+#[test]
+fn validation_reports_structural_errors() {
+    let mut g = sample();
+    g.nodes
+        .push(Node::new(id("svc:portal"), Kind::Service, "dup"));
+    g.nodes
+        .push(Node::new(id("svc:db"), Kind::Datastore, "wrong family"));
+    g.edges.push(Edge::new(
+        id("svc:portal"),
+        EdgeKind::Calls,
+        id("ext:nowhere"),
+    ));
+    g.edges.push(Edge::new(
+        id("svc:portal"),
+        EdgeKind::Calls,
+        id("env:gcp-staging"),
+    ));
+    g.edges.push(Edge::new(
+        id("actor:member"),
+        EdgeKind::Calls,
+        id("svc:portal"),
+    ));
+    let errs = g.validate().unwrap_err();
+    let text: Vec<String> = errs.iter().map(ToString::to_string).collect();
+    assert!(
+        text.iter().any(|e| e.contains("duplicate ID `svc:portal`")),
+        "{text:?}"
+    );
+    assert!(
+        text.iter().any(|e| e.contains("`store` family")),
+        "{text:?}"
+    );
+    assert!(
+        text.iter()
+            .any(|e| e.contains("unknown endpoint `ext:nowhere`")),
+        "{text:?}"
+    );
+    assert!(
+        text.iter().any(|e| e.contains("`runs_on` must point")),
+        "{text:?}"
+    );
+    assert!(
+        text.iter().any(|e| e.contains("duplicate edge")),
+        "{text:?}"
+    );
+}
+
+#[test]
+fn serde_rejects_bad_ids() {
+    let json = sample()
+        .to_json()
+        .replace("\"store:portal-db\"", "\"Portal DB\"");
+    assert!(Graph::from_json(&json).is_err());
+}
+
+#[test]
+fn json_schema_agrees_with_serde() {
+    let schema: serde_json::Value = serde_json::from_str(&json_schema()).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let good: serde_json::Value = serde_json::from_str(&sample().to_json()).unwrap();
+    let errors: Vec<String> = validator
+        .iter_errors(&good)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+
+    let mut bad_id = good.clone();
+    bad_id["nodes"][0]["id"] = "Portal".into();
+    assert!(!validator.is_valid(&bad_id));
+    let mut bad_kind = good.clone();
+    bad_kind["nodes"][0]["kind"] = "microservice".into();
+    assert!(!validator.is_valid(&bad_kind));
+    let mut bad_source = good;
+    bad_source["nodes"][0]["provenance"][0]["source"] = "guessed".into();
+    assert!(!validator.is_valid(&bad_source));
+}

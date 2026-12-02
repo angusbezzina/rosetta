@@ -1,0 +1,11 @@
+id = "kafka"
+name = "Apache Kafka"
+category = "queue"
+role = "technology"
+kind = "queue"
+docs = "https://kafka.apache.org/documentation/"
+npm = ["kafkajs"]
+pypi = ["kafka-python", "confluent-kafka", "aiokafka"]
+crates = ["rdkafka"]
+go = ["github.com/segmentio/kafka-go", "github.com/confluentinc/confluent-kafka-go", "github.com/IBM/sarama", "github.com/Shopify/sarama"]
+env = ["KAFKA_"]

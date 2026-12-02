@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: larder
+resources:
+  - configmap.yaml
+  - secrets.yaml
+  - ingress.yaml
+  - frontend.yaml
+  - catalog.yaml
+  - cart.yaml
+  - checkout.yaml
+  - payment.yaml
+  - fulfillment.yaml
+  - redis.yaml
+  - postgres.yaml
+  - nats.yaml
+# recommendations.yaml: removed 2024, service deprecated
+# loadgenerator.yaml: applied only by the skaffold `loadtest` profile

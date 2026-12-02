@@ -1,0 +1,51 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/**", "functions/**"]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  NAME: parcelbeam-staging
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push image
+        run: |
+          IMAGE=${{ steps.ecr.outputs.registry }}/${NAME}-api:${GITHUB_SHA}
+          docker build -t "$IMAGE" services/api
+          docker push "$IMAGE"
+          docker tag "$IMAGE" ${{ steps.ecr.outputs.registry }}/${NAME}-api:latest
+          docker push ${{ steps.ecr.outputs.registry }}/${NAME}-api:latest
+      - name: Roll the service
+        run: aws ecs update-service --cluster ${NAME}-api --service ${NAME}-api --force-new-deployment
+
+  notifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Package and update the function
+        run: |
+          cd functions/notifier
+          pip install -r requirements.txt -t build
+          cp handler.py build/
+          (cd build && zip -qr ../notifier.zip .)
+          aws lambda update-function-code --function-name ${NAME}-notifier --zip-file fileb://notifier.zip

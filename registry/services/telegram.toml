@@ -1,0 +1,10 @@
+id = "telegram"
+name = "Telegram Bot API"
+category = "messaging"
+docs = "https://core.telegram.org/bots/api"
+npm = ["telegraf", "node-telegram-bot-api", "grammy"]
+pypi = ["python-telegram-bot", "aiogram", "pyTelegramBotAPI"]
+crates = ["teloxide"]
+go = ["github.com/go-telegram-bot-api/telegram-bot-api"]
+env = ["TELEGRAM_"]
+hosts = ["api.telegram.org"]

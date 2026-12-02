@@ -1,0 +1,15 @@
+id = "first-payment"
+title = "A member's first payment"
+
+[[step]]
+target = "actor:member"
+text = "A member picks a plan on the web client."
+
+[[step]]
+target = "svc:portal"
+title = "Checkout"
+text = "The portal creates a Stripe Checkout session."
+
+[[step]]
+target = "ext:stripe"
+text = "Stripe calls the portal's webhook when payment succeeds."

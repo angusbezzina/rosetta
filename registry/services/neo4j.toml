@@ -1,0 +1,10 @@
+id = "neo4j"
+name = "Neo4j"
+category = "database"
+role = "technology"
+kind = "datastore"
+docs = "https://neo4j.com/docs/"
+npm = ["neo4j-driver"]
+pypi = ["neo4j"]
+go = ["github.com/neo4j/neo4j-go-driver"]
+env = ["NEO4J_"]

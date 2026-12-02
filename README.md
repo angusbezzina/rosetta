@@ -1,8 +1,87 @@
 # Rosetta
 
-One binary that keeps people and agents on the same words and the same map.
+A living, system-first map of how a product works: its parts, how they
+connect, and why they are the way they are. You can view it as a 2D Map, a
+3D City or an Outline. People and agents use the same map and the same words.
 
-- `rosetta glossary`: a repository's terms, defined once, rendered to `GLOSSARY.md`, enforced where copy, names and agent output are written.
-- `rosetta atlas`: a repository's parts and how they connect, derived from its workspaces, curated by people, rendered to `ATLAS.md` and Mermaid views, failing CI when it lies.
+- **Derived** from the repos: manifests, IaC, deploy files and code.
+- **Curated** in `.rosetta/`: domains, whys, decisions, tours and a glossary
+  of project-specific terms, changed only through reviewed PRs.
+- **Checked**: CI fails when the map stops matching the code.
 
-Independent of Virgil; works with it. Planning lives in beads (`bd ready`).
+Status: v0.1 release candidate. Planning lives in beads (`bd ready`).
+
+## Install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/angusbezzina/rosetta/main/install.sh | sh
+```
+
+Or build it: `cargo build --release` (`target/release/rosetta`).
+
+## Getting started
+
+```bash
+cd your-repo
+rosetta init --owner @your-team     # .rosetta/, CODEOWNERS, PR and drift workflows
+rosetta atlas serve --open          # the Map, City and Outline, live as you save
+rosetta check                       # what CI runs on every PR
+```
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `rosetta init [repo] [--owner @team]` | Set up an atlas: `.rosetta/`, CODEOWNERS, PR and drift workflows, the lock |
+| `rosetta check [repo] [--base REV]` | Fail when the atlas lies (`--format text\|json\|markdown`) |
+| `rosetta atlas build [repo] [--check]` | Rebuild `.rosetta/atlas.lock`, the committed shape of the map, and `layout.lock`, where everything sits |
+| `rosetta atlas layout [repo] [--projection P]` | The map's coordinates as JSON: logical districts and the deployment projection |
+| `rosetta atlas serve [repo] [--open]` | The viewer on localhost, live as you save; edits become proposals in `.rosetta/` |
+| `rosetta atlas export [repo] [--format html\|svg\|png] [--redact]` | The 2D Map as one offline HTML file (Map + Outline), or an image |
+| `rosetta atlas bundle [repo]` | Everything the viewer draws, as JSON |
+| `rosetta atlas query <question> [--root repo]` | Ask the map: hosting, flow, blast, externals, owns, part… (JSON) |
+| `rosetta atlas doc [repo]` | ATLAS.md: the map as a document with Mermaid diagrams |
+| `rosetta mcp [repo]` | The map for agents over MCP; writes are proposals only |
+| `rosetta study run\|plan\|keys\|score` | The evaluation study: timed sessions per view, answer keys, D9's verdict |
+| `rosetta glossary candidates [repo]` | Project-specific terms worth a glossary entry, with where each was found |
+| `rosetta atlas diff [BASE..HEAD]` | What a change does to the map |
+| `rosetta atlas why PART "TEXT"` | Record why a part exists (agents: as proposed) |
+| `rosetta atlas accept PART… \| --all` | Accept proposed content (people only) |
+| `rosetta atlas reviewed PART…` | Confirm the reasons about a part still hold |
+| `rosetta atlas propose` | Open a PR with the changes under `.rosetta/` |
+| `rosetta overlay [.rosetta] [--graph g.json]` | Validate the overlay, with `file:line` errors |
+| `rosetta truth check <truth.toml>` | Validate a ground truth |
+| `rosetta truth graph <truth.toml>` | Print a ground truth as IR JSON |
+| `rosetta eval --truth <t> [--graph g.json]` | Score a graph against a ground truth |
+| `rosetta workspace [rosetta.workspace.toml]` | List a multi-repo product's repos |
+| `rosetta extract [repo]` | Extract and link a repo's graph, records and warnings |
+| `rosetta merge a.json b.json …` | Merge per-repo extractions by global ID and link the product |
+| `rosetta relink [repo]` | Follow renamed parts in the overlay; report orphans |
+| `rosetta triage list [repo]` | Questions Rosetta could not decide |
+| `rosetta triage answer KEY accept\|alias\|ignore [VALUE]` | Answer one; saved to `.rosetta/` |
+| `rosetta id <manifest>` | Print the stable ID a manifest gives its unit |
+| `rosetta schema <ir\|truth\|atlas\|domain\|tour\|glossary\|triage>` | Print a JSON Schema |
+| `rosetta mermaid <g.json>` | Render a graph as Mermaid |
+
+## Docs
+
+- `docs/ir.md`: graph IR v2, IDs and multi-repo workspaces
+- `docs/overlay-schema.md`: the `.rosetta/` files
+- `docs/extractors/`: what each extractor reads and emits
+- `docs/linker.md`: joining parts across sources and inferring edges
+- `docs/domains.md`, `docs/triage.md`, `docs/glossary-candidates.md`, `docs/relink.md`: curation
+- `docs/governance.md`: change control: `init`, the lock, `check`, the action, proposals, drift
+- `docs/check.md`, `docs/atlas-lock.md`, `docs/atlas-diff.md`: the rules, the lock, the diff
+- `docs/layout.md`: the layout engine: districts, vacant lots, docks and gates, the deployment projection
+- `docs/viewer.md`: the 2D Map, the Outline, search and the details panel, exports, PR images, redaction, accessibility
+- `docs/city.md`: the 3D City: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
+- `docs/serve.md`: live serve: watcher, incremental extraction, patches, write-back, the review queue
+- `docs/layers.md`: layers (hosting, ownership, why coverage, checks, glossary, data flow), environments, tours
+- `docs/glossary.md`: the glossary: candidates, specificity scoring, publishing rules, GLOSSARY.md, enforcement
+- `docs/agents.md`: ATLAS.md, `rosetta atlas query`, the MCP server
+- `docs/evaluation/protocol.md`: the evaluation study (D9) and `rosetta study`
+- `docs/security.md`, `docs/release.md`: security review and release checklist
+- `docs/truth-format.md`: ground truths for scoring extractors
+- `fixtures/`: four public fixtures with hand-written ground truths
+
+Licensed under Apache-2.0.

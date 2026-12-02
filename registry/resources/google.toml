@@ -1,0 +1,373 @@
+provider = "google"
+
+# ── Compute ──
+
+[[resource]]
+type = "google_cloud_run_v2_service"
+kind = "service"
+name = "Cloud Run service"
+
+[[resource]]
+type = "google_cloud_run_service"
+kind = "service"
+name = "Cloud Run service (v1)"
+
+[[resource]]
+type = "google_cloud_run_v2_job"
+kind = "worker"
+name = "Cloud Run job"
+
+[[resource]]
+type = "google_app_engine_standard_app_version"
+kind = "service"
+name = "App Engine standard version"
+
+[[resource]]
+type = "google_app_engine_flexible_app_version"
+kind = "service"
+name = "App Engine flexible version"
+
+[[resource]]
+type = "google_compute_instance"
+kind = "service"
+name = "Compute Engine instance"
+
+[[resource]]
+type = "google_compute_instance_template"
+kind = "service"
+name = "Compute Engine instance template"
+
+[[resource]]
+type = "google_compute_instance_group_manager"
+kind = "service"
+name = "Managed instance group"
+
+[[resource]]
+type = "google_compute_region_instance_group_manager"
+kind = "service"
+name = "Regional managed instance group"
+
+[[resource]]
+type = "google_cloudfunctions_function"
+kind = "function"
+name = "Cloud Function (1st gen)"
+
+[[resource]]
+type = "google_cloudfunctions2_function"
+kind = "function"
+name = "Cloud Function (2nd gen)"
+
+# Workloads come from Kubernetes manifests; the cluster itself is hosting.
+[[resource]]
+type = "google_container_cluster"
+kind = "plumbing"
+name = "GKE cluster"
+
+[[resource]]
+type = "google_container_node_pool"
+kind = "plumbing"
+name = "GKE node pool"
+
+[[resource]]
+type = "google_cloud_scheduler_job"
+kind = "plumbing"
+name = "Cloud Scheduler job"
+
+[[resource]]
+type = "google_cloud_run_service_iam_member"
+kind = "plumbing"
+name = "Cloud Run IAM member"
+
+[[resource]]
+type = "google_cloud_run_v2_service_iam_member"
+kind = "plumbing"
+name = "Cloud Run v2 IAM member"
+
+[[resource]]
+type = "google_cloudfunctions2_function_iam_member"
+kind = "plumbing"
+name = "Cloud Function IAM member"
+
+[[resource]]
+type = "google_artifact_registry_repository"
+kind = "plumbing"
+name = "Artifact Registry repository"
+
+# ── Data ──
+
+[[resource]]
+type = "google_sql_database_instance"
+kind = "datastore"
+name = "Cloud SQL instance"
+
+# A logical database inside a Cloud SQL instance; the instance is the part.
+[[resource]]
+type = "google_sql_database"
+kind = "plumbing"
+name = "Cloud SQL database"
+
+[[resource]]
+type = "google_sql_user"
+kind = "plumbing"
+name = "Cloud SQL user"
+
+[[resource]]
+type = "google_spanner_instance"
+kind = "datastore"
+name = "Spanner instance"
+
+[[resource]]
+type = "google_spanner_database"
+kind = "plumbing"
+name = "Spanner database"
+
+[[resource]]
+type = "google_firestore_database"
+kind = "datastore"
+name = "Firestore database"
+
+[[resource]]
+type = "google_bigtable_instance"
+kind = "datastore"
+name = "Bigtable instance"
+
+[[resource]]
+type = "google_bigquery_dataset"
+kind = "datastore"
+name = "BigQuery dataset"
+
+[[resource]]
+type = "google_bigquery_table"
+kind = "plumbing"
+name = "BigQuery table"
+
+[[resource]]
+type = "google_alloydb_cluster"
+kind = "datastore"
+name = "AlloyDB cluster"
+
+[[resource]]
+type = "google_alloydb_instance"
+kind = "plumbing"
+name = "AlloyDB instance"
+
+[[resource]]
+type = "google_redis_instance"
+kind = "cache"
+name = "Memorystore for Redis instance"
+
+[[resource]]
+type = "google_memcache_instance"
+kind = "cache"
+name = "Memorystore for Memcached instance"
+
+[[resource]]
+type = "google_storage_bucket"
+kind = "object_storage"
+name = "Cloud Storage bucket"
+
+[[resource]]
+type = "google_storage_bucket_iam_member"
+kind = "plumbing"
+name = "Cloud Storage bucket IAM member"
+
+[[resource]]
+type = "google_storage_bucket_object"
+kind = "plumbing"
+name = "Cloud Storage object"
+
+# ── Queues ──
+
+[[resource]]
+type = "google_pubsub_topic"
+kind = "queue"
+name = "Pub/Sub topic"
+
+[[resource]]
+type = "google_pubsub_subscription"
+kind = "plumbing"
+name = "Pub/Sub subscription"
+
+[[resource]]
+type = "google_cloud_tasks_queue"
+kind = "queue"
+name = "Cloud Tasks queue"
+
+# ── Entry points ──
+
+[[resource]]
+type = "google_compute_global_forwarding_rule"
+kind = "entry"
+name = "Global forwarding rule"
+
+[[resource]]
+type = "google_compute_forwarding_rule"
+kind = "entry"
+name = "Regional forwarding rule"
+
+# Folds into the forwarding rule that fronts it.
+[[resource]]
+type = "google_compute_url_map"
+kind = "plumbing"
+name = "URL map"
+
+[[resource]]
+type = "google_api_gateway_gateway"
+kind = "entry"
+name = "API Gateway gateway"
+
+[[resource]]
+type = "google_api_gateway_api_config"
+kind = "plumbing"
+name = "API Gateway config"
+
+[[resource]]
+type = "google_compute_backend_service"
+kind = "plumbing"
+name = "Backend service"
+
+[[resource]]
+type = "google_compute_backend_bucket"
+kind = "plumbing"
+name = "Backend bucket"
+
+[[resource]]
+type = "google_compute_target_https_proxy"
+kind = "plumbing"
+name = "Target HTTPS proxy"
+
+[[resource]]
+type = "google_compute_target_http_proxy"
+kind = "plumbing"
+name = "Target HTTP proxy"
+
+[[resource]]
+type = "google_compute_region_network_endpoint_group"
+kind = "plumbing"
+name = "Serverless network endpoint group"
+
+[[resource]]
+type = "google_compute_managed_ssl_certificate"
+kind = "plumbing"
+name = "Managed SSL certificate"
+
+[[resource]]
+type = "google_compute_global_address"
+kind = "plumbing"
+name = "Global address"
+
+[[resource]]
+type = "google_compute_security_policy"
+kind = "plumbing"
+name = "Cloud Armor security policy"
+
+# ── Identity and access ──
+
+[[resource]]
+type = "google_service_account"
+kind = "plumbing"
+name = "Service account"
+
+[[resource]]
+type = "google_service_account_key"
+kind = "plumbing"
+name = "Service account key"
+
+[[resource]]
+type = "google_service_account_iam_member"
+kind = "plumbing"
+name = "Service account IAM member"
+
+[[resource]]
+type = "google_project_iam_member"
+kind = "plumbing"
+name = "Project IAM member"
+
+[[resource]]
+type = "google_project_iam_binding"
+kind = "plumbing"
+name = "Project IAM binding"
+
+[[resource]]
+type = "google_project_service"
+kind = "plumbing"
+name = "Enabled project API"
+
+# ── Networking ──
+
+[[resource]]
+type = "google_compute_network"
+kind = "plumbing"
+name = "VPC network"
+
+[[resource]]
+type = "google_compute_subnetwork"
+kind = "plumbing"
+name = "Subnetwork"
+
+[[resource]]
+type = "google_compute_firewall"
+kind = "plumbing"
+name = "Firewall rule"
+
+[[resource]]
+type = "google_compute_router"
+kind = "plumbing"
+name = "Cloud Router"
+
+[[resource]]
+type = "google_compute_router_nat"
+kind = "plumbing"
+name = "Cloud NAT"
+
+[[resource]]
+type = "google_vpc_access_connector"
+kind = "plumbing"
+name = "Serverless VPC Access connector"
+
+[[resource]]
+type = "google_dns_managed_zone"
+kind = "plumbing"
+name = "Cloud DNS zone"
+
+[[resource]]
+type = "google_dns_record_set"
+kind = "plumbing"
+name = "Cloud DNS record set"
+
+# ── Secrets and observability ──
+
+[[resource]]
+type = "google_secret_manager_secret"
+kind = "plumbing"
+name = "Secret Manager secret"
+
+[[resource]]
+type = "google_secret_manager_secret_version"
+kind = "plumbing"
+name = "Secret Manager secret version"
+
+[[resource]]
+type = "google_secret_manager_secret_iam_member"
+kind = "plumbing"
+name = "Secret Manager IAM member"
+
+[[resource]]
+type = "google_kms_crypto_key"
+kind = "plumbing"
+name = "Cloud KMS key"
+
+[[resource]]
+type = "google_kms_key_ring"
+kind = "plumbing"
+name = "Cloud KMS key ring"
+
+[[resource]]
+type = "google_monitoring_alert_policy"
+kind = "plumbing"
+name = "Monitoring alert policy"
+
+[[resource]]
+type = "google_logging_project_sink"
+kind = "plumbing"
+name = "Logging sink"

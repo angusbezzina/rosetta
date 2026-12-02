@@ -1,0 +1,35 @@
+apiVersion: skaffold/v4beta6
+kind: Config
+metadata:
+  name: larder
+build:
+  artifacts:
+    - image: larder/frontend
+      context: src/frontend
+    - image: larder/catalog
+      context: src/catalog
+    - image: larder/cart
+      context: src/cart
+    - image: larder/checkout
+      context: src/checkout
+    - image: larder/payment
+      context: src/payment
+    - image: larder/fulfillment
+      context: src/fulfillment
+  tagPolicy:
+    gitCommit: {}
+manifests:
+  kustomize:
+    paths:
+      - k8s
+deploy:
+  kubectl: {}
+profiles:
+  - name: loadtest
+    build:
+      artifacts:
+        - image: larder/loadgenerator
+          context: src/loadgenerator
+    manifests:
+      rawYaml:
+        - k8s/loadgenerator.yaml

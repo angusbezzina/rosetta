@@ -1,0 +1,10 @@
+id = "auth0"
+name = "Auth0"
+category = "auth"
+docs = "https://auth0.com/docs"
+npm = ["auth0", "@auth0/nextjs-auth0", "@auth0/auth0-react", "@auth0/auth0-spa-js", "@auth0/auth0-vue", "@auth0/auth0-angular"]
+pypi = ["auth0-python"]
+go = ["github.com/auth0/go-auth0"]
+env = ["AUTH0_"]
+hosts = ["*.auth0.com"]
+terraform = ["auth0"]

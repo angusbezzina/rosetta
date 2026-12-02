@@ -1,0 +1,9 @@
+id = "easypost"
+name = "EasyPost"
+category = "shipping"
+docs = "https://docs.easypost.com"
+npm = ["@easypost/api"]
+pypi = ["easypost"]
+go = ["github.com/EasyPost/easypost-go"]
+env = ["EASYPOST_"]
+hosts = ["api.easypost.com"]

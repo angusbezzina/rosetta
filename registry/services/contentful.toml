@@ -1,0 +1,9 @@
+id = "contentful"
+name = "Contentful"
+category = "cms"
+docs = "https://www.contentful.com/developers/docs"
+npm = ["contentful", "contentful-management"]
+pypi = ["contentful"]
+env = ["CONTENTFUL_"]
+hosts = ["cdn.contentful.com", "api.contentful.com", "preview.contentful.com"]
+terraform = ["contentful"]

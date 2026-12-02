@@ -1,0 +1,29 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: larder
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [shop.larder.example]
+      secretName: larder-tls
+  rules:
+    - host: shop.larder.example
+      http:
+        paths:
+          - path: /webhooks/stripe
+            pathType: Prefix
+            backend:
+              service:
+                name: payment
+                port:
+                  name: webhooks
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

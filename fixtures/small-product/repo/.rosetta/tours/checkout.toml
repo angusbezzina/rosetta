@@ -1,0 +1,33 @@
+id = "checkout"
+title = "Checkout: from plan to paying subscriber"
+description = "What happens when someone subscribes, from the plan page to the welcome email."
+
+[[step]]
+target = "actor:user"
+title = "A visitor picks a plan"
+text = "The visitor chooses a weekly plan on the pricing page."
+
+[[step]]
+target = "svc:mealplot"
+title = "The app opens a checkout"
+text = "A server action creates a Stripe Checkout session and redirects to it."
+
+[[step]]
+target = "ext:stripe"
+title = "Stripe takes the card"
+text = "Stripe collects the payment, then calls the app's webhook with the result."
+
+[[step]]
+target = "svc:mealplot"
+title = "The webhook records it"
+text = "app/api/stripe/webhook checks the signature and marks the subscription active."
+
+[[step]]
+target = "store:supabase-db"
+title = "The subscription is stored"
+text = "The subscription row lands in Supabase Postgres."
+
+[[step]]
+target = "ext:resend"
+title = "A welcome email goes out"
+text = "Resend sends the welcome email with the first week's plan."

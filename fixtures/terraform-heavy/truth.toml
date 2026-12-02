@@ -1,0 +1,338 @@
+# Ground truth for the terraform-heavy fixture (Parcelbeam).
+# Level: system parts only. IAM roles and policies, security groups, ACM
+# certificates, ALB pieces, ECR, log groups, event source mappings and SSM
+# parameters fold into the part they serve. The VPC module (subnets, NAT,
+# gateways) is network plumbing and is not a part.
+
+[meta]
+repo = "fixtures/terraform-heavy"
+scored_env = "staging"          # infra/envs/prod is declared but never applied
+grouping = "one part per runtime, store or vendor; IAM, SGs, certs, LB pieces and SSM params fold into the part they serve; VPC is not a part"
+layers = { delivery = "off by default: CI, Terraform itself and its state backend" }
+
+# ── Actors and entry points ────────────────────────────────────────────────
+[[node]]
+id = "client"
+kind = "actor"
+aliases = ["user"]
+conf = "seen"
+members = ["carriers", "merchants"]
+note = "API consumers calling /v1/*; also readers of the docs site"
+
+[[node]]
+id = "cdn"
+kind = "entry"
+host = "aws:cloudfront"
+path = "infra/modules/cdn"
+conf = "seen"
+members = ["aws_cloudfront_distribution.this", "aws_acm_certificate.cdn (us-east-1)", "aws_cloudfront_origin_access_control.assets", "aws_s3_bucket_policy.assets"]
+note = "default behavior -> docs-site bucket; /v1/* and /webhooks/* -> API ALB"
+aliases = ["cloudfront"]
+
+# ── Runtime parts ──────────────────────────────────────────────────────────
+[[node]]
+id = "api"
+kind = "service"
+host = "aws:ecs-fargate"
+path = "services/api"
+conf = "seen"
+members = ["aws_ecs_cluster", "aws_ecs_service.api", "aws_ecs_task_definition.api", "aws_ecr_repository.api", "aws_lb", "aws_lb_target_group.api", "aws_lb_listener.https", "aws_acm_certificate.api", "aws_security_group.alb", "aws_security_group.task", "aws_iam_role.execution", "aws_iam_role.task", "aws_cloudwatch_log_group.api", "datadog-agent sidecar"]
+note = "FastAPI; DATABASE_URL and TWILIO_AUTH_TOKEN come from SSM via task secrets"
+aliases = ["parcelbeam-api", "ecs-service"]
+
+[[node]]
+id = "notifier"
+kind = "function"
+host = "aws:lambda"
+path = "functions/notifier"
+conf = "seen"
+members = ["aws_lambda_function.this", "aws_lambda_event_source_mapping.sqs", "aws_iam_role.this", "aws_security_group.notifier", "Datadog Lambda layers"]
+note = "SQS-triggered; reads Twilio auth token and DATABASE_URL from SSM"
+aliases = ["notifier-lambda", "lambda-consumer"]
+
+# ── Data ───────────────────────────────────────────────────────────────────
+[[node]]
+id = "events-queue"
+kind = "queue"
+host = "aws:sqs"
+path = "infra/modules/queue"
+conf = "seen"
+members = ["shipment-events", "shipment-events-dlq"]
+aliases = ["shipment-events", "sqs"]
+
+[[node]]
+id = "db"
+kind = "datastore"
+host = "aws:rds-postgres"
+path = "infra/modules/rds"
+conf = "seen"
+members = ["aws_db_instance.this", "aws_db_subnet_group.this", "aws_security_group.db", "random_password.master", "ssm:/<name>/database_url"]
+aliases = ["rds", "postgres"]
+
+[[node]]
+id = "cache"
+kind = "cache"
+host = "aws:elasticache-redis"
+path = "infra/modules/redis"
+conf = "seen"
+members = ["aws_elasticache_replication_group.this", "aws_elasticache_subnet_group.this", "aws_security_group.redis"]
+aliases = ["redis", "elasticache"]
+
+[[node]]
+id = "labels-bucket"
+kind = "object_storage"
+host = "aws:s3"
+conf = "seen"
+note = "shipping-label PDFs written by the API"
+aliases = ["labels"]
+
+[[node]]
+id = "docs-site"
+kind = "object_storage"
+host = "aws:s3"
+conf = "seen"
+note = "static docs site served only through CloudFront (origin access control)"
+aliases = ["assets-bucket", "docs-site-bucket"]
+
+# ── External services ──────────────────────────────────────────────────────
+[[node]]
+id = "twilio"
+kind = "external"
+conf = "seen"
+
+[[node]]
+id = "datadog"
+kind = "external"
+conf = "seen"
+note = "APM via ddtrace + agent sidecar, Lambda extension, monitors managed by Terraform"
+
+# ── Delivery ───────────────────────────────────────────────────────────────
+[[node]]
+id = "github-actions"
+kind = "external"
+layer = "delivery"
+conf = "seen"
+note = "deploy.yml ships the API image and Lambda code; terraform.yml plans/applies staging only"
+
+[[node]]
+id = "terraform"
+kind = "external"
+layer = "delivery"
+path = "infra"
+conf = "seen"
+
+[[node]]
+id = "tf-state"
+kind = "object_storage"
+layer = "delivery"
+host = "aws:s3"
+conf = "seen"
+members = ["parcelbeam-tfstate", "parcelbeam-tflock (dynamodb)"]
+note = "declared in infra/envs/staging/backend.tf; the prod backend bucket does not exist yet"
+
+# ── Edges: request path ────────────────────────────────────────────────────
+[[edge]]
+from = "client"
+to = "cdn"
+kind = "calls"
+
+[[edge]]
+from = "cdn"
+to = "api"
+kind = "calls"
+note = "ALB origin for /v1/* and /webhooks/*"
+
+[[edge]]
+from = "cdn"
+to = "docs-site"
+kind = "reads"
+
+# ── Edges: API ─────────────────────────────────────────────────────────────
+[[edge]]
+from = "api"
+to = "db"
+kind = "reads"
+
+[[edge]]
+from = "api"
+to = "db"
+kind = "writes"
+note = "shipment status updates; notification delivery status from the Twilio webhook"
+
+[[edge]]
+from = "api"
+to = "cache"
+kind = "reads"
+note = "cache-aside on GET /v1/shipments/{id}"
+
+[[edge]]
+from = "api"
+to = "cache"
+kind = "writes"
+note = "setex and invalidation"
+
+[[edge]]
+from = "api"
+to = "labels-bucket"
+kind = "writes"
+
+[[edge]]
+from = "api"
+to = "events-queue"
+kind = "publishes"
+
+[[edge]]
+from = "api"
+to = "datadog"
+kind = "calls"
+note = "ddtrace-run + datadog-agent sidecar in the task definition"
+
+[[edge]]
+from = "twilio"
+to = "api"
+kind = "calls"
+note = "SMS status callback: POST /webhooks/twilio/status (reaches the API through CloudFront)"
+
+# ── Edges: notifier ────────────────────────────────────────────────────────
+[[edge]]
+from = "notifier"
+to = "events-queue"
+kind = "consumes"
+
+[[edge]]
+from = "notifier"
+to = "db"
+kind = "reads"
+note = "recipient_phone"
+
+[[edge]]
+from = "notifier"
+to = "db"
+kind = "writes"
+note = "insert into notifications"
+
+[[edge]]
+from = "notifier"
+to = "twilio"
+kind = "calls"
+
+[[edge]]
+from = "notifier"
+to = "datadog"
+kind = "calls"
+note = "datadog_lambda wrapper + Datadog extension layer"
+
+# ── Edges: delivery ────────────────────────────────────────────────────────
+[[edge]]
+from = "github-actions"
+to = "api"
+kind = "deploys_to"
+layer = "delivery"
+note = "docker push to ECR, ecs update-service"
+
+[[edge]]
+from = "github-actions"
+to = "notifier"
+kind = "deploys_to"
+layer = "delivery"
+note = "lambda update-function-code"
+
+[[edge]]
+from = "github-actions"
+to = "terraform"
+kind = "calls"
+layer = "delivery"
+note = "plan/apply infra/envs/staging"
+
+[[edge]]
+from = "terraform"
+to = "tf-state"
+kind = "reads"
+layer = "delivery"
+
+[[edge]]
+from = "terraform"
+to = "tf-state"
+kind = "writes"
+layer = "delivery"
+
+[[edge]]
+from = "terraform"
+to = "datadog"
+kind = "calls"
+layer = "delivery"
+note = "datadog provider manages monitors (monitors.tf)"
+
+[[edge]]
+from = "terraform"
+to = "cdn"
+kind = "deploys_to"
+layer = "delivery"
+
+[[edge]]
+from = "terraform"
+to = "api"
+kind = "deploys_to"
+layer = "delivery"
+
+[[edge]]
+from = "terraform"
+to = "notifier"
+kind = "deploys_to"
+layer = "delivery"
+
+[[edge]]
+from = "terraform"
+to = "events-queue"
+kind = "deploys_to"
+layer = "delivery"
+
+[[edge]]
+from = "terraform"
+to = "db"
+kind = "deploys_to"
+layer = "delivery"
+
+[[edge]]
+from = "terraform"
+to = "cache"
+kind = "deploys_to"
+layer = "delivery"
+
+[[edge]]
+from = "terraform"
+to = "labels-bucket"
+kind = "deploys_to"
+layer = "delivery"
+
+[[edge]]
+from = "terraform"
+to = "docs-site"
+kind = "deploys_to"
+layer = "delivery"
+
+# ── Traps ──────────────────────────────────────────────────────────────────
+[[trap]]
+what = "infra/envs/prod/**"
+expect = "declared, never applied: CI's prod job is `if: false` and backend.tf says the state bucket does not exist yet. Score staging hosting only; do not duplicate parts per environment."
+conf = "seen"
+
+[[trap]]
+what = "infra/modules/search/**"
+expect = "instantiated with count = 0 in infra/envs/staging/main.tf and not at all in prod: no OpenSearch node"
+conf = "seen"
+
+[[trap]]
+what = "infra/envs/staging/main.tf"
+expect = "the analytics_firehose module block is commented out: no Firehose or Snowflake node"
+conf = "seen"
+
+[[trap]]
+what = "legacy/worker-ec2/**"
+expect = "retired EC2 poller not referenced by any environment: no EC2 worker node, no SNS node, no edge to events-queue"
+conf = "seen"
+
+[[trap]]
+what = "docker-compose.yml"
+expect = "local development stand-ins (postgres, redis, localstack): they map onto db, cache and AWS and must not become extra parts or hosting"
+conf = "seen"

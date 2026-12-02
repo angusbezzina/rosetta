@@ -1,0 +1,11 @@
+id = "stripe"
+name = "Stripe"
+category = "payments"
+docs = "https://docs.stripe.com"
+npm = ["stripe", "@stripe/stripe-js", "@stripe/react-stripe-js"]
+pypi = ["stripe"]
+crates = ["async-stripe", "stripe-rust"]
+go = ["github.com/stripe/stripe-go"]
+env = ["STRIPE_"]
+hosts = ["api.stripe.com", "*.stripe.com"]
+terraform = ["stripe"]

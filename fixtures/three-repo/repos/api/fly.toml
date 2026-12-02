@@ -1,0 +1,17 @@
+app = "inkwell-api"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  SEND_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/000000000000/inkwell-send"
+  AWS_REGION = "us-east-1"
+  CORS_ORIGINS = "https://app.inkwell.example"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  min_machines_running = 1
+
+# DATABASE_URL, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY are set with `fly secrets set`.

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GlossaryFile",
+  "type": "object",
+  "properties": {
+    "term": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Term"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Author": {
+      "description": "Who wrote a piece of curated content.",
+      "type": "string",
+      "enum": [
+        "human",
+        "agent"
+      ]
+    },
+    "Status": {
+      "description": "Review status of curated content (D7). Agents may only write `proposed`;\na human-approved PR makes it `accepted`.",
+      "type": "string",
+      "enum": [
+        "proposed",
+        "accepted"
+      ]
+    },
+    "Term": {
+      "type": "object",
+      "properties": {
+        "aliases": {
+          "description": "Other spellings that mean the same thing.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "approved_by": {
+          "description": "The human who accepted agent-written content.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "author": {
+          "$ref": "#/$defs/Author",
+          "default": "human"
+        },
+        "avoid": {
+          "description": "Words not to use for this concept.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "definition": {
+          "type": "string"
+        },
+        "refs": {
+          "description": "Parts the term names or lives in, by ID.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "$ref": "#/$defs/Status",
+          "default": "accepted"
+        },
+        "term": {
+          "description": "The term as people write it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "term",
+        "definition"
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+[package]
+name = "rosetta-render"
+description = "Rosetta renderers: ATLAS.md, Mermaid, map images and static exports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rosetta-ir.workspace = true
+rosetta-layout.workspace = true
+rosetta-serve.workspace = true
+resvg = { version = "0.50", default-features = false, features = ["text", "system-fonts"] }
+
+[lints]
+workspace = true

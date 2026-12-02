@@ -1,0 +1,10 @@
+# Firebase's SDK covers Auth, Firestore, Storage and more; it is drawn as one external.
+id = "firebase"
+name = "Firebase"
+category = "backend-platform"
+docs = "https://firebase.google.com/docs"
+npm = ["firebase", "firebase-admin", "@firebase/auth", "@firebase/app", "react-firebase-hooks"]
+pypi = ["firebase-admin"]
+go = ["firebase.google.com/go"]
+env = ["FIREBASE_"]
+hosts = ["*.firebaseio.com", "*.firebaseapp.com", "identitytoolkit.googleapis.com", "firestore.googleapis.com"]

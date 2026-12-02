@@ -1,0 +1,11 @@
+id = "redis"
+name = "Redis"
+category = "cache"
+role = "technology"
+kind = "cache"
+docs = "https://redis.io/docs/"
+npm = ["redis", "ioredis", "connect-redis"]
+pypi = ["redis"]
+crates = ["redis"]
+go = ["github.com/redis/go-redis", "github.com/go-redis/redis", "github.com/gomodule/redigo"]
+env = ["REDIS_"]

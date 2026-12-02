@@ -1,0 +1,9 @@
+id = "mux"
+name = "Mux"
+category = "media"
+docs = "https://docs.mux.com"
+npm = ["@mux/mux-node", "@mux/mux-player-react"]
+pypi = ["mux-python"]
+go = ["github.com/muxinc/mux-go"]
+env = ["MUX_"]
+hosts = ["api.mux.com"]

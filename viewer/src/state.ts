@@ -1,0 +1,142 @@
+// Shared state for every view (E6.1): one selection, one search, one set of
+// layers, one environment, one tour position. The URL hash mirrors it, so
+// any view can be linked to and reloads land in the same place.
+import type { Projection } from "./model";
+
+export type View = "map" | "city" | "outline";
+export type EdgeMode = "selection" | "all" | "none";
+export type Theme = "auto" | "light" | "dark";
+export type Blast = "both" | "up" | "down";
+
+export interface State {
+  view: View;
+  /** The selected part's ID. */
+  sel: string | null;
+  q: string;
+  proj: Projection;
+  edges: EdgeMode;
+  blast: Blast;
+  theme: Theme;
+  /** Layers switched away from their default. */
+  layers: Record<string, boolean>;
+  /** Stage shown (`prod`, `staging`…); null for the default (production), `all` for every stage. */
+  env: string | null;
+  tour: string | null;
+  step: number;
+}
+
+export const DEFAULTS: State = {
+  view: "map",
+  sel: null,
+  q: "",
+  proj: "logical",
+  edges: "selection",
+  blast: "both",
+  theme: "auto",
+  layers: {},
+  env: null,
+  tour: null,
+  step: 0,
+};
+
+const VIEWS: readonly View[] = ["map", "city", "outline"];
+const EDGES: readonly EdgeMode[] = ["selection", "all", "none"];
+const THEMES: readonly Theme[] = ["auto", "light", "dark"];
+const BLASTS: readonly Blast[] = ["both", "up", "down"];
+
+function oneOf<T extends string>(v: string | null, allowed: readonly T[], d: T): T {
+  return v !== null && (allowed as readonly string[]).includes(v) ? (v as T) : d;
+}
+
+/** Parse a URL hash (`#view=map&sel=svc:api`) over the defaults. */
+export function fromHash(hash: string, base: State = DEFAULTS): State {
+  const p = new URLSearchParams(hash.replace(/^#/, ""));
+  const layers: Record<string, boolean> = {};
+  for (const l of (p.get("layers") ?? "").split(",").filter(Boolean)) {
+    if (l.startsWith("-")) layers[l.slice(1)] = false;
+    else layers[l] = true;
+  }
+  const step = Number.parseInt(p.get("step") ?? "", 10);
+  return {
+    view: oneOf(p.get("view"), VIEWS, base.view),
+    sel: p.get("sel") ?? null,
+    q: p.get("q") ?? "",
+    proj: oneOf(p.get("proj"), ["logical", "deployment"] as const, base.proj),
+    edges: oneOf(p.get("edges"), EDGES, base.edges),
+    blast: oneOf(p.get("blast"), BLASTS, base.blast),
+    theme: oneOf(p.get("theme"), THEMES, base.theme),
+    layers,
+    env: p.get("env") ?? null,
+    tour: p.get("tour") ?? null,
+    step: Number.isFinite(step) && step >= 0 ? step : 0,
+  };
+}
+
+/** The hash for a state; defaults are left out to keep links short. */
+export function toHash(s: State, base: State = DEFAULTS): string {
+  const p = new URLSearchParams();
+  if (s.view !== base.view) p.set("view", s.view);
+  if (s.sel) p.set("sel", s.sel);
+  if (s.q) p.set("q", s.q);
+  if (s.proj !== base.proj) p.set("proj", s.proj);
+  if (s.edges !== base.edges) p.set("edges", s.edges);
+  if (s.blast !== base.blast) p.set("blast", s.blast);
+  if (s.theme !== base.theme) p.set("theme", s.theme);
+  const layers = Object.entries(s.layers)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => (v ? k : `-${k}`));
+  if (layers.length) p.set("layers", layers.join(","));
+  if (s.env) p.set("env", s.env);
+  if (s.tour) {
+    p.set("tour", s.tour);
+    if (s.step) p.set("step", String(s.step));
+  }
+  const out = p.toString().replace(/%3A/g, ":").replace(/%2C/g, ",");
+  return out ? `#${out}` : "";
+}
+
+export type Listener = (s: State, prev: State) => void;
+
+/** A tiny observable store. */
+export class Store {
+  private s: State;
+  private readonly listeners = new Set<Listener>();
+
+  constructor(initial: State) {
+    this.s = initial;
+  }
+
+  get(): State {
+    return this.s;
+  }
+
+  set(patch: Partial<State>): void {
+    const prev = this.s;
+    const next = { ...prev, ...patch };
+    if (sameState(prev, next)) return;
+    this.s = next;
+    for (const l of this.listeners) l(next, prev);
+  }
+
+  subscribe(l: Listener): () => void {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  }
+}
+
+function sameState(a: State, b: State): boolean {
+  return toHash(a) === toHash(b) && a.q === b.q;
+}
+
+/** The stage the view shows: the chosen one, production by default, or none for all. */
+export function stageOf(m: import("./model").Model, st: State): string | null {
+  if (st.env === "all") return null;
+  if (st.env) return st.env;
+  return defaultStageOf(m);
+}
+
+function defaultStageOf(m: import("./model").Model): string | null {
+  const prod = ["prod", "production", "live"];
+  const all = (m.bundle.graph.environments ?? []).map((e) => e.stage).filter((s): s is string => !!s);
+  return all.find((s) => prod.includes(s)) ?? null;
+}

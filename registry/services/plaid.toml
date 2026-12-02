@@ -1,0 +1,9 @@
+id = "plaid"
+name = "Plaid"
+category = "payments"
+docs = "https://plaid.com/docs"
+npm = ["plaid", "react-plaid-link"]
+pypi = ["plaid-python"]
+go = ["github.com/plaid/plaid-go"]
+env = ["PLAID_"]
+hosts = ["*.plaid.com"]

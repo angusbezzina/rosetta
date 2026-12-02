@@ -1,0 +1,552 @@
+// The 2D Map (E6.2): flat SVG on the shared layout. Regions, cards with
+// kind glyphs, the docks and gates on the edges, edges on demand, blast
+// radius by hop, zoom and pan, keyboard navigation. Coordinates are layout
+// lots; the SVG viewBox is the camera.
+import { clear, s } from "./dom";
+import { ENV_TEXT, activeLayers, envStatus, marks, partShown } from "./layers";
+import { type Layout, type Model, type Placed, center } from "./model";
+import { ARCH_LABEL, GLYPH } from "./palette";
+import { type State, type Store, stageOf } from "./state";
+import { getViewport, setViewport } from "./viewport";
+
+interface Camera {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Labels hide past this many lots across, so a big map stays legible. */
+const FAR = 140;
+const MARGIN = 2;
+
+export class MapView {
+  readonly el: SVGSVGElement;
+  private model: Model;
+  private readonly store: Store;
+  private readonly world: SVGGElement;
+  private readonly regionsLayer: SVGGElement;
+  private readonly edgesLayer: SVGGElement;
+  private readonly partsLayer: SVGGElement;
+  private readonly cards = new Map<string, SVGGElement>();
+  private layout!: Layout;
+  private cam: Camera = { x: 0, y: 0, w: 10, h: 10 };
+  private proj: State["proj"] = "logical";
+  private drag: { x: number; y: number; cam: Camera; moved: boolean } | null = null;
+
+  constructor(model: Model, store: Store) {
+    this.model = model;
+    this.store = store;
+    this.el = s("svg", {
+      class: "map",
+      role: "application",
+      "aria-roledescription": "map",
+      "aria-label": `Map of ${model.bundle.product.name}. Arrow keys move between parts, Enter opens details, plus and minus zoom, 0 fits.`,
+      tabindex: 0,
+      preserveAspectRatio: "xMidYMid meet",
+    });
+    const defs = s(
+      "defs",
+      {},
+      s(
+        "marker",
+        {
+          id: "arrow",
+          viewBox: "0 0 10 10",
+          refX: 9,
+          refY: 5,
+          markerWidth: 6,
+          markerHeight: 6,
+          orient: "auto-start-reverse",
+        },
+        s("path", { d: "M0 0L10 5L0 10z", class: "arrowhead" }),
+      ),
+    );
+    this.world = s("g", { class: "world" });
+    this.regionsLayer = s("g", { class: "regions" });
+    this.edgesLayer = s("g", { class: "edges", "aria-hidden": "true" });
+    this.partsLayer = s("g", { class: "parts" });
+    this.world.append(this.regionsLayer, this.partsLayer, this.edgesLayer);
+    this.el.append(defs, this.world);
+    this.listen();
+    this.build(store.get());
+    this.update(store.get(), null);
+  }
+
+  /**
+   * A live update (E8.3): redraw on the new layout without moving the
+   * camera; cards that moved slide to their new place, new ones fade in.
+   */
+  reload(model: Model, st: State): void {
+    const before = new Map(this.layout.parts.map((p) => [p.id, p.rect]));
+    this.model = model;
+    this.build(st, true);
+    this.decorate(st);
+    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const [id, g] of this.cards) {
+      const was = before.get(id);
+      const now = this.layout.parts.find((p) => p.id === id)?.rect;
+      if (!was) {
+        g.classList.add("appear");
+      } else if (now && !reduce && (was.x !== now.x || was.y !== now.y)) {
+        // FLIP: start where it was, then glide to where it is.
+        g.style.transform = `translate(${was.x - now.x}px, ${was.y - now.y}px)`;
+        requestAnimationFrame(() => {
+          g.classList.add("moving");
+          g.style.transform = "";
+        });
+      }
+    }
+    this.update(st, null);
+  }
+
+  /** Draw regions and cards for the current projection. */
+  private build(st: State, keepCamera = false): void {
+    this.layout = this.model.layout(st.proj);
+    clear(this.regionsLayer);
+    clear(this.partsLayer);
+    this.cards.clear();
+    for (const r of this.layout.regions) {
+      const nested = r.kind === "account" || r.kind === "region";
+      const pad = r.kind === "docks" || r.kind === "gates" ? 0.2 : 0;
+      const g = s("g", { class: `region region-${r.kind}`, "data-id": r.id });
+      g.append(
+        s("rect", {
+          x: r.rect.x - pad,
+          y: r.rect.y - pad,
+          width: r.rect.w + 2 * pad,
+          height: r.rect.h + 2 * pad,
+          rx: nested ? 0.2 : 0.35,
+        }),
+        s(
+          "text",
+          {
+            x: r.rect.x + (nested ? 0.25 : 0),
+            y: nested ? r.rect.y + 0.55 : r.rect.y - 0.3 - pad,
+            class: "region-label",
+          },
+          r.kind === "district" ? this.model.domainName(r.label === "Unassigned" ? null : r.label) : r.label,
+        ),
+      );
+      this.regionsLayer.append(g);
+    }
+    for (const p of this.layout.parts) {
+      if (this.model.hidden.has(p.id)) continue;
+      const card = this.card(p);
+      this.cards.set(p.id, card);
+      this.partsLayer.append(card);
+    }
+    this.proj = st.proj;
+    if (keepCamera) return;
+    // Open where the City (or an earlier Map) was looking (E7.7).
+    const v = getViewport(st.proj);
+    if (v && v.w > 0) {
+      const h = v.w * 0.62;
+      this.cam = { x: v.cx - v.w / 2, y: v.cy - h / 2, w: v.w, h };
+      this.apply();
+    } else this.fit();
+  }
+
+  private card(p: Placed): SVGGElement {
+    const n = this.model.node(p.id);
+    const name = n?.name ?? p.id;
+    const { x, y, w, h } = p.rect;
+    const inset = 0.08;
+    const g = s("g", {
+      class: `part arch-${p.archetype} slot-${p.slot}`,
+      "data-id": p.id,
+      id: `part-${cssId(p.id)}`,
+      role: "img",
+      "aria-label": `${name}, ${ARCH_LABEL[p.archetype].toLowerCase()}`,
+    });
+    g.append(
+      s("title", {}, `${name} (${p.id})`),
+      s("rect", {
+        class: "card",
+        x: x + inset,
+        y: y + inset,
+        width: w - 2 * inset,
+        height: h - 2 * inset,
+        rx: 0.18,
+      }),
+      s("rect", {
+        class: "stripe",
+        x: x + inset,
+        y: y + inset,
+        width: 0.12,
+        height: h - 2 * inset,
+      }),
+    );
+    // Glyph: top-left, half a lot; label beside it on wide short cards,
+    // below it on tall ones.
+    const gs = h >= 2 ? 0.7 : 0.55;
+    const gx = x + 0.28;
+    const gy = y + (h >= 2 ? 0.25 : (h - gs) / 2);
+    g.append(
+      s("path", {
+        class: "glyph",
+        d: GLYPH[p.archetype],
+        transform: `translate(${gx} ${gy}) scale(${gs})`,
+      }),
+    );
+    if (w >= 2) {
+      const beside = h < 2;
+      const tx = beside ? gx + gs + 0.12 : x + 0.3;
+      const room = beside ? x + w - tx - 0.1 : w - 0.5;
+      const lines = labelLines(name, room, !beside);
+      const last = beside ? y + h / 2 + 0.13 : y + h - 0.35;
+      lines.forEach((line, i) => {
+        g.append(s("text", { class: "label", x: tx, y: last - (lines.length - 1 - i) * 0.4 }, line));
+      });
+    }
+    if (p.pinned) {
+      g.append(s("circle", { class: "pin", cx: x + w - 0.3, cy: y + 0.3, r: 0.09 }));
+    }
+    return g;
+  }
+
+  /**
+   * Paint layers and the environment on the cards (E9). Nothing here
+   * changes a card's geometry: layers own channels, never positions.
+   */
+  private decorate(st: State): void {
+    const stage = stageOf(this.model, st);
+    // A region whose parts are all on hidden layers is hidden too (its
+    // ground stays reserved, so nothing moves).
+    const live = new Set<string>();
+    const parent = new Map(this.layout.regions.map((r) => [r.id, r.parent ?? null]));
+    for (const p of this.layout.parts) {
+      if (!partShown(this.model, st, p.id)) continue;
+      for (let r: string | null | undefined = p.region; r; r = parent.get(r)) live.add(r);
+    }
+    for (const g of this.regionsLayer.querySelectorAll<SVGGElement>(".region")) {
+      const id = g.getAttribute("data-id") ?? "";
+      const hasParts = this.layout.parts.some((p) => p.region === id) || this.layout.regions.some((r) => r.parent === id);
+      g.classList.toggle("layer-off", hasParts && !live.has(id));
+    }
+    for (const [id, g] of this.cards) {
+      const p = this.layout.parts.find((x) => x.id === id);
+      if (!p) continue;
+      g.classList.toggle("layer-off", !partShown(this.model, st, id));
+      const m = marks(this.model, st, id);
+      g.classList.toggle("tinted", !!m?.tint);
+      if (m?.tint) g.style.setProperty("--tint", m.tint);
+      g.classList.toggle("flagged", !!m?.outline);
+      if (m?.outline) g.style.setProperty("--flag", m.outline);
+      g.querySelector(".layer-badge")?.remove();
+      g.querySelector(".layer-label")?.remove();
+      const { x, y, w, h } = p.rect;
+      if (m?.badge) {
+        g.append(
+          s(
+            "g",
+            { class: "layer-badge" },
+            s("circle", { cx: x + w - 0.28, cy: y + 0.3, r: 0.22 }),
+            s("text", { x: x + w - 0.28, y: y + 0.39 }, m.badge),
+          ),
+        );
+      }
+      if (m?.label) g.append(s("text", { class: "layer-label", x: x + 0.12, y: y + h + 0.32 }, m.label));
+      const env = envStatus(this.model, id, stage);
+      g.classList.toggle("env-absent", env === "absent");
+      g.classList.toggle("env-only", env === "only");
+      const n = this.model.node(id);
+      const extra = [m?.title, env !== "neutral" && stage ? ENV_TEXT[env](stage) : ""].filter(Boolean).join("; ");
+      g.setAttribute("aria-label", `${n?.name ?? id}, ${ARCH_LABEL[p.archetype].toLowerCase()}${extra ? `; ${extra}` : ""}`);
+      g.querySelector("title")!.textContent = `${n?.name ?? id} (${id})${extra ? `\n${extra}` : ""}`;
+    }
+  }
+
+  /** Apply selection, blast radius and edges. */
+  update(st: State, prev: State | null): void {
+    if (prev && prev.proj !== st.proj) this.build(st);
+    if (!prev || prev.proj !== st.proj || prev.env !== st.env || JSON.stringify(prev.layers) !== JSON.stringify(st.layers)) this.decorate(st);
+    const sel = st.sel ? this.model.resolve(st.sel) : undefined;
+    const hops = sel ? this.model.blast(sel, st.blast) : null;
+    this.el.classList.toggle("has-selection", !!sel);
+    for (const [id, g] of this.cards) {
+      const hop = hops?.get(id);
+      g.classList.toggle("selected", id === sel);
+      g.classList.toggle("faded", !!hops && hop === undefined);
+      for (const k of [1, 2, 3]) g.classList.toggle(`hop-${k}`, hop === k);
+    }
+    this.drawEdges(st, sel);
+    if (sel && prev && prev.sel !== st.sel) this.reveal(sel);
+  }
+
+  private drawEdges(st: State, sel: string | undefined): void {
+    clear(this.edgesLayer);
+    // A `lines` layer draws its own lines, whatever the edge mode.
+    const layerLines = activeLayers(st).flatMap((l) => l.lines?.(this.model) ?? []);
+    const shown = (id: string) => partShown(this.model, st, id);
+    const own =
+      st.edges === "none"
+        ? []
+        : st.edges === "all"
+          ? this.model.bundle.graph.edges.filter((e) => e.kind !== "runs_on" && e.kind !== "owned_by" && e.kind !== "deploys_to")
+          : sel
+            ? [...this.model.flows(sel, "down"), ...this.model.flows(sel, "up")]
+            : [];
+    const seen = new Set<string>();
+    const edges = [...own, ...layerLines].filter((e) => {
+      const k = `${e.from} ${e.kind} ${e.to}`;
+      if (seen.has(k) || !shown(e.from) || !shown(e.to)) return false;
+      seen.add(k);
+      return true;
+    });
+    const byId = new Map(this.layout.parts.map((p) => [p.id, p]));
+    const limit = 4000;
+    // Labels that would overlap an earlier one are left off (the panel
+    // lists every connection).
+    const placedLabels: [number, number, number][] = [];
+    const fits = (x: number, y: number, w: number) =>
+      !placedLabels.some(([px, py, pw]) => Math.abs(px - x) < (pw + w) / 2 + 0.1 && Math.abs(py - y) < 0.38);
+    for (const e of edges.slice(0, limit)) {
+      const a = byId.get(e.from);
+      const b = byId.get(e.to);
+      if (!a || !b || a === b) continue;
+      const [x1, y1] = anchor(a, b);
+      const [x2, y2] = anchor(b, a);
+      const inferred = (e.provenance ?? []).length > 0 && (e.provenance ?? []).every((p) => p.source === "inferred" || p.source === "agent");
+      const g = s("g", { class: `edge edge-${e.kind}${inferred ? " inferred" : ""}` });
+      g.append(s("line", { x1, y1, x2, y2, "marker-end": "url(#arrow)" }));
+      const conf = inferred ? Math.max(0, ...(e.provenance ?? []).map((p) => p.confidence ?? 0)) : 0;
+      const label = inferred && conf ? `${e.kind} ~${conf}%` : e.kind;
+      g.append(s("title", {}, `${e.from} ${label} ${e.to}`));
+      if (st.edges === "selection") {
+        const lx = (x1 + x2) / 2;
+        const ly = (y1 + y2) / 2 - 0.12;
+        const lw = label.length * 0.15;
+        if (fits(lx, ly, lw)) {
+          placedLabels.push([lx, ly, lw]);
+          g.append(s("text", { class: "edge-label", x: lx, y: ly }, label));
+        }
+      }
+      this.edgesLayer.append(g);
+    }
+  }
+
+  // ── camera ───────────────────────────────────────────────────────────────
+
+  private apply(): void {
+    const c = this.cam;
+    this.el.setAttribute("viewBox", `${c.x} ${c.y} ${c.w} ${c.h}`);
+    this.el.classList.toggle("far", c.w > FAR);
+    setViewport({ cx: c.x + c.w / 2, cy: c.y + c.h / 2, w: c.w, proj: this.proj });
+  }
+
+  /** Fit the whole map. */
+  fit(): void {
+    const b = this.layout.bounds;
+    this.cam = {
+      x: b.x - MARGIN,
+      y: b.y - MARGIN - 1,
+      w: Math.max(b.w + 2 * MARGIN, 8),
+      h: Math.max(b.h + 2 * MARGIN + 1, 6),
+    };
+    this.apply();
+  }
+
+  /** Zoom by `f` (< 1 zooms in) around a point in lots. */
+  zoom(f: number, cx = this.cam.x + this.cam.w / 2, cy = this.cam.y + this.cam.h / 2): void {
+    const b = this.layout.bounds;
+    const maxW = Math.max(b.w, b.h) * 3 + 20;
+    const w = clamp(this.cam.w * f, 4, maxW);
+    const k = w / this.cam.w;
+    this.cam = {
+      x: cx - (cx - this.cam.x) * k,
+      y: cy - (cy - this.cam.y) * k,
+      w,
+      h: this.cam.h * k,
+    };
+    this.apply();
+  }
+
+  /** Bring a part into view, zooming in if the map is far out. */
+  reveal(id: string): void {
+    const p = this.layout.parts.find((q) => q.id === id);
+    if (!p) return;
+    const [cx, cy] = center(p);
+    const inside = cx > this.cam.x && cx < this.cam.x + this.cam.w && cy > this.cam.y && cy < this.cam.y + this.cam.h;
+    if (inside && this.cam.w <= FAR) return;
+    const w = Math.min(this.cam.w, 40);
+    const h = (this.cam.h / this.cam.w) * w;
+    this.cam = { x: cx - w / 2, y: cy - h / 2, w, h };
+    this.apply();
+  }
+
+  /** Map client coordinates to lots. */
+  private toLots(clientX: number, clientY: number): [number, number] {
+    const r = this.el.getBoundingClientRect();
+    if (!r.width || !r.height) return [this.cam.x, this.cam.y];
+    // preserveAspectRatio meet: one scale for both axes, centred.
+    const scale = Math.min(r.width / this.cam.w, r.height / this.cam.h);
+    const ox = (r.width - this.cam.w * scale) / 2;
+    const oy = (r.height - this.cam.h * scale) / 2;
+    return [this.cam.x + (clientX - r.left - ox) / scale, this.cam.y + (clientY - r.top - oy) / scale];
+  }
+
+  private listen(): void {
+    this.el.addEventListener(
+      "wheel",
+      (ev) => {
+        ev.preventDefault();
+        const [x, y] = this.toLots(ev.clientX, ev.clientY);
+        this.zoom(Math.exp(ev.deltaY * 0.0015), x, y);
+      },
+      { passive: false },
+    );
+    this.el.addEventListener("pointerdown", (ev) => {
+      this.drag = { x: ev.clientX, y: ev.clientY, cam: { ...this.cam }, moved: false };
+      this.el.setPointerCapture?.(ev.pointerId);
+    });
+    this.el.addEventListener("pointermove", (ev) => {
+      const d = this.drag;
+      if (!d) return;
+      const r = this.el.getBoundingClientRect();
+      const scale = Math.min(r.width / d.cam.w, r.height / d.cam.h) || 1;
+      const dx = (ev.clientX - d.x) / scale;
+      const dy = (ev.clientY - d.y) / scale;
+      if (Math.abs(ev.clientX - d.x) + Math.abs(ev.clientY - d.y) > 3) d.moved = true;
+      this.cam = { ...d.cam, x: d.cam.x - dx, y: d.cam.y - dy };
+      this.apply();
+    });
+    this.el.addEventListener("pointerup", (ev) => {
+      const d = this.drag;
+      this.drag = null;
+      if (d?.moved) return;
+      const part = (ev.target as Element).closest?.(".part");
+      const id = part?.getAttribute("data-id") ?? null;
+      this.store.set({ sel: id });
+    });
+    this.el.addEventListener("dblclick", (ev) => {
+      const [x, y] = this.toLots(ev.clientX, ev.clientY);
+      this.zoom(0.5, x, y);
+    });
+    this.el.addEventListener("keydown", (ev) => this.key(ev));
+  }
+
+  private key(ev: KeyboardEvent): void {
+    const st = this.store.get();
+    const pan = this.cam.w * 0.1;
+    const dirs: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    if (ev.key in dirs) {
+      ev.preventDefault();
+      const [dx, dy] = dirs[ev.key];
+      if (ev.shiftKey || !st.sel) {
+        if (!st.sel && !ev.shiftKey) {
+          // Start at the top-left part.
+          const first = [...this.layout.parts].sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x)[0];
+          if (first) this.store.set({ sel: first.id });
+          return;
+        }
+        this.cam = { ...this.cam, x: this.cam.x + dx * pan, y: this.cam.y + dy * pan };
+        this.apply();
+        return;
+      }
+      const next = nearest(this.layout.parts, st.sel, dx, dy);
+      if (next) this.store.set({ sel: next });
+      return;
+    }
+    switch (ev.key) {
+      case "+":
+      case "=":
+        this.zoom(0.8);
+        break;
+      case "-":
+      case "_":
+        this.zoom(1.25);
+        break;
+      case "0":
+        this.fit();
+        break;
+      case "Escape":
+        this.store.set({ sel: null });
+        break;
+      case "Enter":
+        document.getElementById("panel")?.focus();
+        break;
+      default:
+        return;
+    }
+    ev.preventDefault();
+  }
+}
+
+/** Where an edge leaves a card towards another: the card's edge midpoint. */
+function anchor(a: Placed, b: Placed): [number, number] {
+  const [ax, ay] = center(a);
+  const [bx, by] = center(b);
+  const dx = bx - ax;
+  const dy = by - ay;
+  if (Math.abs(dx) * a.rect.h >= Math.abs(dy) * a.rect.w) {
+    return [ax + Math.sign(dx) * (a.rect.w / 2 - 0.08), ay];
+  }
+  return [ax, ay + Math.sign(dy) * (a.rect.h / 2 - 0.08)];
+}
+
+/** The nearest part from `from` in a direction, preferring straight lines. */
+export function nearest(parts: Placed[], from: string, dx: number, dy: number): string | null {
+  const a = parts.find((p) => p.id === from);
+  if (!a) return null;
+  const [ax, ay] = center(a);
+  let best: string | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const p of parts) {
+    if (p.id === from) continue;
+    const [px, py] = center(p);
+    const along = (px - ax) * dx + (py - ay) * dy;
+    if (along <= 0) continue;
+    const across = Math.abs((px - ax) * dy) + Math.abs((py - ay) * dx);
+    const score = along + across * 2;
+    if (score < bestScore) {
+      bestScore = score;
+      best = p.id;
+    }
+  }
+  return best;
+}
+
+/**
+ * Label lines for a card: one line, or two on tall cards, broken after a
+ * separator where possible. Kept equal to `label_lines` in
+ * crates/render/src/svg.rs.
+ */
+export function labelLines(text: string, room: number, tall: boolean): string[] {
+  const max = Math.max(1, Math.floor(room / 0.18));
+  const chars = [...text];
+  if (chars.length <= max || !tall) return [fit(text, room)];
+  // Break after a separator; a single long word is truncated instead.
+  // A separator just past the line also works: it is dropped.
+  let at = -1;
+  for (let i = max; i >= Math.floor(max / 3); i--) {
+    if ("-_ ./".includes(chars[i])) {
+      at = i;
+      break;
+    }
+  }
+  if (at < 0) return [fit(text, room)];
+  const first = chars.slice(0, Math.min(at + 1, max)).join("").trimEnd();
+  const rest = chars.slice(at + 1).join("").trimStart();
+  return [first, fit(rest, room)];
+}
+
+/** Truncate a label to fit `room` lots at the label font size. */
+export function fit(text: string, room: number): string {
+  const max = Math.max(1, Math.floor(room / 0.18));
+  const chars = [...text];
+  return chars.length <= max ? text : `${chars.slice(0, Math.max(1, max - 1)).join("")}…`;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+export function cssId(id: string): string {
+  return id.replace(/[^a-zA-Z0-9_-]/g, "_");
+}

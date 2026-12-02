@@ -1,0 +1,7 @@
+id = "vercel"
+name = "Vercel"
+category = "hosting"
+docs = "https://vercel.com/docs"
+env = ["VERCEL_"]
+hosts = ["api.vercel.com"]
+terraform = ["vercel"]

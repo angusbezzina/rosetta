@@ -1,0 +1,9 @@
+id = "gemini"
+name = "Google Gemini"
+category = "ai"
+docs = "https://ai.google.dev"
+npm = ["@google/generative-ai", "@google/genai", "@ai-sdk/google"]
+pypi = ["google-generativeai", "google-genai"]
+go = ["github.com/google/generative-ai-go", "google.golang.org/genai"]
+env = ["GEMINI_", "GOOGLE_GENERATIVE_AI_"]
+hosts = ["generativelanguage.googleapis.com"]

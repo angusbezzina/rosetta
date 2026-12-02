@@ -1,0 +1,172 @@
+# The viewer: Map, Outline and exports (E6)
+
+The viewer is a TypeScript app in `viewer/` with no framework. It draws
+the **bundle**, one JSON document holding the graph, both layouts
+([layout.md](layout.md)), domains, reasons, glossary and tours. It is
+typed from `schema/bundle.schema.json`.
+
+```sh
+rosetta atlas bundle [ROOT]                     # the bundle as JSON
+rosetta atlas export [ROOT] [-o atlas.html]     # one HTML file: Map + Outline, offline
+rosetta atlas export --format svg|png [--dark] [--edges] [--projection deployment]
+rosetta atlas export --redact                   # hide hostnames, accounts, regions
+rosetta atlas diff BASE.. --images DIR          # before/after PNGs for a PR
+```
+
+## The shell (E6.1)
+
+The header holds the views (**Map**, **City**, **Outline**), search,
+*Group by* (domain or where it runs), *Connections* (of the selection, all,
+none), *Reach* (up and downstream, downstream, upstream), the theme
+(auto, light, dark) and Print.
+
+Every view shares one state: selection, search, projection, layers,
+environment and tour position. The URL hash mirrors it
+(`#view=outline&sel=svc:api&proj=deployment`), so any view can be linked
+and a reload lands in the same place. The Map opens first (D5), and the
+last view chosen is remembered.
+
+The 3D City ([city.md](city.md)) is a separate chunk that loads only when
+the City opens. The Map needs no WebGL. The initial load (`dist/app.js` and `dist/app.css`) is
+about 13 KB gzipped against a 250 KB budget, which CI enforces with
+`npm run size`.
+
+Keyboard: `/` searches, `m` opens the Map, `o` the Outline and `c` the
+City.
+
+## The 2D Map (E6.2)
+
+The Map is flat SVG drawn on the shared layout, in lots.
+
+- **Districts:** one per domain (or nested provider › account › region
+  regions when grouped by where it runs), each part a card.
+- **Cards:** a coloured stripe, a glyph per archetype and the name,
+  wrapped onto two lines at a separator on tall cards. Colour is never
+  the only cue.
+- **Edges:** external services line the right edge as docks, and actors
+  and entry points the left edge as gates.
+- **Edges on demand:** the selection's connections by default, all of
+  them, or none. Declared edges are solid; inferred ones are dashed with
+  their confidence (`calls ~85%`). A label that would overlap another is
+  left off, and the panel lists them all.
+- **Blast radius:** selecting a part keeps everything within three hops
+  over request and data edges (up, down or both) at full strength,
+  fading by hop, and fades the rest.
+- **Zoom and pan:** wheel, drag and double-click. Labels hide when zoomed
+  far out.
+- **Keyboard:** the arrow keys move to the nearest part in that
+  direction (the first press selects the top-left part), Shift+arrows
+  pan, `+` and `-` zoom, `0` fits, Enter opens the details panel and
+  Escape clears the selection.
+
+Light and dark themes follow the system unless chosen. Print uses the
+light theme on A4 landscape, with the details panel on the next page.
+
+## The Outline (E6.3)
+
+The Outline is the same map as an ARIA treegrid. Groups follow the
+current projection's regions, then gates, then docks; each part row shows
+its kind, where it runs and its connection counts. Only one row sits in
+the tab order (roving tabindex):
+
+| Key | Does |
+|---|---|
+| ↓ ↑ | next / previous row |
+| → | expand a group, or move to its first row |
+| ← | collapse a group, or move to its parent |
+| Home / End | first / last row |
+| Enter / Space | select the part (Enter also moves to the panel); toggle a group |
+
+## Search, reach and the details panel (E6.4)
+
+Search is an ARIA combobox. It matches exact IDs and names first, then
+prefixes, then substrings, then aliases and descriptions. Picking a
+result selects the part everywhere and brings it into view.
+
+The details panel shows:
+- the part's kind, domain, owners (from CODEOWNERS for the domain file),
+  where it runs and its repo;
+- every **why**, **decision** and **hosting reason** about it, with
+  author, dates and file:line;
+- what it depends on and what uses it, with inferred connections marked;
+- its evidence, infrastructure-as-code first.
+
+Reasons awaiting review carry *proposed* (or *proposed by an agent*).
+Reasons that may no longer hold carry *may be stale* and say why: not
+reviewed within `stale_after_days`, or the part's kind or hosting has
+changed since review (the same rules as `rosetta check`).
+
+Open-in-editor links appear only when a local server provides the source
+root (`ROSETTA_EDITOR`, default `vscode://file/{path}:{line}`). Exports
+never carry local paths.
+
+## Exports and images (E6.5, E4.4)
+
+`rosetta atlas export` writes one HTML file. The viewer's standalone
+script and styles are inline, and the bundle is embedded as JSON. It
+opens offline in any browser: nothing is fetched, and there is no City.
+`--format svg|png` draws the Map in Rust with no browser, in the viewer's
+colours; a test keeps the two palettes equal.
+
+`rosetta atlas diff BASE.. --images DIR` writes `before` and `after`
+images (SVG and PNG). Removed, added and changed parts are outlined in
+red, green and amber with a legend. Images are written only when the
+shape changed. A 1,500-part map renders in about 0.3 s; CI enforces a 2 s
+budget.
+
+The GitHub Action adds the images to its PR comment with
+`images: "true"`. It pushes them to a `rosetta-images` branch (the job
+needs `contents: write`) and links them from the comment.
+
+### Redaction (E4.10)
+
+`--redact` makes a map safe to show outside the team:
+
+- Environment accounts and regions become `account-1` and `region-1`.
+- Environment IDs and names are rebuilt from provider and stage.
+- Parts keep only descriptive attributes (category, framework,
+  runtime…).
+- Evidence loses its excerpts.
+- URLs, hostnames, IP addresses, ARNs, 12-digit account numbers and cloud
+  region names are scrubbed from all text, along with every redacted value.
+- A part whose ID would give any of this away is renamed
+  `<family>:redacted-N`.
+
+A test exports every fixture with `--redact` and checks that none of its
+regions, accounts or hostnames survive.
+
+## Visual and accessibility standards (E6.6)
+
+| Check | Light | Dark | How it is verified |
+|---|---|---|---|
+| Text contrast ≥ 4.5:1 on page, regions and cards | ✓ | ✓ | `viewer/test/palette.test.ts` |
+| Part colours, edges and outlines ≥ 3:1 | ✓ | ✓ | `palette.test.ts` |
+| Colour-blind-safe hues (Okabe-Ito) plus a distinct glyph per archetype | ✓ | ✓ | `palette.test.ts` (unique glyphs) |
+| Inferred vs declared shown by line style, not colour | ✓ | ✓ | `map.ts`, legend |
+| A legend for every encoding: archetypes, edges, reach, pins, badges | ✓ | ✓ | `legend.ts` |
+| No axe violations in the Map and the Outline | ✓ | ✓ | `viewer/test/app.test.ts` (axe-core in jsdom) |
+| Every Map task by keyboard: select, move, zoom, search, details, switch view | ✓ | ✓ | `app.test.ts` |
+| Outline is a full keyboard treegrid | ✓ | ✓ | `app.test.ts` |
+| Screen readers: labelled map and rows, live announcement of the selection | ✓ | ✓ | `app.test.ts` |
+| Reduced motion: transitions off under `prefers-reduced-motion` | ✓ | ✓ | `styles.css` |
+| Visible focus on every control | ✓ | ✓ | `styles.css` (`:focus-visible`) |
+| Print: light theme, A4 landscape, no controls | ✓ | n/a | `styles.css` |
+
+Colours live in `viewer/src/palette.ts` and are written into CSS custom
+properties at start-up; the Rust renderer keeps a copy that a test
+compares.
+
+## Building
+
+```sh
+cd viewer
+npm ci
+npm run build      # dist/: app.js (+ City chunk), app.css, standalone.js
+npm test           # unit, DOM, keyboard and axe tests
+npm run size       # the initial-load budget
+npm run typecheck
+```
+
+`viewer/dist/` is committed: the `rosetta` binary embeds `standalone.js`
+and `app.css` for exports, so building Rust needs no Node. CI rebuilds it
+and fails if it differs.

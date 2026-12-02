@@ -1,0 +1,8 @@
+id = "paypal"
+name = "PayPal"
+category = "payments"
+docs = "https://developer.paypal.com"
+npm = ["@paypal/checkout-server-sdk", "@paypal/paypal-js", "@paypal/react-paypal-js", "@paypal/paypal-server-sdk"]
+pypi = ["paypalrestsdk", "paypal-checkout-serversdk"]
+env = ["PAYPAL_"]
+hosts = ["api.paypal.com", "api-m.paypal.com", "api-m.sandbox.paypal.com", "*.paypal.com"]

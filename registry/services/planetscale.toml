@@ -1,0 +1,8 @@
+id = "planetscale"
+name = "PlanetScale"
+category = "database"
+kind = "datastore"
+docs = "https://planetscale.com/docs"
+npm = ["@planetscale/database"]
+env = ["PLANETSCALE_"]
+hosts = ["*.psdb.cloud"]

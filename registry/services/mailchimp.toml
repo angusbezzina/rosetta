@@ -1,0 +1,8 @@
+id = "mailchimp"
+name = "Mailchimp"
+category = "email"
+docs = "https://mailchimp.com/developer"
+npm = ["@mailchimp/mailchimp_marketing", "@mailchimp/mailchimp_transactional"]
+pypi = ["mailchimp-marketing", "mailchimp-transactional"]
+env = ["MAILCHIMP_", "MANDRILL_"]
+hosts = ["*.api.mailchimp.com", "mandrillapp.com"]

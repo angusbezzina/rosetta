@@ -1,0 +1,10 @@
+id = "twilio"
+name = "Twilio"
+category = "messaging"
+docs = "https://www.twilio.com/docs"
+npm = ["twilio"]
+pypi = ["twilio"]
+go = ["github.com/twilio/twilio-go"]
+env = ["TWILIO_"]
+hosts = ["api.twilio.com", "*.twilio.com"]
+terraform = ["twilio"]

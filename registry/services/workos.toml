@@ -1,0 +1,9 @@
+id = "workos"
+name = "WorkOS"
+category = "auth"
+docs = "https://workos.com/docs"
+npm = ["@workos-inc/node", "@workos-inc/authkit-nextjs", "@workos-inc/authkit-react"]
+pypi = ["workos"]
+go = ["github.com/workos/workos-go"]
+env = ["WORKOS_"]
+hosts = ["api.workos.com"]

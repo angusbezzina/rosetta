@@ -1,0 +1,10 @@
+id = "pinecone"
+name = "Pinecone"
+category = "vector-database"
+kind = "datastore"
+docs = "https://docs.pinecone.io"
+npm = ["@pinecone-database/pinecone"]
+pypi = ["pinecone", "pinecone-client"]
+go = ["github.com/pinecone-io/go-pinecone"]
+env = ["PINECONE_"]
+hosts = ["*.pinecone.io"]

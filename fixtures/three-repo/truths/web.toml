@@ -1,0 +1,61 @@
+# Per-repo ground truth: inkwell / web (Next.js author dashboard).
+
+[meta]
+repo = "web"
+workspace = "inkwell"
+grouping = "one part per deployable; Vercel project settings fold into web"
+layers = { delivery = "off by default: CI and deploy tooling" }
+
+[[node]]
+id = "author"
+kind = "actor"
+aliases = ["user"]
+conf = "seen"
+note = "newsletter author using the dashboard"
+
+[[node]]
+id = "web"
+kind = "frontend"
+host = "vercel"
+path = "src"
+aliases = ["inkwell-web"]
+conf = "seen"
+
+[[node]]
+id = "api"
+kind = "service"
+stub = true
+conf = "seen"
+note = "defined in the api repo; referenced via NEXT_PUBLIC_API_URL"
+
+[[node]]
+id = "github-actions"
+kind = "external"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "author"
+kind = "calls"
+to = "web"
+conf = "seen"
+
+[[edge]]
+from = "web"
+kind = "calls"
+to = "api"
+conf = "seen"
+note = "fetch to NEXT_PUBLIC_API_URL /v1/issues, /v1/subscribers/count"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "web"
+layer = "delivery"
+conf = "seen"
+note = "vercel deploy --prebuilt --prod"
+
+[[trap]]
+what = "src/mocks/**"
+expect = "MSW dev mock of the API: no extra part and no second API node; web calls the real api only"
+conf = "seen"

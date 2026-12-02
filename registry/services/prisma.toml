@@ -1,0 +1,6 @@
+id = "prisma"
+name = "Prisma"
+category = "orm"
+role = "technology"
+docs = "https://www.prisma.io/docs"
+npm = ["@prisma/client"]

@@ -1,0 +1,186 @@
+# Merged ground truth: inkwell (repos web, api, jobs). No stubs; every edge once.
+# Must equal the union of truths/{web,api,jobs}.toml (see check_merge.py).
+
+[meta]
+repo = "inkwell"
+grouping = "one part per deployable or managed resource, merged across repos by global ID"
+layers = { delivery = "off by default: CI and deploy tooling" }
+
+# ── from web ───────────────────────────────────────────────────────────────
+[[node]]
+id = "author"
+kind = "actor"
+aliases = ["user"]
+conf = "seen"
+note = "newsletter author using the dashboard"
+
+[[node]]
+id = "web"
+kind = "frontend"
+host = "vercel"
+path = "src"
+aliases = ["inkwell-web"]
+conf = "seen"
+
+# ── from api ───────────────────────────────────────────────────────────────
+[[node]]
+id = "api"
+kind = "service"
+host = "fly.io"
+path = "app"
+aliases = ["inkwell-api"]
+conf = "seen"
+
+[[node]]
+id = "postgres"
+kind = "datastore"
+host = "neon"
+members = ["subscribers", "issues", "deliveries"]
+conf = "seen"
+note = "schema owned by the api repo (migrations/)"
+
+[[node]]
+id = "send-queue"
+kind = "queue"
+host = "aws:sqs"
+members = ["inkwell-send-dlq"]
+aliases = ["inkwell-send"]
+conf = "seen"
+note = "declared in the api repo's infra/main.tf"
+
+# ── from jobs ──────────────────────────────────────────────────────────────
+[[node]]
+id = "send-worker"
+kind = "worker"
+host = "fly.io"
+path = "worker"
+aliases = ["inkwell-jobs", "jobs"]
+conf = "seen"
+
+[[node]]
+id = "postmark"
+kind = "external"
+conf = "seen"
+note = "transactional/broadcast email API"
+
+# ── shared (defined identically in all three) ──────────────────────────────
+[[node]]
+id = "github-actions"
+kind = "external"
+layer = "delivery"
+conf = "seen"
+
+# ── Edges ──────────────────────────────────────────────────────────────────
+[[edge]]
+from = "author"
+kind = "calls"
+to = "web"
+conf = "seen"
+
+[[edge]]
+from = "web"
+kind = "calls"
+to = "api"
+conf = "seen"
+note = "fetch to NEXT_PUBLIC_API_URL /v1/issues, /v1/subscribers/count"
+
+[[edge]]
+from = "api"
+kind = "reads"
+to = "postgres"
+conf = "seen"
+
+[[edge]]
+from = "api"
+kind = "writes"
+to = "postgres"
+conf = "seen"
+note = "issues"
+
+[[edge]]
+from = "api"
+kind = "publishes"
+to = "send-queue"
+conf = "seen"
+note = "sqs.send_message, one message per 100 subscribers"
+
+[[edge]]
+from = "send-worker"
+kind = "consumes"
+to = "send-queue"
+conf = "seen"
+note = "receive_message long-poll, delete on success"
+
+[[edge]]
+from = "send-worker"
+kind = "reads"
+to = "postgres"
+conf = "seen"
+note = "issues, subscribers"
+
+[[edge]]
+from = "send-worker"
+kind = "writes"
+to = "postgres"
+conf = "seen"
+note = "deliveries, issues.status"
+
+[[edge]]
+from = "send-worker"
+kind = "calls"
+to = "postmark"
+conf = "seen"
+note = "POST https://api.postmarkapp.com/email"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "web"
+layer = "delivery"
+conf = "seen"
+note = "vercel deploy --prebuilt --prod"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "api"
+layer = "delivery"
+conf = "seen"
+note = "flyctl deploy"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "send-queue"
+layer = "delivery"
+conf = "seen"
+note = "terraform apply in the infra job"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "send-worker"
+layer = "delivery"
+conf = "seen"
+note = "flyctl deploy"
+
+# ── Traps (paths relative to this directory) ───────────────────────────────
+[[trap]]
+what = "repos/web/src/mocks/**"
+expect = "MSW dev mock of the API: no extra part and no second API node; web calls the real api only"
+conf = "seen"
+
+[[trap]]
+what = "repos/api/docker-compose.yml"
+expect = "local dev only: LocalStack and a local Postgres are not parts; no localstack node"
+conf = "seen"
+
+[[trap]]
+what = "repos/api/scripts/seed.py"
+expect = "dev seeding script against a local DB: no part, no edge"
+conf = "seen"
+
+[[trap]]
+what = "repos/jobs/legacy/**"
+expect = "unused SMTP sender, not imported or shipped: no SMTP relay node"
+conf = "seen"

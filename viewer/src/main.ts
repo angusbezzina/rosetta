@@ -1,0 +1,32 @@
+// Entry point for the served app: load the bundle, mount, and follow live
+// updates when `rosetta atlas serve` is behind us.
+import { mount } from "./app";
+import { connect } from "./live";
+import type { Bundle } from "./model";
+
+async function load(): Promise<{ bundle: Bundle; rev: number | null }> {
+  const embedded = document.getElementById("rosetta-bundle");
+  if (embedded?.textContent) return { bundle: JSON.parse(embedded.textContent) as Bundle, rev: null };
+  const r = await fetch("api/bundle");
+  if (!r.ok) throw new Error(`could not load the atlas (${r.status})`);
+  const rev = Number(r.headers.get("x-rosetta-rev"));
+  return { bundle: (await r.json()) as Bundle, rev: Number.isFinite(rev) ? rev : null };
+}
+
+const root = document.getElementById("app") ?? document.body;
+load()
+  .then(({ bundle, rev }) => {
+    const live = rev !== null;
+    const app = mount(root, bundle, { city: () => import("./city"), remember: true, live });
+    if (live) {
+      connect({
+        rev,
+        bundle,
+        onChange: (b) => app.reload(b),
+        onStatus: (s) => document.documentElement.classList.toggle("offline", s === "offline"),
+      });
+    }
+  })
+  .catch((e: unknown) => {
+    root.textContent = String(e instanceof Error ? e.message : e);
+  });

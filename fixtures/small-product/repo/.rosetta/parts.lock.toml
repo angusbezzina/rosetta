@@ -1,0 +1,8 @@
+# Fingerprints of the parts this overlay names, so renames can be
+# followed (rosetta overlay relink). Written by rosetta; do not edit.
+[parts]
+"svc:mealplot" = { digest = "374219ce122e4a5851274244c850c8009376648023369dc696dd32cad38aa7c4", simhash = "e61f54ee3352c74f" }
+
+[reviewed]
+"svc:mealplot" = { date = "2026-12-01", kind = "frontend", hosts = ["env:vercel"], digest = "374219ce122e4a5851274244c850c8009376648023369dc696dd32cad38aa7c4", simhash = "e61f54ee3352c74f" }
+"svc:weekly-digest" = { date = "2026-12-01", kind = "function", hosts = ["env:supabase"] }

@@ -1,0 +1,8 @@
+id = "amplitude"
+name = "Amplitude"
+category = "analytics"
+docs = "https://amplitude.com/docs"
+npm = ["@amplitude/analytics-browser", "@amplitude/analytics-node", "@amplitude/analytics-react-native", "amplitude-js"]
+pypi = ["amplitude-analytics"]
+env = ["AMPLITUDE_"]
+hosts = ["api2.amplitude.com", "api.eu.amplitude.com"]

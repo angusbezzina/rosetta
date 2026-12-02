@@ -1,0 +1,1712 @@
+{
+ "schema": 1,
+ "product": {
+  "name": "Mealplot",
+  "description": "Weekly meal plans by subscription."
+ },
+ "view": {
+  "default": "map",
+  "projection": "logical",
+  "layers": {},
+  "hidden": []
+ },
+ "graph": {
+  "schema": 2,
+  "nodes": [
+   {
+    "id": "actor:user",
+    "kind": "actor",
+    "name": "User",
+    "domain": "web",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 1
+       }
+      ],
+      "confidence": 60
+     }
+    ],
+    "attrs": {
+     "domain_from": "neighbours"
+    }
+   },
+   {
+    "id": "ext:github-actions",
+    "kind": "external",
+    "name": "GitHub Actions",
+    "layer": "delivery",
+    "domain": "digest",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "ci",
+      "evidence": [
+       {
+        "file": ".github/workflows/ci.yml",
+        "line": 38
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "neighbours"
+    }
+   },
+   {
+    "id": "ext:resend",
+    "kind": "external",
+    "name": "Resend",
+    "domain": "digest",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 21
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 37
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "access",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 3
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "lib/resend.ts",
+        "line": 3
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 9
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "category": "email",
+     "docs": "https://resend.com/docs",
+     "domain_from": "neighbours"
+    }
+   },
+   {
+    "id": "ext:sentry",
+    "kind": "external",
+    "name": "Sentry",
+    "domain": "web",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 15
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "category": "observability",
+     "docs": "https://docs.sentry.io",
+     "domain_from": "neighbours"
+    }
+   },
+   {
+    "id": "ext:stripe",
+    "kind": "external",
+    "name": "Stripe",
+    "domain": "web",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 22
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "app/api/stripe/webhook/route.ts",
+        "line": 14
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "app/billing/actions.ts",
+        "line": 16
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "lib/stripe.ts",
+        "line": 3
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "category": "payments",
+     "docs": "https://docs.stripe.com",
+     "domain_from": "neighbours"
+    }
+   },
+   {
+    "id": "ext:supabase-auth",
+    "kind": "external",
+    "name": "Supabase Auth",
+    "domain": "digest",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 16
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 25
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "access",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 2
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "lib/supabase/admin.ts",
+        "line": 6
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 6
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "category": "auth",
+     "docs": "https://supabase.com/docs/guides/auth",
+     "domain_from": "neighbours"
+    }
+   },
+   {
+    "id": "store:supabase-db",
+    "kind": "datastore",
+    "name": "Supabase Postgres",
+    "path": "supabase/migrations",
+    "domain": "web",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 8
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "ci",
+      "evidence": [
+       {
+        "file": ".github/workflows/ci.yml",
+        "line": 38
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "overlay",
+     "technology": "postgres"
+    }
+   },
+   {
+    "id": "store:supabase-storage",
+    "kind": "object_storage",
+    "name": "Supabase Storage",
+    "domain": "web",
+    "members": [
+     "avatars",
+     "digests"
+    ],
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 12
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "overlay"
+    }
+   },
+   {
+    "id": "svc:mealplot",
+    "kind": "frontend",
+    "name": "mealplot",
+    "path": "",
+    "domain": "web",
+    "fingerprint": {
+     "digest": "374219ce122e4a5851274244c850c8009376648023369dc696dd32cad38aa7c4",
+     "simhash": "e61f54ee3352c74f"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "access",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 1
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 1
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 1
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "vercel.json",
+        "line": 3
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "overlay",
+     "framework": "nextjs",
+     "regions": "iad1"
+    }
+   },
+   {
+    "id": "svc:vercel-cron",
+    "kind": "entry",
+    "name": "Vercel Cron",
+    "domain": "web",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "vercel.json",
+        "line": 6
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "overlay"
+    }
+   },
+   {
+    "id": "svc:weekly-digest",
+    "kind": "function",
+    "name": "weekly-digest",
+    "path": "supabase/functions/weekly-digest",
+    "domain": "digest",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 44
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "ci",
+      "evidence": [
+       {
+        "file": ".github/workflows/ci.yml",
+        "line": 39
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "overlay",
+     "runtime": "deno"
+    }
+   }
+  ],
+  "edges": [
+   {
+    "from": "actor:user",
+    "to": "svc:mealplot",
+    "kind": "calls",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 1
+       }
+      ],
+      "confidence": 60
+     }
+    ]
+   },
+   {
+    "from": "ext:github-actions",
+    "to": "store:supabase-db",
+    "kind": "deploys_to",
+    "layer": "delivery",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "ci",
+      "evidence": [
+       {
+        "file": ".github/workflows/ci.yml",
+        "line": 38
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "ext:github-actions",
+    "to": "svc:weekly-digest",
+    "kind": "deploys_to",
+    "layer": "delivery",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "ci",
+      "evidence": [
+       {
+        "file": ".github/workflows/ci.yml",
+        "line": 39
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "ext:stripe",
+    "to": "svc:mealplot",
+    "kind": "calls",
+    "label": "webhook",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "app/api/stripe/webhook/route.ts",
+        "line": 14
+       }
+      ],
+      "confidence": 85
+     }
+    ]
+   },
+   {
+    "from": "ext:supabase-auth",
+    "to": "ext:resend",
+    "kind": "calls",
+    "label": "smtp",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 37
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "store:supabase-db",
+    "to": "env:supabase",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 8
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "store:supabase-storage",
+    "to": "env:supabase",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 12
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "ext:resend",
+    "kind": "calls",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "lib/resend.ts",
+        "line": 3
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "lib/resend.ts",
+        "line": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "ext:sentry",
+    "kind": "calls",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "app/api/cron/weekly-digest/route.ts",
+        "line": 2
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "ext:stripe",
+    "kind": "calls",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "app/api/stripe/webhook/route.ts",
+        "line": 14
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "app/billing/actions.ts",
+        "line": 16
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "lib/stripe.ts",
+        "line": 3
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "app/api/stripe/webhook/route.ts",
+        "line": 2
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "ext:supabase-auth",
+    "kind": "calls",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "lib/supabase/admin.ts",
+        "line": 6
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "app/api/avatar/route.ts",
+        "line": 6
+       },
+       {
+        "file": "app/billing/actions.ts",
+        "line": 10
+       },
+       {
+        "file": "app/dashboard/page.tsx",
+        "line": 6
+       },
+       {
+        "file": "app/login/page.tsx",
+        "line": 13
+       },
+       {
+        "file": "middleware.ts",
+        "line": 20
+       }
+      ],
+      "confidence": 80
+     },
+     {
+      "source": "inferred",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "lib/supabase/client.ts",
+        "line": 1
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "svc:weekly-digest",
+    "kind": "calls",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "app/api/cron/weekly-digest/route.ts",
+        "line": 11
+       }
+      ],
+      "confidence": 85
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "store:supabase-db",
+    "kind": "reads",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "app/dashboard/page.tsx",
+        "line": 9
+       }
+      ],
+      "confidence": 65
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "store:supabase-storage",
+    "kind": "reads",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "app/dashboard/page.tsx",
+        "line": 21
+       }
+      ],
+      "confidence": 80
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "store:supabase-db",
+    "kind": "writes",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "app/api/avatar/route.ts",
+        "line": 16
+       },
+       {
+        "file": "app/api/stripe/webhook/route.ts",
+        "line": 23
+       }
+      ],
+      "confidence": 65
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "store:supabase-storage",
+    "kind": "writes",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "app/api/avatar/route.ts",
+        "line": 13
+       }
+      ],
+      "confidence": 80
+     }
+    ]
+   },
+   {
+    "from": "svc:mealplot",
+    "to": "env:vercel",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "vercel.json",
+        "line": 3
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:vercel-cron",
+    "to": "svc:mealplot",
+    "kind": "calls",
+    "label": "cron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "vercel.json",
+        "line": 6
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:vercel-cron",
+    "to": "env:vercel",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "vercel.json",
+        "line": 6
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:weekly-digest",
+    "to": "ext:resend",
+    "kind": "calls",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "access",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 3
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 9
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:weekly-digest",
+    "to": "ext:supabase-auth",
+    "kind": "calls",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "access",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 2
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 6
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 22
+       }
+      ],
+      "confidence": 80
+     }
+    ]
+   },
+   {
+    "from": "svc:weekly-digest",
+    "to": "store:supabase-db",
+    "kind": "reads",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 15
+       }
+      ],
+      "confidence": 65
+     }
+    ]
+   },
+   {
+    "from": "svc:weekly-digest",
+    "to": "store:supabase-storage",
+    "kind": "writes",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "supabase/functions/weekly-digest/index.ts",
+        "line": 28
+       }
+      ],
+      "confidence": 80
+     }
+    ]
+   },
+   {
+    "from": "svc:weekly-digest",
+    "to": "env:supabase",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 44
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "environments": [
+   {
+    "id": "env:supabase",
+    "name": "Supabase",
+    "provider": "supabase",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 8
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 12
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "supabase/config.toml",
+        "line": 44
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "env:vercel",
+    "name": "Vercel",
+    "provider": "vercel",
+    "region": "iad1",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "vercel.json",
+        "line": 3
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "vercel.json",
+        "line": 6
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "layouts": {
+  "logical": {
+   "schema": 1,
+   "projection": "logical",
+   "width": 5,
+   "bounds": {
+    "x": -5,
+    "y": 0,
+    "w": 19,
+    "h": 10
+   },
+   "regions": [
+    {
+     "id": "docks:auth",
+     "label": "auth",
+     "kind": "docks",
+     "rect": {
+      "x": 7,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "docks:email",
+     "label": "email",
+     "kind": "docks",
+     "rect": {
+      "x": 7,
+      "y": 6,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "docks:observability",
+     "label": "observability",
+     "kind": "docks",
+     "rect": {
+      "x": 7,
+      "y": 9,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "docks:other",
+     "label": "other",
+     "kind": "docks",
+     "rect": {
+      "x": 11,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "docks:payments",
+     "label": "payments",
+     "kind": "docks",
+     "rect": {
+      "x": 7,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "domain:digest",
+     "label": "digest",
+     "kind": "district",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 1
+     },
+     "used": 1
+    },
+    {
+     "id": "domain:web",
+     "label": "web",
+     "kind": "district",
+     "rect": {
+      "x": 0,
+      "y": 2,
+      "w": 4,
+      "h": 3
+     },
+     "used": 10
+    },
+    {
+     "id": "gates:actor",
+     "label": "actor",
+     "kind": "gates",
+     "rect": {
+      "x": -5,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "gates:entry",
+     "label": "entry",
+     "kind": "gates",
+     "rect": {
+      "x": -5,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    }
+   ],
+   "parts": [
+    {
+     "id": "actor:user",
+     "kind": "actor",
+     "archetype": "gate",
+     "slot": "gate",
+     "region": "gates:actor",
+     "rect": {
+      "x": -5,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:github-actions",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:other",
+     "rect": {
+      "x": 11,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:resend",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:email",
+     "rect": {
+      "x": 7,
+      "y": 6,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:sentry",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:observability",
+     "rect": {
+      "x": 7,
+      "y": 9,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:stripe",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:payments",
+     "rect": {
+      "x": 7,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:supabase-auth",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:auth",
+     "rect": {
+      "x": 7,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "store:supabase-db",
+     "kind": "datastore",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "domain:web",
+     "rect": {
+      "x": 2,
+      "y": 2,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "store:supabase-storage",
+     "kind": "object_storage",
+     "archetype": "blob",
+     "slot": "lot",
+     "region": "domain:web",
+     "rect": {
+      "x": 0,
+      "y": 4,
+      "w": 2,
+      "h": 1
+     }
+    },
+    {
+     "id": "svc:mealplot",
+     "kind": "frontend",
+     "archetype": "interface",
+     "slot": "lot",
+     "region": "domain:web",
+     "rect": {
+      "x": 0,
+      "y": 2,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "svc:vercel-cron",
+     "kind": "entry",
+     "archetype": "gate",
+     "slot": "gate",
+     "region": "gates:entry",
+     "rect": {
+      "x": -5,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "svc:weekly-digest",
+     "kind": "function",
+     "archetype": "function",
+     "slot": "lot",
+     "region": "domain:digest",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 1,
+      "h": 1
+     }
+    }
+   ]
+  },
+  "deployment": {
+   "schema": 1,
+   "projection": "deployment",
+   "width": 10,
+   "bounds": {
+    "x": -5,
+    "y": 0,
+    "w": 24,
+    "h": 18
+   },
+   "regions": [
+    {
+     "id": "account:supabase/~any",
+     "label": "(any account)",
+     "kind": "account",
+     "parent": "provider:supabase",
+     "rect": {
+      "x": 1,
+      "y": 1,
+      "w": 8,
+      "h": 7
+     },
+     "used": 0
+    },
+    {
+     "id": "account:vercel/~any",
+     "label": "(any account)",
+     "kind": "account",
+     "parent": "provider:vercel",
+     "rect": {
+      "x": 1,
+      "y": 11,
+      "w": 8,
+      "h": 6
+     },
+     "used": 0
+    },
+    {
+     "id": "docks:auth",
+     "label": "auth",
+     "kind": "docks",
+     "rect": {
+      "x": 12,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "docks:email",
+     "label": "email",
+     "kind": "docks",
+     "rect": {
+      "x": 12,
+      "y": 6,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "docks:observability",
+     "label": "observability",
+     "kind": "docks",
+     "rect": {
+      "x": 12,
+      "y": 9,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "docks:other",
+     "label": "other",
+     "kind": "docks",
+     "rect": {
+      "x": 16,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "docks:payments",
+     "label": "payments",
+     "kind": "docks",
+     "rect": {
+      "x": 12,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "gates:actor",
+     "label": "actor",
+     "kind": "gates",
+     "rect": {
+      "x": -5,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "gates:entry",
+     "label": "entry",
+     "kind": "gates",
+     "rect": {
+      "x": -5,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "provider:supabase",
+     "label": "supabase",
+     "kind": "provider",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 10,
+      "h": 9
+     },
+     "used": 0
+    },
+    {
+     "id": "provider:vercel",
+     "label": "vercel",
+     "kind": "provider",
+     "rect": {
+      "x": 0,
+      "y": 10,
+      "w": 10,
+      "h": 8
+     },
+     "used": 0
+    },
+    {
+     "id": "region:supabase/~any/~any",
+     "label": "(any region)",
+     "kind": "region",
+     "parent": "account:supabase/~any",
+     "rect": {
+      "x": 2,
+      "y": 2,
+      "w": 6,
+      "h": 5
+     },
+     "used": 7
+    },
+    {
+     "id": "region:vercel/~any/iad1",
+     "label": "iad1",
+     "kind": "region",
+     "parent": "account:vercel/~any",
+     "rect": {
+      "x": 2,
+      "y": 12,
+      "w": 6,
+      "h": 4
+     },
+     "used": 4
+    }
+   ],
+   "parts": [
+    {
+     "id": "actor:user",
+     "kind": "actor",
+     "archetype": "gate",
+     "slot": "gate",
+     "region": "gates:actor",
+     "rect": {
+      "x": -5,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:github-actions",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:other",
+     "rect": {
+      "x": 16,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:resend",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:email",
+     "rect": {
+      "x": 12,
+      "y": 6,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:sentry",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:observability",
+     "rect": {
+      "x": 12,
+      "y": 9,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:stripe",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:payments",
+     "rect": {
+      "x": 12,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "ext:supabase-auth",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:auth",
+     "rect": {
+      "x": 12,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "store:supabase-db",
+     "kind": "datastore",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "region:supabase/~any/~any",
+     "rect": {
+      "x": 4,
+      "y": 3,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "store:supabase-storage",
+     "kind": "object_storage",
+     "archetype": "blob",
+     "slot": "lot",
+     "region": "region:supabase/~any/~any",
+     "rect": {
+      "x": 3,
+      "y": 5,
+      "w": 2,
+      "h": 1
+     }
+    },
+    {
+     "id": "svc:mealplot",
+     "kind": "frontend",
+     "archetype": "interface",
+     "slot": "lot",
+     "region": "region:vercel/~any/iad1",
+     "rect": {
+      "x": 3,
+      "y": 13,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "svc:vercel-cron",
+     "kind": "entry",
+     "archetype": "gate",
+     "slot": "gate",
+     "region": "gates:entry",
+     "rect": {
+      "x": -5,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "svc:weekly-digest",
+     "kind": "function",
+     "archetype": "function",
+     "slot": "lot",
+     "region": "region:supabase/~any/~any",
+     "rect": {
+      "x": 3,
+      "y": 3,
+      "w": 1,
+      "h": 1
+     }
+    }
+   ]
+  }
+ },
+ "domains": [
+  {
+   "id": "digest",
+   "name": "Weekly digest",
+   "description": "The Monday email of each subscriber's plan.",
+   "owners": [
+    "@mealplot/growth"
+   ]
+  },
+  {
+   "id": "web",
+   "name": "Web",
+   "description": "The Mealplot app people use, and the data behind it.",
+   "owners": [
+    "@mealplot/web"
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "kind": "why",
+   "targets": [
+    "svc:weekly-digest"
+   ],
+   "domain": "digest",
+   "text": "Runs as a Supabase Edge Function next to the data it reads, so the digest needs no server of its own.",
+   "by": "owner",
+   "date": "2026-12-01",
+   "status": "accepted",
+   "author": "human",
+   "file": ".rosetta/domains/digest.toml",
+   "line": 7
+  },
+  {
+   "kind": "hosting",
+   "targets": [
+    "svc:mealplot"
+   ],
+   "domain": "web",
+   "text": "Next.js previews for every pull request come free on Vercel, and the team already knew it.",
+   "host": "vercel",
+   "by": "owner",
+   "date": "2026-12-01",
+   "status": "accepted",
+   "author": "human",
+   "file": ".rosetta/domains/web.toml",
+   "line": 7
+  }
+ ],
+ "terms": [],
+ "tours": [
+  {
+   "id": "checkout",
+   "title": "Checkout: from plan to paying subscriber",
+   "description": "What happens when someone subscribes, from the plan page to the welcome email.",
+   "steps": [
+    {
+     "target": "actor:user",
+     "title": "A visitor picks a plan",
+     "text": "The visitor chooses a weekly plan on the pricing page."
+    },
+    {
+     "target": "svc:mealplot",
+     "title": "The app opens a checkout",
+     "text": "A server action creates a Stripe Checkout session and redirects to it."
+    },
+    {
+     "target": "ext:stripe",
+     "title": "Stripe takes the card",
+     "text": "Stripe collects the payment, then calls the app's webhook with the result."
+    },
+    {
+     "target": "svc:mealplot",
+     "title": "The webhook records it",
+     "text": "app/api/stripe/webhook checks the signature and marks the subscription active."
+    },
+    {
+     "target": "store:supabase-db",
+     "title": "The subscription is stored",
+     "text": "The subscription row lands in Supabase Postgres."
+    },
+    {
+     "target": "ext:resend",
+     "title": "A welcome email goes out",
+     "text": "Resend sends the welcome email with the first week's plan."
+    }
+   ]
+  }
+ ]
+}

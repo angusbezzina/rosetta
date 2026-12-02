@@ -1,0 +1,109 @@
+# Live serve and write-back (E8)
+
+```sh
+rosetta atlas serve [ROOT] [--port 4317] [--open]
+```
+
+`serve` opens the viewer for a repo: the Map, the City and the Outline,
+embedded in the binary. It runs on `http://localhost:4317/`. The map
+updates as you save files, and edits made in the viewer are written to
+`.rosetta/` as proposals for a pull request.
+
+## The server (E8.1)
+
+The server is axum with a WebSocket, and it binds to `127.0.0.1` by
+default. `--host 0.0.0.0` serves the network instead, with a warning,
+because anyone who can reach the machine can then read the map and write
+to `.rosetta/`. Two more defences:
+
+- **No DNS rebinding:** while bound to localhost, the server answers only
+  requests addressed to `localhost`, `127.0.0.1` or `[::1]`.
+- **Same-origin writes:** every write (`POST /api/edit`) must carry the
+  viewer's own `Origin`.
+
+| Route | Does |
+|---|---|
+| `GET /`, `GET /<file>` | the viewer (`viewer/dist`, embedded at build time) |
+| `GET /api/bundle` | the bundle; `x-rosetta-rev` names its revision |
+| `GET /api/ws` | patches as the bundle changes |
+| `POST /api/edit` | write-back (below) |
+| `GET /api/queue` | the review queue (below) |
+
+The bundle served locally carries the repo's absolute path, so evidence
+and reasons link straight into an editor (`ROSETTA_EDITOR`, default
+`vscode://file/{path}:{line}`). Exports never carry it.
+
+## Watcher and incremental extraction (E8.2)
+
+A file watcher collects changes for 40 ms (editors save in bursts), then
+runs one extraction pass. Each extractor records the files it read. Only
+extractors whose inputs changed run again; the rest reuse their last
+result. Adding, removing or renaming a file runs every extractor.
+Linking, the overlay and domains are then applied to the whole graph, so
+links touched by the change are resolved again.
+
+On the fixtures, a save reaches every open viewer in about 60 ms (p95
+under 70 ms, of which a rebuild is about 7 ms); the target is p95 under
+500 ms. `crates/serve/tests/server.rs` measures this through the real
+watcher.
+
+## The patch protocol (E8.3)
+
+Every rebuild that changes the bundle bumps the revision and broadcasts
+one patch:
+
+```json
+{"type": "patch", "base": 7, "rev": 8, "ops": [
+  {"op": "upsert", "path": ["graph", "nodes"], "key": ["id"], "items": [{"id": "svc:cache", ...}]},
+  {"op": "remove", "path": ["graph", "edges"], "key": ["from", "kind", "to"], "ids": ["svc:a calls svc:b"]},
+  {"op": "set", "path": ["product", "description"], "value": "..."}
+]}
+```
+
+Collections of things with IDs change item by item: nodes, edges,
+environments, layout parts and regions, domains, tours and boundaries.
+Everything else is replaced where it differs, and a `null` value removes
+it. A viewer applies a patch only when `base` matches its own revision;
+otherwise it sends `{"type": "resync"}` and gets the whole bundle back.
+It reconnects with backoff if the connection drops.
+
+The page never reloads. The Map keeps its camera and selection: cards
+that moved slide to their new place, and new ones fade in. The Outline
+keeps its open groups and focus, and the City slides its buildings. Under
+reduced motion nothing animates.
+
+## Write-back (E8.4)
+
+With a part selected, the panel's **Edit** section writes to the overlay
+with `toml_edit`, so every change is a clean diff that leaves comments,
+order and layout alone:
+
+| Edit | Writes |
+|---|---|
+| Why it exists | a `[[why]]` in the part's domain, `status = "proposed"` |
+| Decision | a `[[decision]]` about the part, `status = "proposed"` |
+| Move to a domain | the part's membership, with its whys, hosting reasons and single-part decisions |
+| Rename the domain | the domain's `name`: its label on the map |
+| Guard this part | a `[[boundary]]` in `atlas.toml`: nothing may reach it except the parts listed |
+
+Edits are attributed to `git config user.name`. Each is checked: an edit
+that would leave an invalid overlay writes nothing and says why. The
+change then flows back through the watcher like any other save. To send
+the proposals for review, run `rosetta atlas propose`, which opens a PR
+(see [governance.md](governance.md)). Merged and accepted by a person,
+they become part of the map.
+
+## The review queue (E8.5)
+
+**Review** in the header lists two kinds of question:
+
+- **Orphans:** notes in the overlay that name a part which no longer
+  exists and that `relink` could not follow on its own. Pick the part
+  they now mean, and every reference is rewritten. Or leave them.
+- **Uncertain links:** joins between sources (a catalog entry, a code
+  unit, a stand-in) below 80% confidence. Confirm or reject each.
+
+Answers go to `.rosetta/triage.toml` (and the renamed references), the
+same records `rosetta triage` keeps, so a question never comes back. A
+test renames the small-product fixture's app beyond recognition, then
+empties the queue from the server.

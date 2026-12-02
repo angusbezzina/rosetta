@@ -1,0 +1,10 @@
+id = "opensearch"
+name = "OpenSearch"
+category = "search"
+role = "technology"
+kind = "datastore"
+docs = "https://opensearch.org/docs/"
+npm = ["@opensearch-project/opensearch"]
+pypi = ["opensearch-py"]
+go = ["github.com/opensearch-project/opensearch-go"]
+env = ["OPENSEARCH_"]

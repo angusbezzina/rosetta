@@ -1,0 +1,50 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/angusbezzina/rosetta"
+rust-version = "1.88"
+
+[workspace.dependencies]
+rosetta-ir = { path = "crates/ir" }
+rosetta-extract = { path = "crates/extract" }
+rosetta-link = { path = "crates/link" }
+rosetta-overlay = { path = "crates/overlay" }
+rosetta-layout = { path = "crates/layout" }
+rosetta-render = { path = "crates/render" }
+rosetta-check = { path = "crates/check" }
+rosetta-serve = { path = "crates/serve" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", features = ["serde"] }
+toml_edit = "0.23"
+serde_spanned = { version = "1", features = ["serde"] }
+schemars = "1"
+sha2 = "0.10"
+thiserror = "2"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+tempfile = "3"
+serde_yaml_ng = "0.10"
+hcl-rs = "0.20"
+ignore = "0.4"
+regex = "1"
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+notify = "8"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+strip = true

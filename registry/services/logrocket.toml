@@ -1,0 +1,6 @@
+id = "logrocket"
+name = "LogRocket"
+category = "observability"
+docs = "https://docs.logrocket.com"
+npm = ["logrocket", "logrocket-react"]
+env = ["LOGROCKET_"]

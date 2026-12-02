@@ -1,0 +1,84 @@
+# Per-repo ground truth: inkwell / api (FastAPI on Fly.io). Defines postgres and send-queue.
+
+[meta]
+repo = "api"
+workspace = "inkwell"
+grouping = "one part per deployable or managed resource; the DLQ folds into send-queue; Terraform state bucket folds into delivery tooling"
+layers = { delivery = "off by default: CI and deploy tooling (GitHub Actions running terraform and flyctl)" }
+
+[[node]]
+id = "api"
+kind = "service"
+host = "fly.io"
+path = "app"
+aliases = ["inkwell-api"]
+conf = "seen"
+
+[[node]]
+id = "postgres"
+kind = "datastore"
+host = "neon"
+members = ["subscribers", "issues", "deliveries"]
+conf = "seen"
+note = "schema owned by the api repo (migrations/)"
+
+[[node]]
+id = "send-queue"
+kind = "queue"
+host = "aws:sqs"
+members = ["inkwell-send-dlq"]
+aliases = ["inkwell-send"]
+conf = "seen"
+note = "declared in the api repo's infra/main.tf"
+
+[[node]]
+id = "github-actions"
+kind = "external"
+layer = "delivery"
+conf = "seen"
+
+[[edge]]
+from = "api"
+kind = "reads"
+to = "postgres"
+conf = "seen"
+
+[[edge]]
+from = "api"
+kind = "writes"
+to = "postgres"
+conf = "seen"
+note = "issues"
+
+[[edge]]
+from = "api"
+kind = "publishes"
+to = "send-queue"
+conf = "seen"
+note = "sqs.send_message, one message per 100 subscribers"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "api"
+layer = "delivery"
+conf = "seen"
+note = "flyctl deploy"
+
+[[edge]]
+from = "github-actions"
+kind = "deploys_to"
+to = "send-queue"
+layer = "delivery"
+conf = "seen"
+note = "terraform apply in the infra job"
+
+[[trap]]
+what = "docker-compose.yml"
+expect = "local dev only: LocalStack and a local Postgres are not parts; no localstack node"
+conf = "seen"
+
+[[trap]]
+what = "scripts/seed.py"
+expect = "dev seeding script against a local DB: no part, no edge"
+conf = "seen"

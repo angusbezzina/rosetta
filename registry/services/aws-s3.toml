@@ -1,0 +1,10 @@
+id = "aws-s3"
+name = "Amazon S3"
+category = "storage"
+role = "technology"
+kind = "object_storage"
+docs = "https://docs.aws.amazon.com/s3"
+npm = ["@aws-sdk/client-s3", "@aws-sdk/s3-request-presigner", "@aws-sdk/lib-storage"]
+crates = ["aws-sdk-s3"]
+go = ["github.com/aws/aws-sdk-go-v2/service/s3"]
+hosts = ["*.s3.amazonaws.com", "s3.amazonaws.com"]

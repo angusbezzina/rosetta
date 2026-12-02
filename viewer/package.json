@@ -1,0 +1,29 @@
+{
+  "name": "@rosetta/viewer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "gen:types": "json2ts -i ../schema/ir.schema.json -o src/generated/ir.ts --additionalProperties false --bannerComment \"/* Generated from schema/ir.schema.json by scripts/gen-types.sh. Do not edit. */\" && json2ts -i ../schema/layout.schema.json -o src/generated/layout.ts --additionalProperties false --bannerComment \"/* Generated from schema/layout.schema.json by scripts/gen-types.sh. Do not edit. */\" && json2ts -i ../schema/bundle.schema.json -o src/generated/bundle.ts --additionalProperties false --bannerComment \"/* Generated from schema/bundle.schema.json by scripts/gen-types.sh. Do not edit. */\"",
+    "build": "node build.mjs",
+    "test": "node build.mjs --tests && node --test dist-test/*.test.mjs",
+    "size": "node scripts/size.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^21.1.7",
+    "@types/node": "^22.20.7",
+    "@types/three": "^0.187.0",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.25.12",
+    "jsdom": "^26.1.0",
+    "json-schema-to-typescript": "^15.0.4",
+    "mermaid": "^11.17.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "camera-controls": "^3.1.2",
+    "three": "^0.187.0"
+  }
+}

@@ -1,0 +1,10 @@
+id = "cassandra"
+name = "Apache Cassandra"
+category = "database"
+role = "technology"
+kind = "datastore"
+docs = "https://cassandra.apache.org/doc/"
+npm = ["cassandra-driver"]
+pypi = ["cassandra-driver"]
+crates = ["scylla"]
+go = ["github.com/gocql/gocql"]

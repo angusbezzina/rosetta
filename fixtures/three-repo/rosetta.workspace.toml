@@ -1,0 +1,14 @@
+[product]
+name = "inkwell"
+
+[[repo]]
+name = "web"
+path = "repos/web"
+
+[[repo]]
+name = "api"
+path = "repos/api"
+
+[[repo]]
+name = "jobs"
+path = "repos/jobs"

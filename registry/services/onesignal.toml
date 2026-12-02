@@ -1,0 +1,7 @@
+id = "onesignal"
+name = "OneSignal"
+category = "push-notifications"
+docs = "https://documentation.onesignal.com"
+npm = ["@onesignal/node-onesignal", "react-onesignal"]
+env = ["ONESIGNAL_"]
+hosts = ["onesignal.com", "api.onesignal.com"]

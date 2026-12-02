@@ -1,0 +1,8 @@
+# Fingerprints of the parts this overlay names, so renames can be
+# followed (rosetta overlay relink). Written by rosetta; do not edit.
+[parts]
+"svc:shop-api" = { digest = "28d50dc3fc5db431f6da156f713a39015b89e82a375980a4adb421124b9349c5", simhash = "0e02808b003d5e54" }
+
+[reviewed]
+"ext:stripe" = { date = "2026-12-02", kind = "external", hosts = [] }
+"store:db" = { date = "2026-12-02", kind = "datastore", hosts = ["env:compose"] }

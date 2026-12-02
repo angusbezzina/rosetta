@@ -1,0 +1,20 @@
+# Load-test traffic generator. Applied only by `skaffold run -p loadtest`.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgenerator
+  labels: {app: loadgenerator}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: loadgenerator}
+  template:
+    metadata:
+      labels: {app: loadgenerator}
+    spec:
+      containers:
+        - name: loadgenerator
+          image: larder/loadgenerator
+          env:
+            - name: FRONTEND_ADDR
+              value: "http://frontend:80"
