@@ -3,8 +3,9 @@
 // by keyboard and shares the selection with the other views.
 import { clear, h } from "./dom";
 import type { Layout, Model } from "./model";
+import { ENV_TEXT, activeLayers, envStatus, partShown } from "./layers";
 import { ARCH_LABEL } from "./palette";
-import type { State, Store } from "./state";
+import { type State, type Store, stageOf } from "./state";
 
 /** A row of the outline: a group (region) or a part. */
 export interface Row {
@@ -19,12 +20,23 @@ export interface Row {
   /** Child rows' keys, for groups. */
   children: string[];
   parent?: string;
+  /** One value per extra column (active layers, then the environment). */
+  extra: string[];
+}
+
+/** Extra columns: each active layer, then the environment when one is chosen. */
+export function extraColumns(model: Model, st: State): { title: string; value: (id: string) => string }[] {
+  const cols = activeLayers(st).map((l) => ({ title: l.label, value: (id: string) => l.text(model, id) }));
+  const stage = stageOf(model, st);
+  if (stage) cols.push({ title: `In ${stage}`, value: (id: string) => ENV_TEXT[envStatus(model, id, stage)](stage) });
+  return cols;
 }
 
 const GROUP_ORDER: Record<string, number> = { provider: 0, district: 0, account: 1, region: 2, gates: 3, docks: 4 };
 
 /** The outline's rows, in order, for a layout. Pure, for tests. */
-export function rows(model: Model, layout: Layout): Row[] {
+export function rows(model: Model, layout: Layout, st?: State): Row[] {
+  const cols = st ? extraColumns(model, st) : [];
   const out: Row[] = [];
   const byParent = new Map<string | undefined, typeof layout.regions>();
   for (const r of layout.regions) {
@@ -35,7 +47,7 @@ export function rows(model: Model, layout: Layout): Row[] {
   }
   const partsByRegion = new Map<string, typeof layout.parts>();
   for (const p of layout.parts) {
-    if (model.hidden.has(p.id)) continue;
+    if (model.hidden.has(p.id) || (st && !partShown(model, st, p.id))) continue;
     const list = partsByRegion.get(p.region) ?? [];
     list.push(p);
     partsByRegion.set(p.region, list);
@@ -61,6 +73,7 @@ export function rows(model: Model, layout: Layout): Row[] {
         links: "",
         children: [],
         parent,
+        extra: cols.map(() => ""),
       };
       out.push(row);
       keys.push(r.id);
@@ -81,6 +94,7 @@ export function rows(model: Model, layout: Layout): Row[] {
           links: `${inn} in, ${outn} out`,
           children: [],
           parent: r.id,
+          extra: cols.map((c) => c.value(p.id)),
         });
         row.children.push(p.id);
       }
@@ -88,7 +102,9 @@ export function rows(model: Model, layout: Layout): Row[] {
     return keys;
   };
   walk(undefined, 1);
-  return out;
+  // Drop groups left empty by hidden layers.
+  const keep = new Set(out.filter((r) => r.part || r.children.length).map((r) => r.key));
+  return out.filter((r) => keep.has(r.key) && (!r.parent || keep.has(r.parent)));
 }
 
 export class OutlineView {
@@ -96,6 +112,7 @@ export class OutlineView {
   private model: Model;
   private readonly store: Store;
   private readonly body: HTMLTableSectionElement;
+  private readonly head: HTMLTableRowElement;
   private rows: Row[] = [];
   private collapsed = new Set<string>();
   private trs = new Map<string, HTMLTableRowElement>();
@@ -112,18 +129,7 @@ export class OutlineView {
         "aria-label": `Outline of ${model.bundle.product.name}`,
         class: "outline-table",
       },
-      h(
-        "thead",
-        {},
-        h(
-          "tr",
-          {},
-          h("th", { scope: "col" }, "Name"),
-          h("th", { scope: "col" }, "Kind"),
-          h("th", { scope: "col" }, "Runs on"),
-          h("th", { scope: "col" }, "Connections"),
-        ),
-      ),
+      h("thead", {}, (this.head = h("tr", {}))),
       this.body,
     );
     this.el = h("div", { class: "outline" }, table);
@@ -140,7 +146,11 @@ export class OutlineView {
   }
 
   private build(st: State): void {
-    this.rows = rows(this.model, this.model.layout(st.proj));
+    this.rows = rows(this.model, this.model.layout(st.proj), st);
+    clear(this.head);
+    for (const t of ["Name", "Kind", "Runs on", "Connections", ...extraColumns(this.model, st).map((c) => c.title)]) {
+      this.head.append(h("th", { scope: "col" }, t));
+    }
     this.render();
   }
 
@@ -195,6 +205,7 @@ export class OutlineView {
         h("td", { role: "gridcell" }, isGroup ? `${r.children.length} item${r.children.length === 1 ? "" : "s"}` : r.kind),
         h("td", { role: "gridcell" }, r.hosting),
         h("td", { role: "gridcell" }, r.links),
+        ...r.extra.map((x) => h("td", { role: "gridcell" }, x)),
       );
       this.trs.set(r.key, tr);
       this.body.append(tr);
@@ -202,7 +213,7 @@ export class OutlineView {
   }
 
   update(st: State, prev: State | null): void {
-    if (prev && prev.proj !== st.proj) this.build(st);
+    if (prev && (prev.proj !== st.proj || prev.env !== st.env || JSON.stringify(prev.layers) !== JSON.stringify(st.layers))) this.build(st);
     if (st.sel && (!prev || prev.sel !== st.sel)) {
       // Open the groups above the selection.
       let r = this.rows.find((x) => x.part === st.sel);

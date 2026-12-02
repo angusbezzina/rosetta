@@ -811,3 +811,52 @@ fn diff_images_mark_what_changed() {
     assert!(o.status.success(), "{}", stderr(&o));
     assert!(!d.join("none").exists());
 }
+
+// ── Tours (E9.5) ────────────────────────────────────────────────────────────
+
+#[test]
+fn tour_documents_regenerate_deterministically() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path().join("mealplot");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/small-product/repo"),
+        &d,
+    );
+    let doc = d.join("docs/tours/checkout.md");
+    let committed = std::fs::read_to_string(&doc).unwrap();
+    assert!(committed.contains("1. **A visitor picks a plan** (`actor:user`)"));
+    assert!(committed.contains("```mermaid\nsequenceDiagram"));
+    let o = rosetta(&d, &["atlas", "build", "--check"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    // Change the tour: the document is stale until rebuilt, then identical
+    // on every build.
+    let t = d.join(".rosetta/tours/checkout.toml");
+    let src = std::fs::read_to_string(&t).unwrap();
+    std::fs::write(
+        &t,
+        src.replace("A visitor picks a plan", "Someone picks a plan"),
+    )
+    .unwrap();
+    let o = rosetta(&d, &["atlas", "build", "--check"]);
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("checkout.md"), "{}", stderr(&o));
+    assert!(rosetta(&d, &["atlas", "build"]).status.success());
+    let once = std::fs::read_to_string(&doc).unwrap();
+    assert!(once.contains("Someone picks a plan"));
+    assert!(rosetta(&d, &["atlas", "build"]).status.success());
+    assert_eq!(std::fs::read_to_string(&doc).unwrap(), once);
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let p = e.path();
+        let dest = to.join(e.file_name());
+        if p.is_dir() {
+            copy_tree(&p, &dest);
+        } else {
+            std::fs::copy(&p, &dest).unwrap();
+        }
+    }
+}

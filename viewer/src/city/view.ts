@@ -9,8 +9,9 @@ import type { ViewHandle } from "../app";
 import { h } from "../dom";
 import { nearest } from "../map";
 import type { Model } from "../model";
+import { activeLayers, envStatus, marks, partShown } from "../layers";
 import { ARCH_LABEL } from "../palette";
-import type { State, Store } from "../state";
+import { type State, type Store, stageOf } from "../state";
 import { getViewport, setViewport } from "../viewport";
 import { channels } from "./channels";
 import { type Level, levels, screenSizes } from "./lod";
@@ -142,7 +143,8 @@ export class CityView implements ViewHandle {
     this.city?.dispose();
     if (this.city) this.scene.remove(this.city.root);
     const layout = this.model.layout(st.proj);
-    const bs = boxes(this.model, layout);
+    // Hidden graph layers leave their lots empty; nothing else moves.
+    const bs = boxes(this.model, layout).filter((b) => partShown(this.model, st, b.id));
     this.byId = new Map(bs.map((b) => [b.id, b]));
     this.scene.background = new THREE.Color(cssVar("--bg"));
     this.city = new CityScene(bs, grounds(layout), walls(this.model, layout, this.model.bundle.boundaries ?? []), this.skin(), palette(), (b) => providerIndex(b.provider ?? "", PROVIDERS.length));
@@ -210,18 +212,26 @@ export class CityView implements ViewHandle {
   private paint(st: State): void {
     const sel = st.sel ? (this.model.resolve(st.sel) ?? null) : null;
     const hops = sel ? this.model.blast(sel, st.blast) : null;
-    this.city.colour(sel, hops, this.hover, cssVar("--bg"));
+    const stage = stageOf(this.model, st);
+    const over = new Map<string, { tint?: string; outline?: string; faded?: boolean }>();
+    for (const b of this.city.boxes) {
+      const m = marks(this.model, st, b.id);
+      const env = envStatus(this.model, b.id, stage);
+      if (m?.tint || m?.outline || env === "absent") over.set(b.id, { tint: m?.tint, outline: m?.outline, faded: env === "absent" });
+    }
+    this.city.colour(sel, hops, this.hover, cssVar("--bg"), over);
     this.dirty = true;
   }
 
   private edges(st: State): void {
     const sel = st.sel ? this.model.resolve(st.sel) : undefined;
-    const list =
+    const own =
       st.edges === "all"
         ? this.model.bundle.graph.edges
         : st.edges === "selection" && sel
           ? [...this.model.flows(sel, "down"), ...this.model.flows(sel, "up")]
           : [];
+    const list = [...own, ...activeLayers(st).flatMap((l) => l.lines?.(this.model) ?? [])];
     const regions = new Map(grounds(this.model.layout(st.proj)).map((g) => [g.id, g]));
     this.city.setChannels(channels(list, this.byId, regions));
     this.dirty = true;
@@ -257,10 +267,13 @@ export class CityView implements ViewHandle {
       near.push({ b, d: cam.distanceTo(v.set(b.x + b.w / 2, b.h, b.z + b.d / 2)) });
     }
     near.sort((a, c) => a.d - c.d);
+    const st = this.store.get();
     for (const { b, d } of near.slice(0, 120)) {
       v.set(b.x + b.w / 2, PLINTH + b.h + 0.3, b.z + b.d / 2).project(this.camera);
       if (v.z >= 1 || v.x < -1 || v.x > 1 || v.y < -1 || v.y > 1) continue;
-      items.push({ text: this.model.node(b.id)?.name ?? b.id, x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H, d, strong: false });
+      const m = marks(this.model, st, b.id);
+      const text = [this.model.node(b.id)?.name ?? b.id, m?.badge, m?.label ? `“${m.label}”` : ""].filter(Boolean).join(" ");
+      items.push({ text, x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H, d, strong: false });
     }
     while (this.labels.childElementCount > items.length) this.labels.lastElementChild!.remove();
     while (this.labels.childElementCount < items.length) this.labels.append(h("span", {}));
@@ -385,7 +398,9 @@ export class CityView implements ViewHandle {
       if (st.sel && prev.sel !== st.sel) this.glide(st.sel);
     }
     if (prev.sel !== st.sel || prev.edges !== st.edges) this.edges(st);
-    if (prev.theme !== st.theme) this.build(st);
+    const layersChanged = JSON.stringify(prev.layers) !== JSON.stringify(st.layers);
+    if (prev.theme !== st.theme || layersChanged) this.build(st);
+    else if (prev.env !== st.env) this.paint(st);
   }
 
   destroy(): void {

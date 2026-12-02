@@ -243,11 +243,15 @@ pub fn map_svg(layout: &Layout, graph: &Graph, opts: &Options) -> String {
             esc(&r.label)
         );
     }
+    // Past this many parts, part names are too small to read at this scale
+    // (as on the Map zoomed out); regions keep their labels.
+    let labels = layout.parts.len() <= LABEL_LIMIT;
     for p in &layout.parts {
         part(
             &mut s,
             p,
             names.get(p.id.as_str()).copied(),
+            labels,
             c,
             opts.marks.get(p.id.as_str()),
         );
@@ -263,7 +267,17 @@ pub fn map_svg(layout: &Layout, graph: &Graph, opts: &Options) -> String {
     s
 }
 
-fn part(s: &mut String, p: &Placed, name: Option<&str>, c: &Colors, mark: Option<&Mark>) {
+/// Most parts drawn with their names.
+pub const LABEL_LIMIT: usize = 600;
+
+fn part(
+    s: &mut String,
+    p: &Placed,
+    name: Option<&str>,
+    labels: bool,
+    c: &Colors,
+    mark: Option<&Mark>,
+) {
     let (x, y, w, h) = (
         f64::from(p.rect.x),
         f64::from(p.rect.y),
@@ -294,7 +308,7 @@ fn part(s: &mut String, p: &Placed, name: Option<&str>, c: &Colors, mark: Option
         r#"<path d="{}" transform="translate({gx} {gy}) scale({gs})" fill="none" stroke="{col}" stroke-width="0.09" stroke-linecap="round" stroke-linejoin="round"/>"#,
         glyph(p.archetype)
     );
-    if w >= 2.0 {
+    if labels && w >= 2.0 {
         let beside = h < 2.0;
         let tx = if beside { gx + gs + 0.12 } else { x + 0.3 };
         let room = if beside { x + w - tx - 0.1 } else { w - 0.5 };

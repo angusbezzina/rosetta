@@ -240,11 +240,20 @@ export class CityScene {
   }
 
   /** Colour each part: selection, reach and fading, like the Map. */
-  colour(selected: string | null, hops: Map<string, number> | null, hover: string | null, bg: string): void {
+  colour(
+    selected: string | null,
+    hops: Map<string, number> | null,
+    hover: string | null,
+    bg: string,
+    layers?: Map<string, { tint?: string; outline?: string; faded?: boolean }>,
+  ): void {
     const fade = new THREE.Color(bg);
     this.colours.clear();
     for (const b of this.boxes) {
-      const c = new THREE.Color(this.palette.kind[b.kind]);
+      const over = layers?.get(b.id);
+      const c = new THREE.Color(over?.tint ?? this.palette.kind[b.kind]);
+      if (over?.outline) c.lerp(new THREE.Color(over.outline), 0.6);
+      if (over?.faded) c.lerp(fade, 0.75);
       if (b.id === selected) c.set(this.palette.accent);
       else if (hops && !hops.has(b.id)) c.lerp(fade, 0.72);
       else if (hops) c.lerp(fade, Math.min(0.45, (hops.get(b.id) ?? 0) * 0.12));

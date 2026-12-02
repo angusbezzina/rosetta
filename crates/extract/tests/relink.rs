@@ -26,6 +26,8 @@ fn a_renamed_service_keeps_its_why() {
     let repo = tmp.path().join("mealplot");
     copy_dir(&common::fixtures().join("small-product/repo"), &repo);
     let overlay = repo.join(".rosetta");
+    // Start from an overlay of our own, not the fixture's.
+    let _ = std::fs::remove_dir_all(&overlay);
     std::fs::create_dir_all(overlay.join("domains")).unwrap();
     std::fs::write(
         overlay.join("atlas.toml"),

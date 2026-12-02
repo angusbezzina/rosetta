@@ -1,0 +1,4 @@
+# Fingerprints of the parts this overlay names, so renames can be
+# followed (rosetta overlay relink). Written by rosetta; do not edit.
+[parts]
+"svc:mealplot" = { digest = "374219ce122e4a5851274244c850c8009376648023369dc696dd32cad38aa7c4", simhash = "e61f54ee3352c74f" }

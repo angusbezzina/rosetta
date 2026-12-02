@@ -1,6 +1,7 @@
 // The app shell (E6.1): view switcher (Map, City, Outline), shared state,
 // deep links through the URL hash, themes. The 3D City is loaded only when
 // it opens, so the Map never needs WebGL.
+import { envSelect, layersMenu } from "./controls";
 import { clear, h } from "./dom";
 import { legend } from "./legend";
 import { MapView } from "./map";
@@ -9,6 +10,7 @@ import { OutlineView } from "./outline";
 import { THEMES, type ThemeColors } from "./palette";
 import { Panel } from "./panel";
 import { Queue } from "./queue";
+import { Tours } from "./tours";
 import { Search } from "./search";
 import { DEFAULTS, type State, Store, type View, fromHash, toHash } from "./state";
 
@@ -84,6 +86,8 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
   }
 
   const search = new Search(model, store);
+  const layers = layersMenu(() => model, store);
+  const tours = new Tours(() => model, store, !!opts.live);
   const select = (label: string, key: "proj" | "edges" | "blast", options: [string, string][]) => {
     const sel = h("select", { "aria-label": label, onchange: (ev: Event) => store.set({ [key]: (ev.target as HTMLSelectElement).value } as Partial<State>) });
     for (const [v, l] of options) sel.append(h("option", { value: v }, l));
@@ -116,6 +120,9 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
       ["down", "Downstream"],
       ["up", "Upstream"],
     ]),
+    layers,
+    envSelect(() => model, store),
+    tours.menu,
     queue?.button ?? null,
     themeBtn,
     printBtn,
@@ -124,7 +131,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
   const panel = new Panel(model, store, !!opts.live);
   const announce = h("div", { class: "sr-only", "aria-live": "polite", id: "announce" });
   clear(root);
-  root.append(h("div", { class: "app" }, header, h("div", { class: "body" }, h("main", { class: "main" }, main), panel.el), h("footer", {}, legend()), announce));
+  root.append(h("div", { class: "app" }, header, h("div", { class: "body" }, h("main", { class: "main" }, main, tours.bar), panel.el), h("footer", {}, legend()), announce));
 
   let current: { view: View; handle: ViewHandle } | null = null;
   let loading = 0;
@@ -188,6 +195,8 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     }
     panel.update(st);
     queue?.refresh();
+    tours.refresh();
+    (layers as HTMLElement & { refresh?: () => void }).refresh?.();
   };
 
   window.addEventListener("hashchange", () => store.set(fromHash(location.hash, base)));

@@ -61,6 +61,31 @@ fn outputs(root: &Path, overlay: Option<&Overlay>, g: &Graph) -> Vec<Generated> 
             expected: rosetta_layout::LayoutLock::of(&l).to_toml(),
         });
     }
+    if let Some(o) = overlay
+        && let Some(dir) = o.atlas.value.outputs.tours.as_deref()
+    {
+        for t in &o.tours {
+            let steps: Vec<rosetta_render::tours::Step> = t
+                .value
+                .steps
+                .iter()
+                .map(|s| rosetta_render::tours::Step {
+                    target: s.target.get_ref(),
+                    title: s.title.as_deref(),
+                    text: &s.text,
+                })
+                .collect();
+            out.push(Generated {
+                path: root.join(dir).join(format!("{}.md", t.value.id.get_ref())),
+                expected: rosetta_render::tours::markdown(
+                    &t.value.title,
+                    t.value.description.as_deref(),
+                    &steps,
+                    g,
+                ),
+            });
+        }
+    }
     if let Some(p) = overlay.and_then(|o| o.atlas.value.outputs.mermaid.as_deref()) {
         out.push(Generated {
             path: root.join(p),

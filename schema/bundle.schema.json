@@ -17,6 +17,13 @@
         "$ref": "#/$defs/DomainInfo"
       }
     },
+    "findings": {
+      "description": "What `rosetta check` finds right now, for the failing-checks layer.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/FindingInfo"
+      }
+    },
     "graph": {
       "$ref": "#/$defs/Graph"
     },
@@ -386,6 +393,42 @@
       },
       "required": [
         "file"
+      ]
+    },
+    "FindingInfo": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "message": {
+          "type": "string"
+        },
+        "parts": {
+          "description": "Part IDs the finding names.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rule": {
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "required": [
+        "rule",
+        "severity",
+        "message",
+        "file",
+        "line"
       ]
     },
     "Fingerprint": {
@@ -985,6 +1028,25 @@
           "description": "Deployment projection: a region within an account.",
           "type": "string",
           "const": "region"
+        }
+      ]
+    },
+    "Severity": {
+      "oneOf": [
+        {
+          "description": "Fails the check.",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "Reported; does not fail.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Not run.",
+          "type": "string",
+          "const": "off"
         }
       ]
     },

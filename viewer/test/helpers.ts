@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import type { Bundle } from "../src/model";
 
-export function fixture(): Bundle {
-  const url = new URL("../test/fixture.bundle.json", import.meta.url);
+export function fixture(name = "fixture"): Bundle {
+  const url = new URL(`../test/${name}.bundle.json`, import.meta.url);
   return JSON.parse(readFileSync(url, "utf8")) as Bundle;
 }
 

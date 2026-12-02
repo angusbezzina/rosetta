@@ -1,0 +1,6 @@
+[product]
+name = "Mealplot"
+description = "Weekly meal plans by subscription."
+
+[outputs]
+tours = "docs/tours"

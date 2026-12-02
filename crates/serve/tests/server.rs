@@ -162,6 +162,20 @@ async fn edits_need_the_same_origin_and_show_as_clean_diffs() {
             String::from_utf8_lossy(&body)
         );
     }
+    // A tour recorded in the viewer.
+    let tour = json!({"op": "tour", "id": "Order flow", "title": "Order flow", "steps": [
+        {"target": "svc:shop-api", "text": "Orders come in."},
+        {"target": "store:db", "title": "Stored", "text": "Orders are kept."}
+    ]});
+    let (st, _, body) = call(&s, post("/api/edit", tour, Some("http://localhost:4317"))).await;
+    assert_eq!(st, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let t = std::fs::read_to_string(root.join(".rosetta/tours/order-flow.toml")).unwrap();
+    assert!(
+        t.contains("id = \"order-flow\"")
+            && t.contains("[[step]]")
+            && t.contains("title = \"Stored\""),
+        "{t}"
+    );
     let atlas = std::fs::read_to_string(root.join(".rosetta/atlas.toml")).unwrap();
     assert!(atlas.contains("id = \"db-guard\""), "{atlas}");
     let pay = std::fs::read_to_string(root.join(".rosetta/domains/payments.toml")).unwrap();
@@ -271,6 +285,8 @@ async fn the_review_queue_empties_on_the_rename_fixture() {
     let root = tmp.path().join("mealplot");
     copy_dir(&fixtures().join("small-product/repo"), &root);
     let overlay = root.join(".rosetta");
+    // Start from an overlay of our own, not the fixture's.
+    let _ = std::fs::remove_dir_all(&overlay);
     std::fs::create_dir_all(overlay.join("domains")).unwrap();
     std::fs::write(
         overlay.join("atlas.toml"),

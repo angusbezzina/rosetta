@@ -159,6 +159,10 @@ pub struct Outputs {
     /// Write the map as Mermaid to this path (relative to the repo root).
     #[serde(default)]
     pub mermaid: Option<String>,
+    /// Write each tour as `<id>.md` (numbered steps and a Mermaid sequence
+    /// diagram) into this directory.
+    #[serde(default)]
+    pub tours: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]

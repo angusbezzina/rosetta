@@ -3,9 +3,10 @@
 // radius by hop, zoom and pan, keyboard navigation. Coordinates are layout
 // lots; the SVG viewBox is the camera.
 import { clear, s } from "./dom";
+import { ENV_TEXT, activeLayers, envStatus, marks, partShown } from "./layers";
 import { type Layout, type Model, type Placed, center } from "./model";
 import { ARCH_LABEL, GLYPH } from "./palette";
-import type { State, Store } from "./state";
+import { type State, type Store, stageOf } from "./state";
 import { getViewport, setViewport } from "./viewport";
 
 interface Camera {
@@ -80,6 +81,7 @@ export class MapView {
     const before = new Map(this.layout.parts.map((p) => [p.id, p.rect]));
     this.model = model;
     this.build(st, true);
+    this.decorate(st);
     const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (const [id, g] of this.cards) {
       const was = before.get(id);
@@ -107,7 +109,7 @@ export class MapView {
     for (const r of this.layout.regions) {
       const nested = r.kind === "account" || r.kind === "region";
       const pad = r.kind === "docks" || r.kind === "gates" ? 0.2 : 0;
-      const g = s("g", { class: `region region-${r.kind}` });
+      const g = s("g", { class: `region region-${r.kind}`, "data-id": r.id });
       g.append(
         s("rect", {
           x: r.rect.x - pad,
@@ -203,9 +205,62 @@ export class MapView {
     return g;
   }
 
+  /**
+   * Paint layers and the environment on the cards (E9). Nothing here
+   * changes a card's geometry: layers own channels, never positions.
+   */
+  private decorate(st: State): void {
+    const stage = stageOf(this.model, st);
+    // A region whose parts are all on hidden layers is hidden too (its
+    // ground stays reserved, so nothing moves).
+    const live = new Set<string>();
+    const parent = new Map(this.layout.regions.map((r) => [r.id, r.parent ?? null]));
+    for (const p of this.layout.parts) {
+      if (!partShown(this.model, st, p.id)) continue;
+      for (let r: string | null | undefined = p.region; r; r = parent.get(r)) live.add(r);
+    }
+    for (const g of this.regionsLayer.querySelectorAll<SVGGElement>(".region")) {
+      const id = g.getAttribute("data-id") ?? "";
+      const hasParts = this.layout.parts.some((p) => p.region === id) || this.layout.regions.some((r) => r.parent === id);
+      g.classList.toggle("layer-off", hasParts && !live.has(id));
+    }
+    for (const [id, g] of this.cards) {
+      const p = this.layout.parts.find((x) => x.id === id);
+      if (!p) continue;
+      g.classList.toggle("layer-off", !partShown(this.model, st, id));
+      const m = marks(this.model, st, id);
+      g.classList.toggle("tinted", !!m?.tint);
+      if (m?.tint) g.style.setProperty("--tint", m.tint);
+      g.classList.toggle("flagged", !!m?.outline);
+      if (m?.outline) g.style.setProperty("--flag", m.outline);
+      g.querySelector(".layer-badge")?.remove();
+      g.querySelector(".layer-label")?.remove();
+      const { x, y, w, h } = p.rect;
+      if (m?.badge) {
+        g.append(
+          s(
+            "g",
+            { class: "layer-badge" },
+            s("circle", { cx: x + w - 0.28, cy: y + 0.3, r: 0.22 }),
+            s("text", { x: x + w - 0.28, y: y + 0.39 }, m.badge),
+          ),
+        );
+      }
+      if (m?.label) g.append(s("text", { class: "layer-label", x: x + 0.12, y: y + h + 0.32 }, m.label));
+      const env = envStatus(this.model, id, stage);
+      g.classList.toggle("env-absent", env === "absent");
+      g.classList.toggle("env-only", env === "only");
+      const n = this.model.node(id);
+      const extra = [m?.title, env !== "neutral" && stage ? ENV_TEXT[env](stage) : ""].filter(Boolean).join("; ");
+      g.setAttribute("aria-label", `${n?.name ?? id}, ${ARCH_LABEL[p.archetype].toLowerCase()}${extra ? `; ${extra}` : ""}`);
+      g.querySelector("title")!.textContent = `${n?.name ?? id} (${id})${extra ? `\n${extra}` : ""}`;
+    }
+  }
+
   /** Apply selection, blast radius and edges. */
   update(st: State, prev: State | null): void {
     if (prev && prev.proj !== st.proj) this.build(st);
+    if (!prev || prev.proj !== st.proj || prev.env !== st.env || JSON.stringify(prev.layers) !== JSON.stringify(st.layers)) this.decorate(st);
     const sel = st.sel ? this.model.resolve(st.sel) : undefined;
     const hops = sel ? this.model.blast(sel, st.blast) : null;
     this.el.classList.toggle("has-selection", !!sel);
@@ -221,13 +276,24 @@ export class MapView {
 
   private drawEdges(st: State, sel: string | undefined): void {
     clear(this.edgesLayer);
-    if (st.edges === "none") return;
-    const edges =
-      st.edges === "all"
-        ? this.model.bundle.graph.edges.filter((e) => e.kind !== "runs_on" && e.kind !== "owned_by" && e.kind !== "deploys_to")
-        : sel
-          ? [...this.model.flows(sel, "down"), ...this.model.flows(sel, "up")]
-          : [];
+    // A `lines` layer draws its own lines, whatever the edge mode.
+    const layerLines = activeLayers(st).flatMap((l) => l.lines?.(this.model) ?? []);
+    const shown = (id: string) => partShown(this.model, st, id);
+    const own =
+      st.edges === "none"
+        ? []
+        : st.edges === "all"
+          ? this.model.bundle.graph.edges.filter((e) => e.kind !== "runs_on" && e.kind !== "owned_by" && e.kind !== "deploys_to")
+          : sel
+            ? [...this.model.flows(sel, "down"), ...this.model.flows(sel, "up")]
+            : [];
+    const seen = new Set<string>();
+    const edges = [...own, ...layerLines].filter((e) => {
+      const k = `${e.from} ${e.kind} ${e.to}`;
+      if (seen.has(k) || !shown(e.from) || !shown(e.to)) return false;
+      seen.add(k);
+      return true;
+    });
     const byId = new Map(this.layout.parts.map((p) => [p.id, p]));
     const limit = 4000;
     // Labels that would overlap an earlier one are left off (the panel

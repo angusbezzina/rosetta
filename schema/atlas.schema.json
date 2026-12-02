@@ -216,6 +216,14 @@
             "null"
           ],
           "default": null
+        },
+        "tours": {
+          "description": "Write each tour as `<id>.md` (numbered steps and a Mermaid sequence\ndiagram) into this directory.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "additionalProperties": false

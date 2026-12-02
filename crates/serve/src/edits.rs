@@ -41,6 +41,14 @@ pub enum Edit {
         #[serde(default)]
         except: Vec<String>,
     },
+    /// A tour recorded in the viewer.
+    Tour {
+        id: String,
+        title: String,
+        #[serde(default)]
+        description: Option<String>,
+        steps: Vec<TourStep>,
+    },
     /// Answer a review-queue question.
     Resolve {
         key: String,
@@ -48,6 +56,14 @@ pub enum Edit {
         #[serde(default)]
         value: Option<String>,
     },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct TourStep {
+    pub target: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -132,6 +148,26 @@ pub fn apply(
             to,
             except,
         } => e.add_boundary(&rosetta_ir::slugify(id), text, from, to, except)?,
+        Edit::Tour {
+            id,
+            title,
+            description,
+            steps,
+        } => {
+            if let Some(s) = steps.iter().find(|s| !known(&s.target)) {
+                return Err(invalid(format!("no part `{}`", s.target)));
+            }
+            let steps: Vec<(String, Option<String>, String)> = steps
+                .iter()
+                .map(|s| (s.target.clone(), s.title.clone(), s.text.clone()))
+                .collect();
+            e.write_tour(
+                &rosetta_ir::slugify(id),
+                title,
+                description.as_deref(),
+                &steps,
+            )?;
+        }
         Edit::Resolve { key, answer, value } => {
             let qs = queue(root, graph, records);
             let q = qs
