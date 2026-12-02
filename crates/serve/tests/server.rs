@@ -47,6 +47,8 @@ fn server(root: &Path) -> Arc<Server> {
         by: "tester".into(),
         today: "2026-12-01".into(),
         editor: "vscode://file/{path}:{line}".into(),
+        study: None,
+        results: None,
     })
     .unwrap()
 }
@@ -338,4 +340,39 @@ async fn the_review_queue_empties_on_the_rename_fixture() {
         planning.contains(&format!("\"{target}\"")),
         "the why follows: {planning}"
     );
+}
+
+#[tokio::test]
+async fn a_study_session_serves_its_plan_and_saves_answers() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("shop");
+    copy_dir(&fixtures().join("governed/repo"), &root);
+    let results = tmp.path().join("results");
+    let s = Server::new(Config {
+        root: root.clone(),
+        addr: "127.0.0.1:4317".parse().unwrap(),
+        by: "tester".into(),
+        today: "2026-12-01".into(),
+        editor: "x".into(),
+        study: Some(r#"{"fixture":"governed","participant":1,"tasks":[{"id":"hosting","question":"Where?","view":"map"}]}"#.into()),
+        results: Some(results.clone()),
+    })
+    .unwrap();
+    let (_, _, body) = call(&s, get("/", "localhost:4317")).await;
+    let page = String::from_utf8_lossy(&body);
+    assert!(
+        page.contains(
+            r#"<script type="application/json" id="rosetta-study">{"fixture":"governed""#
+        ),
+        "{page}"
+    );
+    let answer = json!({"participant": 1, "fixture": "governed", "task": "hosting", "view": "map", "seconds": 12.5, "answer": "Fly", "strayed": []});
+    let (st, _, _) = call(
+        &s,
+        post("/api/study", answer, Some("http://localhost:4317")),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let saved = std::fs::read_to_string(results.join("governed-p1.jsonl")).unwrap();
+    assert!(saved.contains("\"answer\":\"Fly\""), "{saved}");
 }

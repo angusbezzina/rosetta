@@ -2,20 +2,20 @@
 # Written by `rosetta atlas build`; do not edit. A change here is a change
 # to the map, and is reviewed like one.
 schema = 1
-digest = "sha256:d38bdc5e16f40dcbc30aab6e29b84f27e9923857bbc7adf8417a00d9f3714c07"
+digest = "sha256:e613d6f9207d75cb548285e9f9489ba28ec346bda7cc2cd3eece14e806f3292e"
 
 [parts]
-"actor:user" = { kind = "actor", name = "User", domain = "mealplot" }
-"ext:github-actions" = { kind = "external", name = "GitHub Actions", domain = "mealplot", layer = "delivery" }
-"ext:resend" = { kind = "external", name = "Resend", domain = "mealplot" }
-"ext:sentry" = { kind = "external", name = "Sentry", domain = "mealplot" }
-"ext:stripe" = { kind = "external", name = "Stripe", domain = "mealplot" }
-"ext:supabase-auth" = { kind = "external", name = "Supabase Auth", domain = "mealplot" }
-"store:supabase-db" = { kind = "datastore", name = "Supabase Postgres", domain = "mealplot" }
-"store:supabase-storage" = { kind = "object_storage", name = "Supabase Storage", domain = "mealplot" }
-"svc:mealplot" = { kind = "frontend", name = "mealplot", domain = "mealplot" }
-"svc:vercel-cron" = { kind = "entry", name = "Vercel Cron", domain = "mealplot" }
-"svc:weekly-digest" = { kind = "function", name = "weekly-digest", domain = "mealplot" }
+"actor:user" = { kind = "actor", name = "User", domain = "web" }
+"ext:github-actions" = { kind = "external", name = "GitHub Actions", domain = "digest", layer = "delivery" }
+"ext:resend" = { kind = "external", name = "Resend", domain = "digest" }
+"ext:sentry" = { kind = "external", name = "Sentry", domain = "web" }
+"ext:stripe" = { kind = "external", name = "Stripe", domain = "web" }
+"ext:supabase-auth" = { kind = "external", name = "Supabase Auth", domain = "digest" }
+"store:supabase-db" = { kind = "datastore", name = "Supabase Postgres", domain = "web" }
+"store:supabase-storage" = { kind = "object_storage", name = "Supabase Storage", domain = "web" }
+"svc:mealplot" = { kind = "frontend", name = "mealplot", domain = "web" }
+"svc:vercel-cron" = { kind = "entry", name = "Vercel Cron", domain = "web" }
+"svc:weekly-digest" = { kind = "function", name = "weekly-digest", domain = "digest" }
 
 [edges]
 "actor:user calls svc:mealplot" = { confidence = 60 }

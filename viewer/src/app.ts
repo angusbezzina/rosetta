@@ -10,6 +10,7 @@ import { OutlineView } from "./outline";
 import { THEMES, type ThemeColors } from "./palette";
 import { Panel } from "./panel";
 import { Queue } from "./queue";
+import { Study, studyPlan } from "./study";
 import { Tours } from "./tours";
 import { Search } from "./search";
 import { DEFAULTS, type State, Store, type View, fromHash, toHash } from "./state";
@@ -214,6 +215,9 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     else if (ev.key === "c" && opts.city) store.set({ view: "city" });
   });
   if (queue) root.append(queue.dialog);
+  // A study session (E12.1): the panel sits over the views.
+  const plan = studyPlan();
+  if (plan) root.append(new Study(plan, store).el);
   return { store, reload };
 }
 

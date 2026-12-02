@@ -1,0 +1,28 @@
+# Changelog
+
+## v0.1.0 (unreleased)
+
+The first release of Rosetta Atlas: a living, system-first map of how a
+product works.
+
+- **Extraction** (E2): Terraform, Kubernetes and Helm, compose, platform
+  configs (Fly, Render, Vercel, Netlify, Supabase, Cloudflare), CI deploys,
+  manifests, Dockerfiles, env, code access and contracts, with evidence for
+  every claim and a secret-hygiene suite.
+- **Linking and curation** (E3): identity across sources, inferred edges
+  with confidence, `.rosetta/` overlay editing, relink after renames,
+  triage, domains.
+- **Change control** (E4): `atlas.lock`, semantic map diffs, `rosetta
+  check` with thirteen rules, `rosetta init`, a GitHub Action with one
+  sticky PR comment, before/after map images, and a nightly drift issue.
+- **Layout** (E5): stable districts with vacant lots and a committed
+  `layout.lock`, docks and gates, a deployment projection.
+- **Viewer** (E6–E9): a 2D Map, a 3D City and an Outline sharing one state;
+  search, blast radius, the why panel; layers, environments, tours;
+  single-file and redacted exports; live `rosetta atlas serve` with
+  write-back as proposals and a review queue.
+- **Glossary** (E10): project-specific terms mined, scored against general
+  vocabulary, published only when accepted and anchored, enforced in CI.
+- **Outputs and agents** (E11): ATLAS.md with Mermaid views,
+  `rosetta atlas query`, and an MCP server whose writes are proposals.
+- **Evaluation** (E12): the study protocol and kit (`rosetta study`).

@@ -563,14 +563,37 @@ impl<'a> Atlas<'a> {
                         .collect();
                     let mut from = Vec::new();
                     for e in &senders {
-                        let held: Vec<String> = self
-                            .out(e.from.as_str())
-                            .filter(|f| {
-                                matches!(f.kind, EdgeKind::Reads | EdgeKind::Writes)
-                                    && stores.contains(f.to.as_str())
+                        // Data reaches the sender from stores it touches, or
+                        // that its callers (up to two hops) touch and pass on.
+                        let mut feeders: BTreeSet<String> = BTreeSet::from([e.from.to_string()]);
+                        let mut frontier = vec![e.from.to_string()];
+                        for _ in 0..2 {
+                            let mut next = Vec::new();
+                            for p in &frontier {
+                                for c in self.into(p).filter(|c| {
+                                    matches!(c.kind, EdgeKind::Calls | EdgeKind::Publishes)
+                                }) {
+                                    if feeders.insert(c.from.to_string()) {
+                                        next.push(c.from.to_string());
+                                    }
+                                }
+                            }
+                            frontier = next;
+                        }
+                        let mut held: Vec<String> = feeders
+                            .iter()
+                            .flat_map(|p| {
+                                self.out(p)
+                                    .filter(|f| {
+                                        matches!(f.kind, EdgeKind::Reads | EdgeKind::Writes)
+                                            && stores.contains(f.to.as_str())
+                                    })
+                                    .map(|f| f.to.to_string())
+                                    .collect::<Vec<_>>()
                             })
-                            .map(|f| f.to.to_string())
                             .collect();
+                        held.sort();
+                        held.dedup();
                         let mut v = self.brief(e.from.as_str());
                         v["edge"] = json!(e.kind);
                         if is_inferred(e) {

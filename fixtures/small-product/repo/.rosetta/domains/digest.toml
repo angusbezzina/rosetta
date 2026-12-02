@@ -1,0 +1,10 @@
+id = "digest"
+name = "Weekly digest"
+description = "The Monday email of each subscriber's plan."
+members = ["svc:weekly-digest"]
+
+[[why]]
+target = "svc:weekly-digest"
+text = "Runs as a Supabase Edge Function next to the data it reads, so the digest needs no server of its own."
+by = "owner"
+date = 2026-12-01

@@ -965,6 +965,18 @@ fn diff_images(root: &Path, base: &str, head: Option<&str>, d: &MapDiff, dir: &P
 
 /// `rosetta atlas serve`: the viewer on localhost, live as files change.
 pub fn serve_cmd(root: &Path, host: std::net::IpAddr, port: u16, open: bool) -> Result<ExitCode> {
+    serve_with(root, host, port, open, None, None)
+}
+
+/// Serve, optionally running a study plan whose answers go to `results`.
+pub fn serve_with(
+    root: &Path,
+    host: std::net::IpAddr,
+    port: u16,
+    open: bool,
+    study: Option<String>,
+    results: Option<PathBuf>,
+) -> Result<ExitCode> {
     if !host.is_loopback() {
         eprintln!(
             "warning: serving on {host}: anyone who can reach this machine can see the map and write to .rosetta/"
@@ -976,6 +988,8 @@ pub fn serve_cmd(root: &Path, host: std::net::IpAddr, port: u16, open: bool) -> 
         by: crate::who(),
         today: crate::today(),
         editor: editor(),
+        study,
+        results,
     })
     .map_err(|e| anyhow::anyhow!("{e}"))?;
     let rt = tokio::runtime::Builder::new_multi_thread()

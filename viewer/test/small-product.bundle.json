@@ -17,7 +17,7 @@
     "id": "actor:user",
     "kind": "actor",
     "name": "User",
-    "domain": "mealplot",
+    "domain": "web",
     "provenance": [
      {
       "source": "inferred",
@@ -32,7 +32,7 @@
      }
     ],
     "attrs": {
-     "domain_from": "product"
+     "domain_from": "neighbours"
     }
    },
    {
@@ -40,7 +40,7 @@
     "kind": "external",
     "name": "GitHub Actions",
     "layer": "delivery",
-    "domain": "mealplot",
+    "domain": "digest",
     "provenance": [
      {
       "source": "declared",
@@ -54,14 +54,14 @@
      }
     ],
     "attrs": {
-     "domain_from": "product"
+     "domain_from": "neighbours"
     }
    },
    {
     "id": "ext:resend",
     "kind": "external",
     "name": "Resend",
-    "domain": "mealplot",
+    "domain": "digest",
     "provenance": [
      {
       "source": "declared",
@@ -117,14 +117,14 @@
     "attrs": {
      "category": "email",
      "docs": "https://resend.com/docs",
-     "domain_from": "product"
+     "domain_from": "neighbours"
     }
    },
    {
     "id": "ext:sentry",
     "kind": "external",
     "name": "Sentry",
-    "domain": "mealplot",
+    "domain": "web",
     "provenance": [
      {
       "source": "declared",
@@ -140,14 +140,14 @@
     "attrs": {
      "category": "observability",
      "docs": "https://docs.sentry.io",
-     "domain_from": "product"
+     "domain_from": "neighbours"
     }
    },
    {
     "id": "ext:stripe",
     "kind": "external",
     "name": "Stripe",
-    "domain": "mealplot",
+    "domain": "web",
     "provenance": [
      {
       "source": "declared",
@@ -193,14 +193,14 @@
     "attrs": {
      "category": "payments",
      "docs": "https://docs.stripe.com",
-     "domain_from": "product"
+     "domain_from": "neighbours"
     }
    },
    {
     "id": "ext:supabase-auth",
     "kind": "external",
     "name": "Supabase Auth",
-    "domain": "mealplot",
+    "domain": "digest",
     "provenance": [
      {
       "source": "declared",
@@ -256,7 +256,7 @@
     "attrs": {
      "category": "auth",
      "docs": "https://supabase.com/docs/guides/auth",
-     "domain_from": "product"
+     "domain_from": "neighbours"
     }
    },
    {
@@ -264,7 +264,7 @@
     "kind": "datastore",
     "name": "Supabase Postgres",
     "path": "supabase/migrations",
-    "domain": "mealplot",
+    "domain": "web",
     "provenance": [
      {
       "source": "declared",
@@ -288,7 +288,7 @@
      }
     ],
     "attrs": {
-     "domain_from": "product",
+     "domain_from": "overlay",
      "technology": "postgres"
     }
    },
@@ -296,7 +296,7 @@
     "id": "store:supabase-storage",
     "kind": "object_storage",
     "name": "Supabase Storage",
-    "domain": "mealplot",
+    "domain": "web",
     "members": [
      "avatars",
      "digests"
@@ -314,7 +314,7 @@
      }
     ],
     "attrs": {
-     "domain_from": "product"
+     "domain_from": "overlay"
     }
    },
    {
@@ -322,7 +322,7 @@
     "kind": "frontend",
     "name": "mealplot",
     "path": "",
-    "domain": "mealplot",
+    "domain": "web",
     "fingerprint": {
      "digest": "374219ce122e4a5851274244c850c8009376648023369dc696dd32cad38aa7c4",
      "simhash": "e61f54ee3352c74f"
@@ -370,7 +370,7 @@
      }
     ],
     "attrs": {
-     "domain_from": "product",
+     "domain_from": "overlay",
      "framework": "nextjs",
      "regions": "iad1"
     }
@@ -379,7 +379,7 @@
     "id": "svc:vercel-cron",
     "kind": "entry",
     "name": "Vercel Cron",
-    "domain": "mealplot",
+    "domain": "web",
     "provenance": [
      {
       "source": "declared",
@@ -393,7 +393,7 @@
      }
     ],
     "attrs": {
-     "domain_from": "product"
+     "domain_from": "overlay"
     }
    },
    {
@@ -401,7 +401,7 @@
     "kind": "function",
     "name": "weekly-digest",
     "path": "supabase/functions/weekly-digest",
-    "domain": "mealplot",
+    "domain": "digest",
     "provenance": [
      {
       "source": "declared",
@@ -425,7 +425,7 @@
      }
     ],
     "attrs": {
-     "domain_from": "product",
+     "domain_from": "overlay",
      "runtime": "deno"
     }
    }
@@ -1107,16 +1107,28 @@
      "used": 3
     },
     {
-     "id": "domain:mealplot",
-     "label": "mealplot",
+     "id": "domain:digest",
+     "label": "digest",
      "kind": "district",
      "rect": {
       "x": 0,
       "y": 0,
       "w": 4,
-      "h": 4
+      "h": 1
      },
-     "used": 11
+     "used": 1
+    },
+    {
+     "id": "domain:web",
+     "label": "web",
+     "kind": "district",
+     "rect": {
+      "x": 0,
+      "y": 2,
+      "w": 4,
+      "h": 3
+     },
+     "used": 10
     },
     {
      "id": "gates:actor",
@@ -1227,10 +1239,10 @@
      "kind": "datastore",
      "archetype": "store",
      "slot": "lot",
-     "region": "domain:mealplot",
+     "region": "domain:web",
      "rect": {
       "x": 2,
-      "y": 1,
+      "y": 2,
       "w": 2,
       "h": 2
      }
@@ -1240,10 +1252,10 @@
      "kind": "object_storage",
      "archetype": "blob",
      "slot": "lot",
-     "region": "domain:mealplot",
+     "region": "domain:web",
      "rect": {
       "x": 0,
-      "y": 2,
+      "y": 4,
       "w": 2,
       "h": 1
      }
@@ -1253,10 +1265,10 @@
      "kind": "frontend",
      "archetype": "interface",
      "slot": "lot",
-     "region": "domain:mealplot",
+     "region": "domain:web",
      "rect": {
       "x": 0,
-      "y": 0,
+      "y": 2,
       "w": 2,
       "h": 2
      }
@@ -1279,9 +1291,9 @@
      "kind": "function",
      "archetype": "function",
      "slot": "lot",
-     "region": "domain:mealplot",
+     "region": "domain:digest",
      "rect": {
-      "x": 2,
+      "x": 0,
       "y": 0,
       "w": 1,
       "h": 1
@@ -1608,8 +1620,55 @@
    ]
   }
  },
- "domains": [],
- "notes": [],
+ "domains": [
+  {
+   "id": "digest",
+   "name": "Weekly digest",
+   "description": "The Monday email of each subscriber's plan.",
+   "owners": [
+    "@mealplot/growth"
+   ]
+  },
+  {
+   "id": "web",
+   "name": "Web",
+   "description": "The Mealplot app people use, and the data behind it.",
+   "owners": [
+    "@mealplot/web"
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "kind": "why",
+   "targets": [
+    "svc:weekly-digest"
+   ],
+   "domain": "digest",
+   "text": "Runs as a Supabase Edge Function next to the data it reads, so the digest needs no server of its own.",
+   "by": "owner",
+   "date": "2026-12-01",
+   "status": "accepted",
+   "author": "human",
+   "file": ".rosetta/domains/digest.toml",
+   "line": 7
+  },
+  {
+   "kind": "hosting",
+   "targets": [
+    "svc:mealplot"
+   ],
+   "domain": "web",
+   "text": "Next.js previews for every pull request come free on Vercel, and the team already knew it.",
+   "host": "vercel",
+   "by": "owner",
+   "date": "2026-12-01",
+   "status": "accepted",
+   "author": "human",
+   "file": ".rosetta/domains/web.toml",
+   "line": 7
+  }
+ ],
  "terms": [],
  "tours": [
   {
