@@ -22,6 +22,8 @@ done
 # (E11.2: they must render on GitHub).
 mkdir -p viewer/test/atlas
 for d in fixtures/*/repo fixtures/*/repos/*; do
+  # The hygiene fixture's graph depends on whether helm is installed.
+  case "$d" in fixtures/hygiene/*) continue ;; esac
   name=$(echo "$d" | sed -e 's#^fixtures/##' -e 's#/repos\{0,1\}/\{0,1\}#-#' -e 's#-$##' -e 's#/#-#g')
   cargo run --quiet -p rosetta-cli -- atlas doc "$d" > "viewer/test/atlas/$name.md"
 done
