@@ -39,6 +39,14 @@
             "type": "string"
           }
         },
+        "approved_by": {
+          "description": "The human who accepted agent-written content.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "author": {
           "$ref": "#/$defs/Author",
           "default": "human"

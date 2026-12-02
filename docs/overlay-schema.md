@@ -13,6 +13,7 @@ when there are any.
   tours/<id>.toml       guided walks
   glossary.toml         project-specific terms
   triage.toml           answers to `rosetta triage` questions
+  atlas.lock            the shape of the map (written by `rosetta atlas build`)
   parts.lock.toml       fingerprints of the parts named here (written by rosetta)
 ```
 
@@ -29,7 +30,15 @@ Whys, decisions, hosting reasons and glossary terms each take two fields:
 - `author`: `"human"` (the default) or `"agent"`.
 
 Agents write `status = "proposed"`. Only a human-approved PR changes it to
-`accepted`.
+`accepted`; agent-written content that is accepted must also name the
+person who approved it:
+
+- `approved_by`: who accepted agent-written content (`rosetta atlas accept`
+  sets it).
+
+Whys, decisions and hosting reasons also take `reviewed`, a TOML date: when
+a person last confirmed the reason still holds (default: `date`). See
+[check.md](check.md) for when a reason is stale.
 
 ## `atlas.toml`
 
@@ -45,6 +54,22 @@ default = "map"                 # map | city | outline   (D5: map)
 projection = "logical"          # logical | deployment   (D6)
 layers = { delivery = false }   # off-by-default layers; unlisted layers are off
 hidden = ["svc:legacy-admin"]   # parts hidden from every view
+
+[check]                         # what `rosetta check` enforces (docs/check.md)
+why_required = ["ext"]          # families where every part needs a why
+stale_after_days = 365          # reasons older than this are stale
+severity = { shape = "error", stale = "off" }   # error | warn | off, per rule
+
+[[boundary]]                    # a connection that must not exist
+id = "ledger-private"           # a slug, unique in the file
+text = "Only billing touches the ledger."
+from = "*"                      # `*` (anything outside `to`), a domain id or a part ID
+to = "store:ledger"             # a domain id or a part ID
+except = ["svc:billing-api"]    # parts allowed anyway
+kinds = ["reads", "writes"]     # default: calls, publishes, consumes, reads, writes
+
+[outputs]                       # files `rosetta atlas build` writes and `check` compares
+mermaid = "docs/atlas.mmd"
 ```
 
 ## `domains/<id>.toml`
@@ -60,6 +85,7 @@ target = "ext:stripe"           # must be a member of this domain
 text = "The industry standard for online payments."
 by = "owner"
 date = 2026-12-01
+reviewed = 2026-12-01           # optional: last confirmed (default: date)
 
 [[decision]]
 id = "webhooks-not-polling"     # unique in this domain
@@ -132,11 +158,19 @@ date = 2026-12-01
 
 A key may be answered once. An `alias` answer needs a `value`.
 
+## `atlas.lock`
+
+Written by `rosetta atlas build`; never edited by hand (a hand edit breaks
+its digest and fails the check). The committed shape of the map: see
+[atlas-lock.md](atlas-lock.md) and [governance.md](governance.md).
+
 ## `parts.lock.toml`
 
-Written by `rosetta relink`; never edited by hand. It keeps the fingerprint
-of every part the overlay names, so a renamed part can be followed (see
-[relink.md](relink.md)).
+Written by `rosetta relink` and `rosetta atlas build`; never edited by
+hand. It keeps the fingerprint of every part the overlay names, so a
+renamed part can be followed (see [relink.md](relink.md)), and under
+`[reviewed]` what each part looked like when reasons about it were last
+reviewed, so a material change makes them stale.
 
 ## Editing
 

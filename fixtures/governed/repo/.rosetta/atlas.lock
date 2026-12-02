@@ -1,0 +1,20 @@
+# The shape of this product's atlas: every part, edge and environment.
+# Written by `rosetta atlas build`; do not edit. A change here is a change
+# to the map, and is reviewed like one.
+schema = 1
+digest = "sha256:411b8b358dc8f884e7a781a4437c6507ebb486eacb580bc96b5df33c17bcfe46"
+
+[parts]
+"ext:stripe" = { kind = "external", name = "Stripe", domain = "shop" }
+"store:db" = { kind = "datastore", name = "db", domain = "shop" }
+"svc:shop-api" = { kind = "service", name = "shop-api", domain = "shop" }
+
+[edges]
+"store:db runs_on env:compose" = {}
+"svc:shop-api calls ext:stripe" = {}
+"svc:shop-api runs_on env:fly" = {}
+"svc:shop-api writes store:db" = { confidence = 65 }
+
+[environments]
+"env:compose" = { provider = "compose" }
+"env:fly" = { provider = "fly", region = "iad" }

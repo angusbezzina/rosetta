@@ -2,10 +2,14 @@
 //!
 //! - [`truth`]: ground-truth files, their validation and conversion to IR.
 //! - [`eval`]: scoring an extracted graph against a ground truth.
-//!
-//! `rosetta check` (the CI gate that fails when the atlas lies) arrives with E4.
+//! - [`shape`]: the atlas lock, the committed shape of the map.
+//! - [`diff`]: the semantic diff between two atlases.
+//! - [`rules`]: `rosetta check`, the gate that fails when the atlas lies.
 
+pub mod diff;
 pub mod eval;
+pub mod rules;
+pub mod shape;
 pub mod truth;
 
 /// JSON Schema for `truth.toml`.

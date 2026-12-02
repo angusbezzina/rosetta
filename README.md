@@ -22,6 +22,14 @@ cargo test --workspace
 
 | Command | Does |
 |---|---|
+| `rosetta init [repo] [--owner @team]` | Set up an atlas: `.rosetta/`, CODEOWNERS, PR and drift workflows, the lock |
+| `rosetta check [repo] [--base REV]` | Fail when the atlas lies (`--format text\|json\|markdown`) |
+| `rosetta atlas build [repo] [--check]` | Rebuild `.rosetta/atlas.lock`, the committed shape of the map |
+| `rosetta atlas diff [BASE..HEAD]` | What a change does to the map |
+| `rosetta atlas why PART "TEXT"` | Record why a part exists (agents: as proposed) |
+| `rosetta atlas accept PART… \| --all` | Accept proposed content (people only) |
+| `rosetta atlas reviewed PART…` | Confirm the reasons about a part still hold |
+| `rosetta atlas propose` | Open a PR with the changes under `.rosetta/` |
 | `rosetta overlay [.rosetta] [--graph g.json]` | Validate the overlay, with `file:line` errors |
 | `rosetta truth check <truth.toml>` | Validate a ground truth |
 | `rosetta truth graph <truth.toml>` | Print a ground truth as IR JSON |
@@ -43,6 +51,8 @@ cargo test --workspace
 - `docs/extractors/`: what each extractor reads and emits
 - `docs/linker.md`: joining parts across sources and inferring edges
 - `docs/domains.md`, `docs/triage.md`, `docs/glossary-candidates.md`, `docs/relink.md`: curation
+- `docs/governance.md`: change control: `init`, the lock, `check`, the action, proposals, drift
+- `docs/check.md`, `docs/atlas-lock.md`, `docs/atlas-diff.md`: the rules, the lock, the diff
 - `docs/truth-format.md`: ground truths for scoring extractors
 - `fixtures/`: four public fixtures with hand-written ground truths
 

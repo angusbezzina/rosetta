@@ -3,6 +3,21 @@
   "title": "AtlasFile",
   "type": "object",
   "properties": {
+    "boundary": {
+      "description": "Connections that must not exist.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Boundary"
+      }
+    },
+    "check": {
+      "description": "What `rosetta check` enforces (D2).",
+      "$ref": "#/$defs/CheckPolicy"
+    },
+    "outputs": {
+      "description": "Files `rosetta atlas build` writes besides `atlas.lock`.",
+      "$ref": "#/$defs/Outputs"
+    },
     "product": {
       "$ref": "#/$defs/Product"
     },
@@ -22,6 +37,139 @@
     "product"
   ],
   "$defs": {
+    "Boundary": {
+      "description": "A connection that must not exist: no edge from `from` to `to`.",
+      "type": "object",
+      "properties": {
+        "except": {
+          "description": "Parts allowed to cross anyway.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "description": "`*` (anything outside `to`), a domain id or a part ID.",
+          "type": "string"
+        },
+        "id": {
+          "description": "A slug, unique in the file.",
+          "type": "string"
+        },
+        "kinds": {
+          "description": "Edge kinds the boundary covers; default: calls, publishes, consumes, reads, writes.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EdgeKind"
+          }
+        },
+        "text": {
+          "description": "Why the boundary exists.",
+          "type": "string"
+        },
+        "to": {
+          "description": "A domain id or a part ID.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "text",
+        "from",
+        "to"
+      ]
+    },
+    "CheckPolicy": {
+      "type": "object",
+      "properties": {
+        "severity": {
+          "description": "Severity per rule, overriding the default.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Severity"
+          },
+          "default": {}
+        },
+        "stale_after_days": {
+          "description": "A why, decision or hosting reason not reviewed for this many days is stale.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 365,
+          "minimum": 0
+        },
+        "why_required": {
+          "description": "Part families (`svc`, `store`, `ext`...) where every part needs a why.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "EdgeKind": {
+      "description": "How two parts relate. Edges point in the direction of the action.",
+      "oneOf": [
+        {
+          "description": "Synchronous request: HTTP, gRPC, SDK call, webhook delivery.",
+          "type": "string",
+          "const": "calls"
+        },
+        {
+          "description": "Puts messages on a queue or topic.",
+          "type": "string",
+          "const": "publishes"
+        },
+        {
+          "description": "Takes messages from a queue or topic.",
+          "type": "string",
+          "const": "consumes"
+        },
+        {
+          "description": "Reads from a store.",
+          "type": "string",
+          "const": "reads"
+        },
+        {
+          "description": "Writes to a store.",
+          "type": "string",
+          "const": "writes"
+        },
+        {
+          "description": "Runs on an environment (target is an `env:` ID).",
+          "type": "string",
+          "const": "runs_on"
+        },
+        {
+          "description": "Delivery tooling ships the target.",
+          "type": "string",
+          "const": "deploys_to"
+        },
+        {
+          "description": "Owned by a team or actor.",
+          "type": "string",
+          "const": "owned_by"
+        }
+      ]
+    },
+    "Outputs": {
+      "type": "object",
+      "properties": {
+        "mermaid": {
+          "description": "Write the map as Mermaid to this path (relative to the repo root).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
     "Product": {
       "type": "object",
       "properties": {
@@ -52,6 +200,25 @@
           "description": "Grouped by provider, account and region.",
           "type": "string",
           "const": "deployment"
+        }
+      ]
+    },
+    "Severity": {
+      "oneOf": [
+        {
+          "description": "Fails the check.",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "Reported; does not fail.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Not run.",
+          "type": "string",
+          "const": "off"
         }
       ]
     },

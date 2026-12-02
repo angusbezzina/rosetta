@@ -1,0 +1,19 @@
+id = "shop"
+name = "Shop"
+members = ["ext:stripe", "store:db", "svc:shop-api"]
+
+[[why]]
+target = "ext:stripe"
+text = "Card payments; the team already knew its API."
+by = "agent"
+date = 2026-12-02
+status = "proposed"
+author = "agent"
+
+[[why]]
+target = "store:db"
+text = "Orders need transactions; Postgres is the default."
+by = "agent"
+date = 2026-12-02
+status = "proposed"
+author = "agent"
