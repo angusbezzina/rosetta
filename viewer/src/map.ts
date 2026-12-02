@@ -6,6 +6,7 @@ import { clear, s } from "./dom";
 import { type Layout, type Model, type Placed, center } from "./model";
 import { ARCH_LABEL, GLYPH } from "./palette";
 import type { State, Store } from "./state";
+import { getViewport, setViewport } from "./viewport";
 
 interface Camera {
   x: number;
@@ -29,6 +30,7 @@ export class MapView {
   private readonly cards = new Map<string, SVGGElement>();
   private layout!: Layout;
   private cam: Camera = { x: 0, y: 0, w: 10, h: 10 };
+  private proj: State["proj"] = "logical";
   private drag: { x: number; y: number; cam: Camera; moved: boolean } | null = null;
 
   constructor(model: Model, store: Store) {
@@ -106,7 +108,14 @@ export class MapView {
       this.cards.set(p.id, card);
       this.partsLayer.append(card);
     }
-    this.fit();
+    this.proj = st.proj;
+    // Open where the City (or an earlier Map) was looking (E7.7).
+    const v = getViewport(st.proj);
+    if (v && v.w > 0) {
+      const h = v.w * 0.62;
+      this.cam = { x: v.cx - v.w / 2, y: v.cy - h / 2, w: v.w, h };
+      this.apply();
+    } else this.fit();
   }
 
   private card(p: Placed): SVGGElement {
@@ -230,6 +239,7 @@ export class MapView {
     const c = this.cam;
     this.el.setAttribute("viewBox", `${c.x} ${c.y} ${c.w} ${c.h}`);
     this.el.classList.toggle("far", c.w > FAR);
+    setViewport({ cx: c.x + c.w / 2, cy: c.y + c.h / 2, w: c.w, proj: this.proj });
   }
 
   /** Fit the whole map. */

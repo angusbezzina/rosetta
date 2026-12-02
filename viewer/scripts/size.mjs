@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 const BUDGET = 250 * 1024;
-const files = ["dist/app.js", "dist/app.css"];
+// The entry, the chunks it imports statically, and the styles.
+const entry = readFileSync("dist/app.js", "utf8");
+const chunks = [...entry.matchAll(/from\s*"\.\/(chunk-[A-Z0-9]+\.js)"/g)].map((m) => `dist/${m[1]}`);
+const files = ["dist/app.js", ...new Set(chunks), "dist/app.css"];
 let total = 0;
 for (const f of files) {
   const n = gzipSync(readFileSync(f), { level: 9 }).length;

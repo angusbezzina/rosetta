@@ -3,6 +3,13 @@
   "title": "Bundle",
   "type": "object",
   "properties": {
+    "boundaries": {
+      "description": "Connections that must not exist (`[[boundary]]` in atlas.toml).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/BoundaryInfo"
+      }
+    },
     "domains": {
       "description": "Sorted by ID.",
       "type": "array",
@@ -128,6 +135,44 @@
       "enum": [
         "human",
         "agent"
+      ]
+    },
+    "BoundaryInfo": {
+      "type": "object",
+      "properties": {
+        "except": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "description": "`*`, a domain id or a part ID.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kinds": {
+          "description": "Edge kinds covered; empty means calls, publishes, consumes, reads, writes.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EdgeKind"
+          }
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "description": "A domain id or a part ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "from",
+        "to"
       ]
     },
     "DecisionState": {

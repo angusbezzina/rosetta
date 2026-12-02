@@ -264,6 +264,12 @@ pub fn bundle(b: &mut Bundle, r: &Redactions) {
         }
     }
     b.view.hidden = b.view.hidden.iter().map(|h| r.id(h)).collect();
+    for x in &mut b.boundaries {
+        x.text = r.text(&x.text);
+        x.from = r.id(&x.from);
+        x.to = r.id(&x.to);
+        x.except = x.except.iter().map(|e| r.id(e)).collect();
+    }
 }
 
 #[cfg(test)]

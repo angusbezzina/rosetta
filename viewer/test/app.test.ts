@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { mount } from "../src/app";
 import type { Store } from "../src/state";
+import { getViewport, setViewport } from "../src/viewport";
 import { fixture, installDom } from "./helpers";
 
 const require = createRequire(import.meta.url);
@@ -65,7 +66,7 @@ function withNotes() {
 test("the Map renders without WebGL and shares selection with the panel", async () => {
   const dom = installDom();
   const b = withNotes();
-  const store: Store = mount(document.getElementById("app")!, b, { city: true, remember: false });
+  const store: Store = mount(document.getElementById("app")!, b, { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
   await tick();
   const svg = document.querySelector("svg.map");
   assert.ok(svg, "map drawn");
@@ -93,7 +94,7 @@ test("the Map renders without WebGL and shares selection with the panel", async 
 
 test("the Map is usable by keyboard", async () => {
   installDom();
-  const store = mount(document.getElementById("app")!, fixture(), { city: true, remember: false });
+  const store = mount(document.getElementById("app")!, fixture(), { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
   await tick();
   const svg = document.querySelector("svg.map")!;
   key(svg, "ArrowRight");
@@ -120,7 +121,7 @@ test("the Map is usable by keyboard", async () => {
 
 test("the Outline is a keyboard treegrid sharing the selection", async () => {
   const dom = installDom("#view=outline");
-  const store = mount(document.getElementById("app")!, withNotes(), { city: true, remember: false });
+  const store = mount(document.getElementById("app")!, withNotes(), { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
   await tick();
   const grid = document.querySelector("[role=treegrid]")!;
   assert.ok(grid);
@@ -154,7 +155,7 @@ test("the Outline is a keyboard treegrid sharing the selection", async () => {
 test("views and projection switch from the URL and the tabs", async () => {
   installDom("#proj=deployment");
   const b = fixture();
-  const store = mount(document.getElementById("app")!, b, { city: false, remember: false });
+  const store = mount(document.getElementById("app")!, b, { remember: false });
   await tick();
   assert.equal(document.querySelectorAll("[role=tab]").length, 2, "no City tab in an export");
   assert.equal(document.querySelectorAll("svg.map .region").length, b.layouts.deployment.regions.length);
@@ -175,4 +176,28 @@ test("the standalone export mounts from embedded JSON", async () => {
   await tick();
   assert.ok(document.querySelector("svg.map"));
   assert.equal(document.querySelectorAll("[role=tab]").length, 2);
+});
+
+test("the Map opens where the City was looking, and reports where it looks", async () => {
+  installDom();
+  setViewport({ cx: 10, cy: 6, w: 20, proj: "logical" });
+  mount(document.getElementById("app")!, fixture(), { remember: false });
+  await tick();
+  const [x, , w] = document.querySelector("svg.map")!.getAttribute("viewBox")!.split(" ").map(Number);
+  assert.equal(x, 0);
+  assert.equal(w, 20);
+  const v = getViewport("logical")!;
+  assert.equal(v.cx, 10);
+  assert.equal(getViewport("deployment"), null, "a viewport belongs to one projection");
+});
+
+test("without WebGL the City says so, and the selection carries on", async () => {
+  installDom("#view=city&sel=svc:cart");
+  const store = mount(document.getElementById("app")!, fixture(), { city: () => import("../src/city"), remember: false });
+  await tick();
+  await tick();
+  assert.match(document.querySelector(".city-placeholder")?.textContent ?? "", /needs WebGL/);
+  store.set({ view: "map" });
+  await tick();
+  assert.ok(document.querySelector('.part.selected[data-id="svc:cart"]'));
 });

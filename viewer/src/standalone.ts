@@ -5,5 +5,5 @@ import type { Bundle } from "./model";
 
 const data = document.getElementById("rosetta-bundle")?.textContent;
 const root = document.getElementById("app") ?? document.body;
-if (data) mount(root, JSON.parse(data) as Bundle, { city: false, remember: false });
+if (data) mount(root, JSON.parse(data) as Bundle, { remember: false });
 else root.textContent = "This export has no atlas data.";
