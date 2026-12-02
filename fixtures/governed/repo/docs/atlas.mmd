@@ -1,0 +1,8 @@
+flowchart LR
+  ext_stripe["Stripe"]
+  store_db["db"]
+  svc_shop_api["shop-api"]
+  store_db -->|runs_on| env_compose
+  svc_shop_api -.->|calls| ext_stripe
+  svc_shop_api -.->|writes ~65%| store_db
+  svc_shop_api -->|runs_on| env_fly

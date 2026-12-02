@@ -232,6 +232,120 @@ impl OverlayEdit {
         Ok(())
     }
 
+    /// The domain file that lists `part` as a member, if any.
+    pub fn domain_of(&mut self, part: &str) -> Result<Option<String>, EditError> {
+        for rel in self.all_files() {
+            let Some(id) = rel
+                .strip_prefix("domains/")
+                .and_then(|r| r.strip_suffix(".toml"))
+            else {
+                continue;
+            };
+            let id = id.to_string();
+            let doc = self.doc(&rel)?;
+            let member = doc
+                .get("members")
+                .and_then(Item::as_array)
+                .is_some_and(|a| a.iter().any(|v| v.as_str() == Some(part)));
+            if member {
+                return Ok(Some(id));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Append a why for `target` to `domain` (adding it as a member if
+    /// needed). Agent-written whys are `proposed` (D7).
+    pub fn add_why(
+        &mut self,
+        domain: &str,
+        target: &str,
+        text: &str,
+        by: &str,
+        date: &str,
+        agent: bool,
+    ) -> Result<(), EditError> {
+        let date: toml_edit::Datetime = date
+            .parse()
+            .map_err(|e| EditError::Invalid(format!("date `{date}`: {e}")))?;
+        if text.trim().is_empty() {
+            return Err(EditError::Invalid("a why needs some text".into()));
+        }
+        self.add_member(domain, target)?;
+        let doc = self.doc(&format!("domains/{domain}.toml"))?;
+        let mut t = Table::new();
+        t["target"] = toml_edit::value(target);
+        t["text"] = toml_edit::value(text.trim());
+        t["by"] = toml_edit::value(by);
+        t["date"] = toml_edit::value(date);
+        if agent {
+            t["status"] = toml_edit::value("proposed");
+            t["author"] = toml_edit::value("agent");
+        }
+        array_of_tables(doc, "why")?.push(t);
+        Ok(())
+    }
+
+    /// Every curated table (why, decision, hosting, term) for which `f`
+    /// returns true gets `edit` applied. Returns how many matched.
+    fn each_note(
+        &mut self,
+        f: &dyn Fn(&str, &Table) -> bool,
+        edit: &dyn Fn(&mut Table),
+    ) -> Result<usize, EditError> {
+        let mut n = 0;
+        for rel in self.all_files() {
+            let keys: &[&str] = if rel.starts_with("domains/") {
+                &["why", "decision", "hosting"]
+            } else if rel == "glossary.toml" {
+                &["term"]
+            } else {
+                continue;
+            };
+            let doc = self.doc(&rel)?;
+            for key in keys {
+                let Some(arr) = doc.get_mut(key).and_then(Item::as_array_of_tables_mut) else {
+                    continue;
+                };
+                for t in arr.iter_mut() {
+                    if f(key, t) {
+                        edit(t);
+                        n += 1;
+                    }
+                }
+            }
+        }
+        Ok(n)
+    }
+
+    /// Accept proposed content about any of `targets` (every proposed item
+    /// when empty), recording the person who approved it. Returns how many.
+    pub fn accept(&mut self, targets: &[String], approved_by: &str) -> Result<usize, EditError> {
+        let approved_by = approved_by.to_string();
+        self.each_note(
+            &|key, t| {
+                t.get("status").and_then(Item::as_str) == Some("proposed")
+                    && (targets.is_empty() || about(key, t).iter().any(|a| targets.contains(a)))
+            },
+            &|t| {
+                t["status"] = toml_edit::value("accepted");
+                t["approved_by"] = toml_edit::value(approved_by.as_str());
+            },
+        )
+    }
+
+    /// Mark every why, decision and hosting reason about `target` as
+    /// reviewed on `date`. Returns how many.
+    pub fn mark_reviewed(&mut self, target: &str, date: &str) -> Result<usize, EditError> {
+        let date: toml_edit::Datetime = date
+            .parse()
+            .map_err(|e| EditError::Invalid(format!("date `{date}`: {e}")))?;
+        self.each_note(
+            &|key, t| key != "term" && about(key, t).iter().any(|a| a == target),
+            &|t| t["reviewed"] = toml_edit::value(date),
+        )
+    }
+
     /// Replace a whole file's text (the lock file, which nobody edits).
     pub(crate) fn set_raw(&mut self, rel: &str, doc: DocumentMut) -> Result<(), EditError> {
         self.doc(rel)?;
@@ -330,6 +444,24 @@ fn array_of_tables<'d>(
     doc[key]
         .as_array_of_tables_mut()
         .ok_or_else(|| EditError::Invalid(format!("`{key}` is not an array of tables")))
+}
+
+/// The part IDs (or for a term, the spelling) a curated table is about.
+fn about(key: &str, t: &Table) -> Vec<String> {
+    let s = |k: &str| t.get(k).and_then(Item::as_str).map(str::to_string);
+    match key {
+        "decision" => t
+            .get("targets")
+            .and_then(Item::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        "term" => s("term").into_iter().collect(),
+        _ => s("target").into_iter().collect(),
+    }
 }
 
 /// Push a string onto an array in the layout its elements already use.
@@ -567,5 +699,58 @@ date = 2026-12-01
         assert_eq!(terms[0].aliases, ["tenant cell"]);
         let g = std::fs::read_to_string(tmp.path().join("glossary.toml")).unwrap();
         assert!(g.starts_with("# Terms\n[[term]]\nterm = \"Cell\""));
+    }
+
+    #[test]
+    fn whys_are_proposed_by_agents_and_accepted_by_people() {
+        let tmp = setup(&[
+            ("atlas.toml", "[product]\nname = \"Acme\"\n"),
+            ("domains/billing.toml", DOMAIN),
+        ]);
+        let mut e = OverlayEdit::open(tmp.path());
+        assert_eq!(
+            e.domain_of("ext:stripe").unwrap().as_deref(),
+            Some("billing")
+        );
+        e.add_why(
+            "billing",
+            "svc:portal",
+            "Members pay here.",
+            "agent",
+            "2026-12-01",
+            true,
+        )
+        .unwrap();
+        e.add_why(
+            "billing",
+            "svc:ledger",
+            "The books.",
+            "angus",
+            "2026-12-01",
+            false,
+        )
+        .unwrap();
+        e.save_checked().unwrap();
+        let o = crate::load(tmp.path()).unwrap();
+        let whys = &o.domains[0].value.whys;
+        assert_eq!(whys.len(), 3);
+        assert_eq!(whys[1].status, crate::schema::Status::Proposed);
+        assert_eq!(whys[1].author, crate::schema::Author::Agent);
+        assert_eq!(whys[2].status, crate::schema::Status::Accepted);
+        assert_eq!(o.domain_of()["svc:ledger"], "billing");
+
+        // Accepting names the person; only proposed items change.
+        let mut e = OverlayEdit::open(tmp.path());
+        assert_eq!(e.accept(&["svc:other".into()], "angus").unwrap(), 0);
+        assert_eq!(e.accept(&[], "angus").unwrap(), 1);
+        assert_eq!(e.mark_reviewed("ext:stripe", "2027-01-02").unwrap(), 1);
+        e.save_checked().unwrap();
+        let o = crate::load(tmp.path()).unwrap();
+        let whys = &o.domains[0].value.whys;
+        assert_eq!(whys[1].status, crate::schema::Status::Accepted);
+        assert_eq!(whys[1].approved_by.as_deref(), Some("angus"));
+        assert_eq!(whys[0].reviewed.unwrap().to_string(), "2027-01-02");
+        let text = std::fs::read_to_string(tmp.path().join("domains/billing.toml")).unwrap();
+        assert!(text.starts_with("# Billing owns money."), "{text}");
     }
 }

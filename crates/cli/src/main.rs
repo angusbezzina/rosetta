@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod atlas;
+
 #[derive(Parser)]
 #[command(
     name = "rosetta",
@@ -114,6 +116,102 @@ enum Command {
     },
     /// Render a graph (IR JSON) as Mermaid.
     Mermaid { graph: PathBuf },
+    /// The atlas: build its lock, diff it, curate it.
+    Atlas {
+        #[command(subcommand)]
+        command: AtlasCmd,
+    },
+    /// Fail when the atlas lies: run every rule in docs/check.md.
+    Check {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Judge new externals and hosting moves against this revision's
+        /// lock (a PR's base), not the committed one.
+        #[arg(long)]
+        base: Option<String>,
+        #[arg(long, value_enum, default_value = "text")]
+        format: atlas::Format,
+        /// Fail on warnings too (the nightly drift audit).
+        #[arg(long)]
+        strict: bool,
+    },
+    /// Set up an atlas: `.rosetta/` with a domain file per domain,
+    /// CODEOWNERS entries, the PR and drift workflows, and the lock.
+    Init {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Owner for `.rosetta/` and each domain file (default: the GitHub
+        /// owner of `origin`).
+        #[arg(long)]
+        owner: Option<String>,
+        /// Product name (default: the directory's name).
+        #[arg(long)]
+        product: Option<String>,
+        /// Write only `.rosetta/`: no CODEOWNERS, no workflows.
+        #[arg(long)]
+        no_github: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum AtlasCmd {
+    /// Rebuild `.rosetta/atlas.lock` (and `[outputs]`), following renames.
+    /// Prints the shape's digest.
+    Build {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Write nothing; exit 1 if anything would change.
+        #[arg(long)]
+        check: bool,
+    },
+    /// What a change does to the map: `BASE..HEAD`, or `BASE` against the
+    /// working tree (default `HEAD`).
+    Diff {
+        #[arg(default_value = "HEAD")]
+        range: String,
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+        #[arg(long, value_enum, default_value = "text")]
+        format: atlas::Format,
+    },
+    /// Record why a part exists or was chosen. Agents write it as proposed.
+    Why {
+        target: String,
+        text: String,
+        /// Domain file to write to (default: the part's domain).
+        #[arg(long)]
+        domain: Option<String>,
+        #[arg(long)]
+        by: Option<String>,
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
+    /// Accept proposed content about these parts (people only).
+    Accept {
+        targets: Vec<String>,
+        /// Accept every proposed item.
+        #[arg(long, conflicts_with = "targets")]
+        all: bool,
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
+    /// Confirm the reasons about these parts still hold (sets `reviewed`).
+    Reviewed {
+        #[arg(required = true)]
+        targets: Vec<String>,
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
+    /// Open a PR with the uncommitted changes under `.rosetta/`.
+    Propose {
+        #[arg(long)]
+        title: Option<String>,
+        /// Print the branch and PR body; change nothing.
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -615,5 +713,39 @@ fn run(cli: Cli) -> Result<ExitCode> {
             print!("{}", rosetta_render::mermaid(&read_graph(&graph)?));
             Ok(ExitCode::SUCCESS)
         }
+        Command::Check {
+            root,
+            base,
+            format,
+            strict,
+        } => atlas::check_cmd(&root, base.as_deref(), format, strict),
+        Command::Init {
+            root,
+            owner,
+            product,
+            no_github,
+        } => atlas::init_cmd(&root, owner, product, no_github),
+        Command::Atlas { command } => match command {
+            AtlasCmd::Build { root, check } => atlas::build(&root, check),
+            AtlasCmd::Diff {
+                range,
+                root,
+                format,
+            } => atlas::diff_cmd(&root, &range, format),
+            AtlasCmd::Why {
+                target,
+                text,
+                domain,
+                by,
+                root,
+            } => atlas::why_cmd(&root, &target, &text, domain, by),
+            AtlasCmd::Accept { targets, all, root } => atlas::accept_cmd(&root, &targets, all),
+            AtlasCmd::Reviewed { targets, root } => atlas::reviewed_cmd(&root, &targets),
+            AtlasCmd::Propose {
+                title,
+                dry_run,
+                root,
+            } => atlas::propose_cmd(&root, title, dry_run),
+        },
     }
 }

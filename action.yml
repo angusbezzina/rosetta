@@ -1,0 +1,116 @@
+name: Rosetta atlas
+description: Check the atlas on pull requests (one sticky comment with the map diff) or audit it for drift (one issue).
+branding:
+  icon: map
+  color: blue
+
+inputs:
+  mode:
+    description: "`pr`: check and diff, comment on the PR. `audit`: check the default branch, keep one drift issue."
+    default: pr
+  root:
+    description: Repo root to check, relative to the checkout.
+    default: "."
+  rosetta:
+    description: Path to a rosetta binary to use instead of downloading a release.
+    default: ""
+  version:
+    description: Release tag to download (default the latest release).
+    default: ""
+  base:
+    description: Base revision for the diff (default the PR's base commit).
+    default: ""
+  token:
+    description: Token for comments and issues.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install rosetta
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        ROSETTA_BIN: ${{ inputs.rosetta }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [ -n "$ROSETTA_BIN" ]; then
+          echo "ROSETTA=$(realpath "$ROSETTA_BIN")" >> "$GITHUB_ENV"
+          exit 0
+        fi
+        case "$(uname -s)-$(uname -m)" in
+          Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
+          Darwin-arm64) target=aarch64-apple-darwin ;;
+          *) echo "no rosetta release for $(uname -s)-$(uname -m); pass the rosetta input" >&2; exit 1 ;;
+        esac
+        dir="$RUNNER_TEMP/rosetta"
+        mkdir -p "$dir"
+        gh release download ${VERSION:+"$VERSION"} --repo angusbezzina/rosetta \
+          --pattern "rosetta-*-$target.tar.gz" --dir "$dir" --clobber
+        tar xzf "$dir"/rosetta-*-"$target".tar.gz -C "$dir" --strip-components 1
+        echo "ROSETTA=$dir/rosetta" >> "$GITHUB_ENV"
+
+    - name: Check and diff
+      id: check
+      shell: bash
+      working-directory: ${{ inputs.root }}
+      env:
+        BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        MODE: ${{ inputs.mode }}
+      run: |
+        set -uo pipefail
+        out="$RUNNER_TEMP/rosetta-report.md"
+        status=0
+        if [ "$MODE" = pr ] && [ -n "$BASE" ]; then
+          "$ROSETTA" check . --base "$BASE" --format markdown > "$RUNNER_TEMP/check.md" || status=$?
+        else
+          # Any finding, warnings included, is drift.
+          "$ROSETTA" check . --strict --format markdown > "$RUNNER_TEMP/check.md" || status=$?
+        fi
+        if [ "$status" -gt 1 ]; then
+          echo "rosetta check could not run (exit $status)" >&2
+          exit "$status"
+        fi
+        {
+          echo "<!-- rosetta-atlas -->"
+          echo "### 🗺️ Rosetta atlas"
+          echo
+          cat "$RUNNER_TEMP/check.md"
+          if [ "$MODE" = pr ] && [ -n "$BASE" ]; then
+            echo
+            echo "<details open><summary>Map diff</summary>"
+            echo
+            "$ROSETTA" atlas diff "$BASE.." --format markdown || echo "_The map diff could not be computed._"
+            echo
+            echo "</details>"
+          fi
+        } > "$out"
+        cat "$out" >> "$GITHUB_STEP_SUMMARY"
+        echo "report=$out" >> "$GITHUB_OUTPUT"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+
+    - name: Comment on the PR
+      if: inputs.mode == 'pr' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.check.outputs.report }}
+      run: bash "$GITHUB_ACTION_PATH/action/sticky.sh" comment "$PR" "$REPORT"
+
+    - name: Keep the drift issue
+      if: inputs.mode == 'audit'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        STATUS: ${{ steps.check.outputs.status }}
+        REPORT: ${{ steps.check.outputs.report }}
+      run: bash "$GITHUB_ACTION_PATH/action/sticky.sh" issue "$STATUS" "$REPORT"
+
+    - name: Fail per policy
+      if: steps.check.outputs.status != '0' && inputs.mode == 'pr'
+      shell: bash
+      run: |
+        echo "rosetta check failed; see the PR comment" >&2
+        exit 1

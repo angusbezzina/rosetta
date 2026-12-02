@@ -74,3 +74,30 @@ jobs:
           name: rosetta-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/rosetta
           if-no-files-found: error
+
+  atlas:
+    name: atlas (governed fixture)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked -p rosetta-cli
+      - name: Reproducible build (regenerate the lock, compare the digest)
+        run: |
+          digest=$(./target/debug/rosetta atlas build --check fixtures/governed/repo)
+          grep -qF "digest = \"$digest\"" fixtures/governed/repo/.rosetta/atlas.lock
+          echo "atlas digest $digest"
+      - name: Rosetta action on the fixture
+        if: github.event_name == 'pull_request'
+        # Forks get a read-only token and cannot comment.
+        continue-on-error: ${{ github.event.pull_request.head.repo.fork }}
+        uses: ./
+        with:
+          root: fixtures/governed/repo
+          rosetta: target/debug/rosetta

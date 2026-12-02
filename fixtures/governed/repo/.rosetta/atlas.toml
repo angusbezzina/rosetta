@@ -1,0 +1,15 @@
+[product]
+name = "Shop"
+
+[check]
+stale_after_days = 365
+
+[[boundary]]
+id = "orders-db-private"
+text = "Only the API writes orders; everything else goes through it."
+from = "*"
+to = "store:db"
+except = ["svc:shop-api"]
+
+[outputs]
+mermaid = "docs/atlas.mmd"

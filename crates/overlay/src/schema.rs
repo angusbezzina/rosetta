@@ -30,10 +30,109 @@ pub struct AtlasFile {
     pub product: Product,
     #[serde(default)]
     pub view: View,
+    /// What `rosetta check` enforces (D2).
+    #[serde(default)]
+    pub check: CheckPolicy,
+    /// Connections that must not exist.
+    #[serde(default, rename = "boundary")]
+    pub boundaries: Vec<Boundary>,
+    /// Files `rosetta atlas build` writes besides `atlas.lock`.
+    #[serde(default)]
+    pub outputs: Outputs,
 }
 
 fn one() -> u32 {
     1
+}
+
+/// The rules `rosetta check` runs, by name (see `docs/check.md`).
+pub const CHECK_RULES: &[&str] = &[
+    "schema",
+    "dangling",
+    "generated",
+    "unmapped",
+    "new-external",
+    "hosting-moved",
+    "shape",
+    "boundary",
+    "missing-why",
+    "stale",
+    "proposed",
+    "agent-approved",
+];
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    /// Fails the check.
+    Error,
+    /// Reported; does not fail.
+    Warn,
+    /// Not run.
+    Off,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CheckPolicy {
+    /// Part families (`svc`, `store`, `ext`...) where every part needs a why.
+    #[serde(default)]
+    #[schemars(with = "Vec<String>")]
+    pub why_required: Vec<S<String>>,
+    /// A why, decision or hosting reason not reviewed for this many days is stale.
+    #[serde(default = "default_stale_days")]
+    pub stale_after_days: u32,
+    /// Severity per rule, overriding the default.
+    #[serde(default)]
+    pub severity: std::collections::BTreeMap<String, Severity>,
+}
+
+fn default_stale_days() -> u32 {
+    365
+}
+
+impl Default for CheckPolicy {
+    fn default() -> Self {
+        CheckPolicy {
+            why_required: Vec::new(),
+            stale_after_days: default_stale_days(),
+            severity: Default::default(),
+        }
+    }
+}
+
+/// A connection that must not exist: no edge from `from` to `to`.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Boundary {
+    /// A slug, unique in the file.
+    #[schemars(with = "String")]
+    pub id: S<String>,
+    /// Why the boundary exists.
+    pub text: String,
+    /// `*` (anything outside `to`), a domain id or a part ID.
+    #[schemars(with = "String")]
+    pub from: S<String>,
+    /// A domain id or a part ID.
+    #[schemars(with = "String")]
+    pub to: S<String>,
+    /// Parts allowed to cross anyway.
+    #[serde(default)]
+    #[schemars(with = "Vec<String>")]
+    pub except: Vec<S<String>>,
+    /// Edge kinds the boundary covers; default: calls, publishes, consumes, reads, writes.
+    #[serde(default)]
+    pub kinds: Vec<rosetta_ir::EdgeKind>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Outputs {
+    /// Write the map as Mermaid to this path (relative to the repo root).
+    #[serde(default)]
+    pub mermaid: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -137,6 +236,13 @@ pub struct Why {
     pub by: String,
     #[schemars(with = "String")]
     pub date: Datetime,
+    /// When a person last confirmed this still holds; defaults to `date`.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub reviewed: Option<Datetime>,
+    /// The human who accepted agent-written content.
+    #[serde(default)]
+    pub approved_by: Option<String>,
     #[serde(default)]
     pub status: Status,
     #[serde(default)]
@@ -164,6 +270,13 @@ pub struct Decision {
     #[serde(default)]
     #[schemars(with = "Option<String>")]
     pub supersedes: Option<S<String>>,
+    /// When a person last confirmed this still holds; defaults to `date`.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub reviewed: Option<Datetime>,
+    /// The human who accepted agent-written content.
+    #[serde(default)]
+    pub approved_by: Option<String>,
     #[serde(default)]
     pub status: Status,
     #[serde(default)]
@@ -190,6 +303,13 @@ pub struct Hosting {
     pub by: String,
     #[schemars(with = "String")]
     pub date: Datetime,
+    /// When a person last confirmed this still holds; defaults to `date`.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub reviewed: Option<Datetime>,
+    /// The human who accepted agent-written content.
+    #[serde(default)]
+    pub approved_by: Option<String>,
     #[serde(default)]
     pub status: Status,
     #[serde(default)]
@@ -248,6 +368,9 @@ pub struct Term {
     #[serde(default)]
     #[schemars(with = "Vec<String>")]
     pub refs: Vec<S<String>>,
+    /// The human who accepted agent-written content.
+    #[serde(default)]
+    pub approved_by: Option<String>,
     #[serde(default)]
     pub status: Status,
     #[serde(default)]

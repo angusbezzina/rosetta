@@ -64,6 +64,14 @@
     "Decision": {
       "type": "object",
       "properties": {
+        "approved_by": {
+          "description": "The human who accepted agent-written content.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "author": {
           "$ref": "#/$defs/Author",
           "default": "human"
@@ -77,6 +85,14 @@
         "id": {
           "description": "Unique within the domain, a slug.",
           "type": "string"
+        },
+        "reviewed": {
+          "description": "When a person last confirmed this still holds; defaults to `date`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "state": {
           "$ref": "#/$defs/DecisionState",
@@ -128,6 +144,14 @@
     "Hosting": {
       "type": "object",
       "properties": {
+        "approved_by": {
+          "description": "The human who accepted agent-written content.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "author": {
           "$ref": "#/$defs/Author",
           "default": "human"
@@ -144,6 +168,14 @@
         },
         "reason": {
           "type": "string"
+        },
+        "reviewed": {
+          "description": "When a person last confirmed this still holds; defaults to `date`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "status": {
           "$ref": "#/$defs/Status",
@@ -174,6 +206,14 @@
     "Why": {
       "type": "object",
       "properties": {
+        "approved_by": {
+          "description": "The human who accepted agent-written content.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "author": {
           "$ref": "#/$defs/Author",
           "default": "human"
@@ -184,6 +224,14 @@
         },
         "date": {
           "type": "string"
+        },
+        "reviewed": {
+          "description": "When a person last confirmed this still holds; defaults to `date`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "status": {
           "$ref": "#/$defs/Status",

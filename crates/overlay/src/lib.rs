@@ -222,6 +222,59 @@ fn validate_atlas(a: &Loaded<AtlasFile>, diags: &mut Vec<Diagnostic>) {
     for h in &a.value.view.hidden {
         check_id(a, h, diags);
     }
+    let c = &a.value.check;
+    for f in &c.why_required {
+        if !rosetta_ir::Family::ALL
+            .iter()
+            .any(|x| x.prefix() == f.get_ref())
+        {
+            diags.push(a.diag(
+                Some(f.span()),
+                format!(
+                    "`{}` is not a part family (actor, svc, store, ext, env, pkg, mod)",
+                    f.get_ref()
+                ),
+            ));
+        }
+    }
+    for rule in c.severity.keys() {
+        if !CHECK_RULES.contains(&rule.as_str()) {
+            diags.push(a.diag(
+                find_key(&a.source, rule),
+                format!("`{rule}` is not a check rule ({})", CHECK_RULES.join(", ")),
+            ));
+        }
+    }
+    let mut ids = BTreeSet::new();
+    for b in &a.value.boundaries {
+        check_slug(a, &b.id, "boundary id", diags);
+        if !ids.insert(b.id.get_ref().as_str()) {
+            diags.push(a.diag(
+                Some(b.id.span()),
+                format!("boundary `{}` is defined twice", b.id.get_ref()),
+            ));
+        }
+        if b.to.get_ref() == "*" {
+            diags.push(a.diag(
+                Some(b.to.span()),
+                "`to` must name a domain or a part, not `*`",
+            ));
+        }
+        for s in std::iter::once(&b.from)
+            .chain(std::iter::once(&b.to))
+            .chain(&b.except)
+        {
+            let v = s.get_ref();
+            if v != "*" && v.contains(':') {
+                check_id(a, s, diags);
+            } else if v != "*" && rosetta_ir::slugify(v) != *v {
+                diags.push(a.diag(
+                    Some(s.span()),
+                    format!("`{v}` is neither a part ID nor a domain id"),
+                ));
+            }
+        }
+    }
 }
 
 fn validate_domains(domains: &[Loaded<DomainFile>], diags: &mut Vec<Diagnostic>) {
@@ -401,6 +454,15 @@ impl Overlay {
         let a = &self.atlas;
         for h in &a.value.view.hidden {
             push(&a.path, &a.source, h);
+        }
+        for b in &a.value.boundaries {
+            for s in std::iter::once(&b.from)
+                .chain(std::iter::once(&b.to))
+                .chain(&b.except)
+                .filter(|s| s.get_ref().contains(':'))
+            {
+                push(&a.path, &a.source, s);
+            }
         }
         for d in &self.domains {
             for m in &d.value.members {
