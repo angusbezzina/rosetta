@@ -72,6 +72,7 @@ kinds = ["reads", "writes"]     # default: calls, publishes, consumes, reads, wr
 mermaid = "docs/atlas.mmd"
 tours = "docs/tours"            # one Markdown file per tour (docs/layers.md)
 glossary = "GLOSSARY.md"        # the published glossary (docs/glossary.md)
+atlas = "ATLAS.md"              # the map as a document (docs/agents.md)
 
 [layout]                        # where things go on the map (docs/layout.md)
 order = ["checkout", "catalog"] # district order when laid out afresh; others follow by id

@@ -87,6 +87,14 @@ fn outputs(root: &Path, overlay: Option<&Overlay>, g: &Graph) -> Vec<Generated> 
         }
     }
     if let Some(o) = overlay
+        && let Some(path) = o.atlas.value.outputs.atlas.as_deref()
+    {
+        out.push(Generated {
+            path: root.join(path),
+            expected: atlas_doc(root, g),
+        });
+    }
+    if let Some(o) = overlay
         && let Some(path) = o.atlas.value.outputs.glossary.as_deref()
     {
         let terms: Vec<rosetta_render::glossary::Term> = o
@@ -754,6 +762,34 @@ fn editor() -> String {
 /// `rosetta atlas bundle`: print the viewer's bundle as JSON.
 pub fn bundle_cmd(root: &Path) -> Result<ExitCode> {
     println!("{}", make_bundle(root, false, false)?.to_json());
+    Ok(ExitCode::SUCCESS)
+}
+
+/// ATLAS.md for `root`'s graph. Built with a fixed date: the document
+/// shows no staleness, so it never changes with the calendar.
+fn atlas_doc(root: &Path, g: &Graph) -> String {
+    match rosetta_serve::assemble::assemble(
+        root,
+        g.clone(),
+        &rosetta_serve::assemble::Options {
+            source: None,
+            redact: false,
+            today: "2000-01-01",
+        },
+    ) {
+        Ok(b) => rosetta_render::atlas_md::markdown(&b),
+        Err(d) => d
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n"),
+    }
+}
+
+/// `rosetta atlas doc`: print ATLAS.md.
+pub fn doc_cmd(root: &Path) -> Result<ExitCode> {
+    let g = extract(root)?;
+    print!("{}", atlas_doc(root, &g));
     Ok(ExitCode::SUCCESS)
 }
 

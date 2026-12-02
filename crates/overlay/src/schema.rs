@@ -168,6 +168,9 @@ pub struct Outputs {
     /// Write the published glossary here (`GLOSSARY.md`).
     #[serde(default)]
     pub glossary: Option<String>,
+    /// Write the map as a document here (`ATLAS.md`).
+    #[serde(default)]
+    pub atlas: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]

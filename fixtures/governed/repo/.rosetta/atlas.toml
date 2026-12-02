@@ -12,4 +12,5 @@ to = "store:db"
 except = ["svc:shop-api"]
 
 [outputs]
+atlas = "ATLAS.md"
 mermaid = "docs/atlas.mmd"

@@ -6,11 +6,15 @@
 //! - [`patch`]: what changed between two bundles (E8.3).
 //! - [`edits`]: write-back from the viewer and the review queue (E8.4, E8.5).
 //! - [`server`]: `rosetta atlas serve` (E8.1, E8.2).
+//! - [`query`]: questions about the map as JSON (E11.3).
+//! - [`mcp`]: the same questions, and proposals, for agents over MCP (E11.4).
 
 pub mod assemble;
 pub mod bundle;
 pub mod edits;
+pub mod mcp;
 pub mod patch;
+pub mod query;
 pub mod redact;
 pub mod server;
 

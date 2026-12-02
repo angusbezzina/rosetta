@@ -1631,6 +1631,7 @@ dependencies = [
  "resvg",
  "rosetta-ir",
  "rosetta-layout",
+ "rosetta-serve",
 ]
 
 [[package]]

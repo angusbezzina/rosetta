@@ -209,6 +209,14 @@
     "Outputs": {
       "type": "object",
       "properties": {
+        "atlas": {
+          "description": "Write the map as a document here (`ATLAS.md`).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "glossary": {
           "description": "Write the published glossary here (`GLOSSARY.md`).",
           "type": [
