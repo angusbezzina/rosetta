@@ -1,4 +1,4 @@
-# Terraform and OpenTofu (E2.4)
+# Terraform and OpenTofu (E2.4).
 
 <!-- Generated from crates/extract/src/extractors/terraform.rs; edit the module docs there. -->
 
@@ -31,7 +31,13 @@ Delivery layer: `ext:terraform`, which deploys every part; its state
 backend (`store:tf-state`), which it reads and writes; and vendors whose
 provider is in the registry (`datadog`), which it calls.
 
+**Plan JSON (E2.15).** When a root holds `terraform show -json` output
+(`tfplan.json`, `plan.json` or `*.tfplan.json`), it settles what the HCL
+cannot: a module call or resource missing from the plan (its `count` or
+`for_each` came to nothing) is not drawn, with an `inactive` warning, and
+one with several instances becomes one part per instance
+(`module.worker["eu"]` is `svc:worker-eu`). Only addresses are read: the
+plan's values, which hold secrets, are discarded as it is parsed.
+
 Resource types the registry does not know are `first_seen` warnings.
 Attribute values are never copied into output, apart from the region.
-
-Source: [`crates/extract/src/extractors/terraform.rs`](../../crates/extract/src/extractors/terraform.rs)

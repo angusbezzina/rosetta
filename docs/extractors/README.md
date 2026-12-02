@@ -42,7 +42,8 @@ that.
 
 | Extractor | Reads | Doc |
 |---|---|---|
-| `terraform` | `*.tf`; `*.tfvars` for the region variable only | [terraform.md](terraform.md) |
+| `terraform` | `*.tf`; `*.tfvars` for the region variable only; plan JSON addresses (never values) | [terraform.md](terraform.md) |
+| `pulumi` | `Pulumi.yaml` projects: TypeScript/JavaScript, Python and YAML programs; stack files for region and project only | [pulumi.md](pulumi.md) |
 | `kubernetes` | manifests, Kustomize, Helm | [kubernetes.md](kubernetes.md) |
 | `compose` | `compose.yaml`, `docker-compose*.yml` | below |
 | `platform` | Vercel, Fly, Netlify, Cloudflare, Render, Serverless, Firebase, Supabase, Procfile | [platform.md](platform.md) |

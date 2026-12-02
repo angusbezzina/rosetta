@@ -67,6 +67,59 @@ fn positional<'a>(words: &[&'a str], skip: usize) -> Option<&'a str> {
         .copied()
 }
 
+/// The build context of a `docker build` / `docker buildx build` line, as
+/// a repo-relative directory (`.` and variables are not directories).
+fn build_context(line: &str) -> Option<String> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let start = words
+        .windows(2)
+        .position(|w| w == ["docker", "build"])
+        .map(|i| i + 2)
+        .or_else(|| {
+            words
+                .windows(3)
+                .position(|w| w == ["docker", "buildx", "build"])
+                .map(|i| i + 3)
+        })?;
+    // Flags that take a value.
+    const VALUED: &[&str] = &[
+        "-t",
+        "--tag",
+        "-f",
+        "--file",
+        "--build-arg",
+        "--platform",
+        "--target",
+        "--label",
+        "--cache-from",
+        "--cache-to",
+        "--secret",
+        "--network",
+        "--progress",
+        "-o",
+        "--output",
+    ];
+    let mut i = start;
+    let mut ctx = None;
+    while i < words.len() {
+        let w = words[i];
+        if VALUED.contains(&w) {
+            i += 2;
+            continue;
+        }
+        if w.starts_with('-') {
+            i += 1;
+            continue;
+        }
+        ctx = Some(w);
+        break;
+    }
+    let ctx = ctx?.trim_matches(|c| c == '"' || c == '\'');
+    let ctx = ctx.trim_start_matches("./").trim_end_matches('/');
+    (!ctx.is_empty() && ctx != "." && !ctx.contains('$') && !ctx.contains(".."))
+        .then(|| ctx.to_string())
+}
+
 /// Deploy targets in one shell command line.
 fn command_targets(line: &str) -> Vec<(Target, &'static str)> {
     let words: Vec<&str> = line.split_whitespace().collect();
@@ -240,6 +293,8 @@ impl Extractor for Ci {
                 let jname = jname.as_str().unwrap_or("job");
                 let job_at = At::new(rel, line_of(&src, &format!("\n  {jname}:")).map(|l| l + 1));
                 let mut found: Vec<(Target, &'static str, At)> = Vec::new();
+                // Directories the job builds images from (`docker build DIR`).
+                let mut built: Vec<(String, At)> = Vec::new();
                 for step in job
                     .get("steps")
                     .and_then(Value::as_sequence)
@@ -255,6 +310,9 @@ impl Extractor for Ci {
                             for (t, p) in command_targets(l) {
                                 let at = At::new(rel, line_of(&src, l).or(job_at.line));
                                 found.push((t, p, at));
+                            }
+                            if let Some(dir) = build_context(l) {
+                                built.push((dir, At::new(rel, line_of(&src, l).or(job_at.line))));
                             }
                         }
                     }
@@ -309,6 +367,27 @@ impl Extractor for Ci {
                     }
                 }
 
+                // A job that builds one directory and deploys one named part
+                // ships that directory's code as the part: the linker joins
+                // them (`deploy-build`).
+                let named: Vec<&Id> = found
+                    .iter()
+                    .filter_map(|(t, _, _)| match t {
+                        Target::Part(id) if id.family() == Family::Svc => Some(id),
+                        _ => None,
+                    })
+                    .collect();
+                if let ([(dir, at)], [id]) = (built.as_slice(), named.as_slice()) {
+                    f.record(
+                        crate::record::RecordKind::Build,
+                        Some(id),
+                        dir.rsplit('/').next().unwrap_or(dir).to_string(),
+                        Some(dir.clone()),
+                        vec![],
+                        Source::Inferred,
+                        at,
+                    );
+                }
                 for (t, _, at) in found {
                     let (kind, to) = match t {
                         Target::Part(id) => {
@@ -399,6 +478,22 @@ pub fn expand_env_deploys(g: &mut Graph) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn docker_build_contexts() {
+        assert_eq!(
+            build_context("docker build -t \"$IMAGE\" services/api").as_deref(),
+            Some("services/api")
+        );
+        assert_eq!(
+            build_context("docker buildx build --platform linux/amd64 -f api/Dockerfile ./api/")
+                .as_deref(),
+            Some("api")
+        );
+        assert_eq!(build_context("docker build -t x ."), None);
+        assert_eq!(build_context("docker build -t x $CTX"), None);
+        assert_eq!(build_context("docker push x"), None);
+    }
+
     use super::*;
 
     fn cx(files: &[(&str, &str)]) -> (tempfile::TempDir, Context) {
