@@ -1,0 +1,11 @@
+id = "web"
+name = "Web"
+description = "The Mealplot app people use, and the data behind it."
+members = ["store:supabase-db", "store:supabase-storage", "svc:mealplot", "svc:vercel-cron"]
+
+[[hosting]]
+target = "svc:mealplot"
+host = "vercel"
+reason = "Next.js previews for every pull request come free on Vercel, and the team already knew it."
+by = "owner"
+date = 2026-12-01

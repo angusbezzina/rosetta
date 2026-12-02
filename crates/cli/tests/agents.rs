@@ -241,7 +241,8 @@ fn an_agent_answers_the_five_questions_over_mcp_alone() {
         json!({"part": "svc:weekly-digest", "text": "Runs next to the data it reads."}),
     );
     assert_eq!(v["status"], "proposed");
-    let domain = std::fs::read_to_string(root.join(".rosetta/domains/web.toml")).unwrap();
+    // The weekly digest belongs to the fixture's `digest` domain.
+    let domain = std::fs::read_to_string(root.join(".rosetta/domains/digest.toml")).unwrap();
     assert!(
         domain.contains("status = \"proposed\"") && domain.contains("author = \"agent\""),
         "{domain}"

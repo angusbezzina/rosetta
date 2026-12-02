@@ -22,6 +22,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// The evaluation study (E12): run a participant's session, score results.
+    Study {
+        #[command(subcommand)]
+        command: StudyCmd,
+    },
     /// Serve the map to agents over the Model Context Protocol (stdio).
     /// Read tools answer questions; write tools only create proposals.
     Mcp {
@@ -289,6 +294,42 @@ enum AtlasCmd {
         dry_run: bool,
         #[arg(long, default_value = ".")]
         root: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
+enum StudyCmd {
+    /// Serve a fixture with a participant's plan: five questions, each in
+    /// its assigned view, timed; answers are saved to --results.
+    Run {
+        /// The study file (docs/evaluation/study.toml).
+        study: PathBuf,
+        #[arg(long)]
+        fixture: String,
+        #[arg(long)]
+        participant: u32,
+        #[arg(long, default_value = "study-results")]
+        results: PathBuf,
+        #[arg(long, default_value_t = 4317)]
+        port: u16,
+        #[arg(long)]
+        open: bool,
+    },
+    /// Print a participant's plan (tasks, order and views) as JSON.
+    Plan {
+        study: PathBuf,
+        #[arg(long)]
+        fixture: String,
+        #[arg(long)]
+        participant: u32,
+    },
+    /// Print each task's answer key: the map's own answer.
+    Keys { study: PathBuf },
+    /// Score saved answers: accuracy and time by task and view, and D9's verdict.
+    Score {
+        study: PathBuf,
+        /// Answer files (JSON lines) written by `study run`.
+        results: Vec<PathBuf>,
     },
 }
 
@@ -832,6 +873,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 ExitCode::from(1)
             })
         }
+        Command::Study { command } => study_cmd(command),
         Command::Mcp { root } => {
             let m = rosetta_serve::mcp::Mcp::open(&root, &today())
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -1028,4 +1070,117 @@ fn run(cli: Cli) -> Result<ExitCode> {
             } => atlas::propose_cmd(&root, title, dry_run),
         },
     }
+}
+
+fn load_study(p: &Path) -> Result<rosetta_serve::study::StudyFile> {
+    let text = std::fs::read_to_string(p)?;
+    toml::from_str(&text).map_err(|e| anyhow::anyhow!("{}: {e}", p.display()))
+}
+
+fn study_cmd(c: StudyCmd) -> Result<ExitCode> {
+    use rosetta_serve::study;
+    match c {
+        StudyCmd::Plan {
+            study: f,
+            fixture,
+            participant,
+        } => {
+            let s = load_study(&f)?;
+            let p = study::plan(&s, &fixture, participant).map_err(|e| anyhow::anyhow!("{e}"))?;
+            println!("{}", serde_json::to_string_pretty(&p)?);
+            Ok(ExitCode::SUCCESS)
+        }
+        StudyCmd::Run {
+            study: f,
+            fixture,
+            participant,
+            results,
+            port,
+            open,
+        } => {
+            let s = load_study(&f)?;
+            let p = study::plan(&s, &fixture, participant).map_err(|e| anyhow::anyhow!("{e}"))?;
+            let fx = s
+                .fixtures
+                .iter()
+                .find(|x| x.id == fixture)
+                .expect("planned");
+            let root = f.parent().unwrap_or(Path::new(".")).join(&fx.path);
+            atlas::serve_with(
+                &root,
+                "127.0.0.1".parse().expect("ip"),
+                port,
+                open,
+                Some(serde_json::to_string(&p)?),
+                Some(results),
+            )
+        }
+        StudyCmd::Keys { study: f } => {
+            let s = load_study(&f)?;
+            let mut out = serde_json::Map::new();
+            for fx in &s.fixtures {
+                let root = f.parent().unwrap_or(Path::new(".")).join(&fx.path);
+                let b = atlas::make_bundle(&root, false, false)?;
+                let a = rosetta_serve::query::Atlas::new(&b);
+                let mut keys = serde_json::Map::new();
+                for t in &fx.tasks {
+                    let ask =
+                        ask_of(&t.query).map_err(|e| anyhow::anyhow!("{}/{}: {e}", fx.id, t.id))?;
+                    let v = a
+                        .answer(&ask)
+                        .map_err(|e| anyhow::anyhow!("{}/{}: {e}", fx.id, t.id))?;
+                    keys.insert(
+                        t.id.clone(),
+                        serde_json::json!({"question": t.question, "expect": t.expect, "key": v}),
+                    );
+                }
+                out.insert(fx.id.clone(), serde_json::Value::Object(keys));
+            }
+            println!("{}", serde_json::to_string_pretty(&out)?);
+            Ok(ExitCode::SUCCESS)
+        }
+        StudyCmd::Score { study: f, results } => {
+            let s = load_study(&f)?;
+            let mut answers = Vec::new();
+            for r in results {
+                for line in std::fs::read_to_string(&r)?
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                {
+                    answers.push(serde_json::from_str::<study::Answer>(line)?);
+                }
+            }
+            print!("{}", study::report(&s, &answers));
+            Ok(ExitCode::SUCCESS)
+        }
+    }
+}
+
+/// A study task's query, as `rosetta atlas query` arguments.
+fn ask_of(q: &[String]) -> std::result::Result<rosetta_serve::query::Ask, String> {
+    use rosetta_serve::query::Ask;
+    let arg = |i: usize| {
+        q.get(i)
+            .cloned()
+            .ok_or_else(|| format!("`{}` needs an argument", q[0]))
+    };
+    Ok(match q.first().map(String::as_str) {
+        Some("part") => Ask::Part(arg(1)?),
+        Some("hosting") => Ask::Hosting(arg(1)?),
+        Some("callers") => Ask::Callers(arg(1)?),
+        Some("calls") => Ask::Calls(arg(1)?),
+        Some("blast") => Ask::Blast {
+            part: arg(1)?,
+            down: q.iter().any(|x| x == "--down"),
+            hops: 3,
+        },
+        Some("owner") => Ask::Owner(arg(1)?),
+        Some("owns") => Ask::Owns(arg(1)?),
+        Some("flow") => Ask::Flow(arg(1)?),
+        Some("externals") => Ask::Externals {
+            data: q.iter().any(|x| x == "--data"),
+        },
+        Some("search") => Ask::Search(arg(1)?),
+        other => return Err(format!("unknown query {other:?}")),
+    })
 }

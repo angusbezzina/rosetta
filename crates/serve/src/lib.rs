@@ -8,6 +8,7 @@
 //! - [`server`]: `rosetta atlas serve` (E8.1, E8.2).
 //! - [`query`]: questions about the map as JSON (E11.3).
 //! - [`mcp`]: the same questions, and proposals, for agents over MCP (E11.4).
+//! - [`study`]: the evaluation study kit (E12.1).
 
 pub mod assemble;
 pub mod bundle;
@@ -17,5 +18,6 @@ pub mod patch;
 pub mod query;
 pub mod redact;
 pub mod server;
+pub mod study;
 
 pub use bundle::{Bundle, Inputs};

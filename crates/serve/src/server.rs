@@ -49,6 +49,10 @@ pub struct Config {
     pub today: String,
     /// Open-in-editor link template.
     pub editor: String,
+    /// A study plan (E12.1) to run in the viewer, as JSON.
+    pub study: Option<String>,
+    /// Where study answers are saved, one JSON line each.
+    pub results: Option<PathBuf>,
 }
 
 struct Live {
@@ -166,6 +170,7 @@ impl Server {
             .route("/api/ws", get(ws))
             .route("/api/edit", axum::routing::post(edit))
             .route("/api/queue", get(queue))
+            .route("/api/study", axum::routing::post(study_answer))
             .route("/{file}", get(asset))
             .layer(middleware::from_fn_with_state(self.clone(), guard))
             .with_state(self.clone())
@@ -264,8 +269,44 @@ fn ignored(rel: &str) -> bool {
 
 const INDEX: &str = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Rosetta atlas</title>\n<link rel=\"stylesheet\" href=\"app.css\">\n</head>\n<body>\n<div id=\"app\"></div>\n<script type=\"module\" src=\"app.js\"></script>\n</body>\n</html>\n";
 
-async fn index() -> impl IntoResponse {
-    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], INDEX)
+async fn index(State(s): State<Arc<Server>>) -> impl IntoResponse {
+    let page = match &s.cfg.study {
+        // The study plan rides in the page; the viewer shows its panel.
+        Some(plan) => INDEX.replace(
+            "<script type=\"module\"",
+            &format!(
+                "<script type=\"application/json\" id=\"rosetta-study\">{}</script>\n<script type=\"module\"",
+                plan.replace("</", "<\\/")
+            ),
+        ),
+        None => INDEX.to_string(),
+    };
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], page)
+}
+
+/// Save one study answer (E12.1).
+async fn study_answer(State(s): State<Arc<Server>>, body: axum::body::Bytes) -> Response {
+    let Some(dir) = &s.cfg.results else {
+        return (StatusCode::NOT_FOUND, "no study running").into_response();
+    };
+    let a: crate::study::Answer = match serde_json::from_slice(&body) {
+        Ok(a) => a,
+        Err(e) => return (StatusCode::BAD_REQUEST, e.to_string()).into_response(),
+    };
+    let file = dir.join(format!("{}-p{}.jsonl", a.fixture, a.participant));
+    let line = serde_json::to_string(&a).unwrap_or_default() + "\n";
+    let r = std::fs::create_dir_all(dir).and_then(|_| {
+        use std::io::Write;
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&file)?
+            .write_all(line.as_bytes())
+    });
+    match r {
+        Ok(()) => axum::Json(json!({"ok": true})).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
 }
 
 async fn asset(UrlPath(file): UrlPath<String>) -> Response {

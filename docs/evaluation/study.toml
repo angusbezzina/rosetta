@@ -1,0 +1,76 @@
+# The evaluation study (E12.1, D9): five system questions per fixture.
+# Each task's key is the map's own answer (`query`, as `rosetta atlas
+# query` arguments); `expect` lists the words a correct answer names.
+# `rosetta study keys` prints the keys; a test checks every expected word
+# is in its key. The private fixture's tasks live in a study file of its
+# own, outside this repo.
+
+views = ["map", "city", "outline"]
+
+[[fixture]]
+id = "small-product"
+path = "../../fixtures/small-product/repo"
+
+[[fixture.task]]
+id = "hosting"
+question = "Where is the Mealplot web app hosted, and why there?"
+query = ["hosting", "svc:mealplot"]
+expect = ["vercel", "preview"]
+
+[[fixture.task]]
+id = "checkout"
+question = "What happens when someone subscribes at checkout? Name the services involved, in order."
+query = ["flow", "checkout"]
+expect = ["stripe", "webhook", "resend"]
+
+[[fixture.task]]
+id = "datastore"
+question = "What would break if Supabase Postgres went down?"
+query = ["blast", "store:supabase-db"]
+expect = ["mealplot", "weekly-digest"]
+
+[[fixture.task]]
+id = "customer-data"
+question = "Which external services receive data from parts that hold customer data?"
+query = ["externals", "--data"]
+expect = ["stripe", "resend"]
+
+[[fixture.task]]
+id = "ownership"
+question = "What does the @mealplot/growth team own?"
+query = ["owns", "@mealplot/growth"]
+expect = ["weekly-digest"]
+
+[[fixture]]
+id = "microservices"
+path = "../../fixtures/microservices/repo"
+
+[[fixture.task]]
+id = "hosting"
+question = "Where does the checkout service run?"
+query = ["hosting", "svc:checkout"]
+expect = ["kubernetes"]
+
+[[fixture.task]]
+id = "checkout"
+question = "What does checkout call when an order is placed?"
+query = ["flow", "svc:checkout"]
+expect = ["payment", "cart"]
+
+[[fixture.task]]
+id = "cache"
+question = "What breaks if the Redis cache fails?"
+query = ["blast", "store:redis"]
+expect = ["cart"]
+
+[[fixture.task]]
+id = "customer-data"
+question = "Which external services receive data from parts that hold customer data?"
+query = ["externals", "--data"]
+expect = ["stripe"]
+
+[[fixture.task]]
+id = "search"
+question = "Which parts read from or write to Postgres?"
+query = ["callers", "store:postgres"]
+expect = ["checkout"]

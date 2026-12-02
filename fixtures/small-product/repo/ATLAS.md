@@ -47,12 +47,14 @@ What runs, where, and why, by domain.
 
 ```mermaid
 flowchart LR
-  subgraph D_mealplot["mealplot"]
+  subgraph D_digest["Weekly digest"]
+    svc_weekly_digest{{"weekly-digest [function · Supabase]"}}
+  end
+  subgraph D_web["Web"]
     store_supabase_db[("Supabase Postgres [datastore · Supabase]")]
     store_supabase_storage[("Supabase Storage [object storage · Supabase]")]
     svc_mealplot["mealplot [frontend · Vercel, iad1]"]
     svc_vercel_cron["Vercel Cron [entry · Vercel, iad1]"]
-    svc_weekly_digest{{"weekly-digest [function · Supabase]"}}
   end
   actor_user(["User"])
   ext_resend["Resend"]
@@ -76,7 +78,21 @@ flowchart LR
   svc_weekly_digest -.->|"writes"| store_supabase_storage
 ```
 
-### mealplot
+### Weekly digest
+
+The Monday email of each subscriber's plan.
+
+Owners: @mealplot/growth.
+
+| Part | Kind | Runs on | Why |
+|---|---|---|---|
+| weekly-digest (`svc:weekly-digest`) | function | Supabase | Runs as a Supabase Edge Function next to the data it reads, so the digest needs no server of its own. |
+
+### Web
+
+The Mealplot app people use, and the data behind it.
+
+Owners: @mealplot/web.
 
 | Part | Kind | Runs on | Why |
 |---|---|---|---|
@@ -84,7 +100,10 @@ flowchart LR
 | Supabase Storage (`store:supabase-storage`) | object storage | Supabase |  |
 | mealplot (`svc:mealplot`) | frontend | Vercel, iad1 |  |
 | Vercel Cron (`svc:vercel-cron`) | entry | Vercel, iad1 |  |
-| weekly-digest (`svc:weekly-digest`) | function | Supabase |  |
+
+Why it runs where it runs:
+
+- **mealplot** on vercel: Next.js previews for every pull request come free on Vercel, and the team already knew it.
 
 ## Tours
 

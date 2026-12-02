@@ -9,16 +9,26 @@ connect, and why they are the way they are. You can view it as a 2D Map, a
   of project-specific terms, changed only through reviewed PRs.
 - **Checked**: CI fails when the map stops matching the code.
 
-Status: foundations (E1). Planning lives in beads (`bd ready`).
+Status: v0.1 release candidate. Planning lives in beads (`bd ready`).
 
-## Build
+## Install
 
 ```bash
-cargo build --release      # target/release/rosetta
-cargo test --workspace
+curl -fsSL https://raw.githubusercontent.com/angusbezzina/rosetta/main/install.sh | sh
 ```
 
-## Commands so far
+Or build it: `cargo build --release` (`target/release/rosetta`).
+
+## Getting started
+
+```bash
+cd your-repo
+rosetta init --owner @your-team     # .rosetta/, CODEOWNERS, PR and drift workflows
+rosetta atlas serve --open          # the Map, City and Outline, live as you save
+rosetta check                       # what CI runs on every PR
+```
+
+## Commands
 
 | Command | Does |
 |---|---|
@@ -32,6 +42,7 @@ cargo test --workspace
 | `rosetta atlas query <question> [--root repo]` | Ask the map: hosting, flow, blast, externals, owns, part… (JSON) |
 | `rosetta atlas doc [repo]` | ATLAS.md: the map as a document with Mermaid diagrams |
 | `rosetta mcp [repo]` | The map for agents over MCP; writes are proposals only |
+| `rosetta study run\|plan\|keys\|score` | The evaluation study: timed sessions per view, answer keys, D9's verdict |
 | `rosetta glossary candidates [repo]` | Project-specific terms worth a glossary entry, with where each was found |
 | `rosetta atlas diff [BASE..HEAD]` | What a change does to the map |
 | `rosetta atlas why PART "TEXT"` | Record why a part exists (agents: as proposed) |
@@ -68,6 +79,8 @@ cargo test --workspace
 - `docs/layers.md`: layers (hosting, ownership, why coverage, checks, glossary, data flow), environments, tours
 - `docs/glossary.md`: the glossary: candidates, specificity scoring, publishing rules, GLOSSARY.md, enforcement
 - `docs/agents.md`: ATLAS.md, `rosetta atlas query`, the MCP server
+- `docs/evaluation/protocol.md`: the evaluation study (D9) and `rosetta study`
+- `docs/security.md`, `docs/release.md`: security review and release checklist
 - `docs/truth-format.md`: ground truths for scoring extractors
 - `fixtures/`: four public fixtures with hand-written ground truths
 
