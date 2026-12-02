@@ -164,6 +164,20 @@ enum AtlasCmd {
         #[arg(long)]
         check: bool,
     },
+    /// Open the viewer on localhost; the map follows your edits as you save,
+    /// and edits made in the viewer are written to `.rosetta/` as proposals.
+    Serve {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        #[arg(long, default_value_t = 4317)]
+        port: u16,
+        /// Address to bind. Anything but localhost exposes the map.
+        #[arg(long, default_value = "127.0.0.1")]
+        host: std::net::IpAddr,
+        /// Open the viewer in a browser.
+        #[arg(long)]
+        open: bool,
+    },
     /// Print the viewer's bundle (graph, layouts, reasons, glossary) as JSON.
     Bundle {
         #[arg(default_value = ".")]
@@ -423,7 +437,7 @@ fn check_graph(path: &Path, g: &Graph) -> Result<()> {
 }
 
 /// Today's date (UTC) as YYYY-MM-DD.
-fn today() -> String {
+pub(crate) fn today() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -441,7 +455,7 @@ fn today() -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-fn who() -> String {
+pub(crate) fn who() -> String {
     std::process::Command::new("git")
         .args(["config", "user.name"])
         .output()
@@ -787,6 +801,12 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Atlas { command } => match command {
             AtlasCmd::Build { root, check } => atlas::build(&root, check),
             AtlasCmd::Bundle { root } => atlas::bundle_cmd(&root),
+            AtlasCmd::Serve {
+                root,
+                port,
+                host,
+                open,
+            } => atlas::serve_cmd(&root, host, port, open),
             AtlasCmd::Layout {
                 root,
                 projection,

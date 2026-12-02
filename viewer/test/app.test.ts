@@ -66,7 +66,7 @@ function withNotes() {
 test("the Map renders without WebGL and shares selection with the panel", async () => {
   const dom = installDom();
   const b = withNotes();
-  const store: Store = mount(document.getElementById("app")!, b, { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
+  const store: Store = mount(document.getElementById("app")!, b, { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
   await tick();
   const svg = document.querySelector("svg.map");
   assert.ok(svg, "map drawn");
@@ -94,7 +94,7 @@ test("the Map renders without WebGL and shares selection with the panel", async 
 
 test("the Map is usable by keyboard", async () => {
   installDom();
-  const store = mount(document.getElementById("app")!, fixture(), { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
+  const store = mount(document.getElementById("app")!, fixture(), { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
   await tick();
   const svg = document.querySelector("svg.map")!;
   key(svg, "ArrowRight");
@@ -121,7 +121,7 @@ test("the Map is usable by keyboard", async () => {
 
 test("the Outline is a keyboard treegrid sharing the selection", async () => {
   const dom = installDom("#view=outline");
-  const store = mount(document.getElementById("app")!, withNotes(), { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
+  const store = mount(document.getElementById("app")!, withNotes(), { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
   await tick();
   const grid = document.querySelector("[role=treegrid]")!;
   assert.ok(grid);
@@ -155,7 +155,7 @@ test("the Outline is a keyboard treegrid sharing the selection", async () => {
 test("views and projection switch from the URL and the tabs", async () => {
   installDom("#proj=deployment");
   const b = fixture();
-  const store = mount(document.getElementById("app")!, b, { remember: false });
+  const store = mount(document.getElementById("app")!, b, { remember: false }).store;
   await tick();
   assert.equal(document.querySelectorAll("[role=tab]").length, 2, "no City tab in an export");
   assert.equal(document.querySelectorAll("svg.map .region").length, b.layouts.deployment.regions.length);
@@ -193,7 +193,7 @@ test("the Map opens where the City was looking, and reports where it looks", asy
 
 test("without WebGL the City says so, and the selection carries on", async () => {
   installDom("#view=city&sel=svc:cart");
-  const store = mount(document.getElementById("app")!, fixture(), { city: () => import("../src/city"), remember: false });
+  const store = mount(document.getElementById("app")!, fixture(), { city: () => import("../src/city"), remember: false }).store;
   await tick();
   await tick();
   assert.match(document.querySelector(".city-placeholder")?.textContent ?? "", /needs WebGL/);

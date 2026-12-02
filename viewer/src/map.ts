@@ -21,7 +21,7 @@ const MARGIN = 2;
 
 export class MapView {
   readonly el: SVGSVGElement;
-  private readonly model: Model;
+  private model: Model;
   private readonly store: Store;
   private readonly world: SVGGElement;
   private readonly regionsLayer: SVGGElement;
@@ -72,8 +72,34 @@ export class MapView {
     this.update(store.get(), null);
   }
 
+  /**
+   * A live update (E8.3): redraw on the new layout without moving the
+   * camera; cards that moved slide to their new place, new ones fade in.
+   */
+  reload(model: Model, st: State): void {
+    const before = new Map(this.layout.parts.map((p) => [p.id, p.rect]));
+    this.model = model;
+    this.build(st, true);
+    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const [id, g] of this.cards) {
+      const was = before.get(id);
+      const now = this.layout.parts.find((p) => p.id === id)?.rect;
+      if (!was) {
+        g.classList.add("appear");
+      } else if (now && !reduce && (was.x !== now.x || was.y !== now.y)) {
+        // FLIP: start where it was, then glide to where it is.
+        g.style.transform = `translate(${was.x - now.x}px, ${was.y - now.y}px)`;
+        requestAnimationFrame(() => {
+          g.classList.add("moving");
+          g.style.transform = "";
+        });
+      }
+    }
+    this.update(st, null);
+  }
+
   /** Draw regions and cards for the current projection. */
-  private build(st: State): void {
+  private build(st: State, keepCamera = false): void {
     this.layout = this.model.layout(st.proj);
     clear(this.regionsLayer);
     clear(this.partsLayer);
@@ -109,6 +135,7 @@ export class MapView {
       this.partsLayer.append(card);
     }
     this.proj = st.proj;
+    if (keepCamera) return;
     // Open where the City (or an earlier Map) was looking (E7.7).
     const v = getViewport(st.proj);
     if (v && v.w > 0) {

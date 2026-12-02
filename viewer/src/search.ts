@@ -8,7 +8,7 @@ export class Search {
   readonly el: HTMLElement;
   private readonly input: HTMLInputElement;
   private readonly list: HTMLUListElement;
-  private readonly model: Model;
+  private model: Model;
   private readonly store: Store;
   private results: string[] = [];
   private active = -1;
@@ -33,6 +33,10 @@ export class Search {
     this.input.addEventListener("keydown", (ev) => this.key(ev));
     this.input.addEventListener("blur", () => setTimeout(() => this.close(), 150));
     this.el = h("div", { class: "search" }, this.input, this.list);
+  }
+
+  setModel(m: Model): void {
+    this.model = m;
   }
 
   focus(): void {

@@ -26,6 +26,7 @@ cargo test --workspace
 | `rosetta check [repo] [--base REV]` | Fail when the atlas lies (`--format text\|json\|markdown`) |
 | `rosetta atlas build [repo] [--check]` | Rebuild `.rosetta/atlas.lock`, the committed shape of the map, and `layout.lock`, where everything sits |
 | `rosetta atlas layout [repo] [--projection P]` | The map's coordinates as JSON: logical districts and the deployment projection |
+| `rosetta atlas serve [repo] [--open]` | The viewer on localhost, live as you save; edits become proposals in `.rosetta/` |
 | `rosetta atlas export [repo] [--format html\|svg\|png] [--redact]` | The 2D Map as one offline HTML file (Map + Outline), or an image |
 | `rosetta atlas bundle [repo]` | Everything the viewer draws, as JSON |
 | `rosetta atlas diff [BASE..HEAD]` | What a change does to the map |
@@ -59,6 +60,7 @@ cargo test --workspace
 - `docs/layout.md`: the layout engine: districts, vacant lots, docks and gates, the deployment projection
 - `docs/viewer.md`: the 2D Map, the Outline, search and the details panel, exports, PR images, redaction, accessibility
 - `docs/city.md`: the 3D City: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
+- `docs/serve.md`: live serve: watcher, incremental extraction, patches, write-back, the review queue
 - `docs/truth-format.md`: ground truths for scoring extractors
 - `fixtures/`: four public fixtures with hand-written ground truths
 

@@ -17,6 +17,7 @@ pub mod extractors;
 pub mod files;
 pub mod fragment;
 pub mod identity;
+pub mod incremental;
 pub mod record;
 pub mod registry;
 pub mod unit;
@@ -108,10 +109,24 @@ impl Extraction {
 
 /// Run extractors in parallel; merge in the order given.
 pub fn run(cx: &Context, extractors: &[&dyn Extractor]) -> Result<Extraction, ExtractError> {
+    let jobs: Vec<(&dyn Extractor, &Context)> = extractors.iter().map(|e| (*e, cx)).collect();
+    let fragments = run_parallel(&jobs)?;
+    let named = extractors
+        .iter()
+        .map(|e| e.name().to_string())
+        .zip(fragments)
+        .collect();
+    finish(cx, named)
+}
+
+/// Run each extractor on its context, in parallel; results in order.
+pub(crate) fn run_parallel(
+    jobs: &[(&dyn Extractor, &Context)],
+) -> Result<Vec<Fragment>, ExtractError> {
     let results: Vec<Result<Fragment, ExtractError>> = std::thread::scope(|s| {
-        let handles: Vec<_> = extractors
+        let handles: Vec<_> = jobs
             .iter()
-            .map(|e| s.spawn(move || e.extract(cx)))
+            .map(|(e, cx)| s.spawn(move || e.extract(cx)))
             .collect();
         handles
             .into_iter()
@@ -125,12 +140,19 @@ pub fn run(cx: &Context, extractors: &[&dyn Extractor]) -> Result<Extraction, Ex
             })
             .collect()
     });
+    results.into_iter().collect()
+}
+
+/// Merge fragments (in order), link, apply the overlay and assign domains.
+pub(crate) fn finish(
+    cx: &Context,
+    fragments: Vec<(String, Fragment)>,
+) -> Result<Extraction, ExtractError> {
     let mut named = Vec::new();
     let mut records = Vec::new();
     let mut warnings = Vec::new();
-    for (e, r) in extractors.iter().zip(results) {
-        let f = r?;
-        named.push((e.name().to_string(), f.graph));
+    for (name, f) in fragments {
+        named.push((name, f.graph));
         records.extend(f.records);
         warnings.extend(f.warnings);
     }

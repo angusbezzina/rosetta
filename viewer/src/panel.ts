@@ -3,18 +3,22 @@
 // links (infrastructure-as-code first). Stale and proposed reasons are
 // marked plainly.
 import { clear, h } from "./dom";
+import { postEdit } from "./live";
 import { type Model, type Note, editorLink } from "./model";
 import { ARCH_LABEL } from "./palette";
 import type { State, Store } from "./state";
 
 export class Panel {
   readonly el: HTMLElement;
-  private readonly model: Model;
+  private model: Model;
   private readonly store: Store;
+  private readonly live: boolean;
+  private message = "";
 
-  constructor(model: Model, store: Store) {
+  constructor(model: Model, store: Store, live = false) {
     this.model = model;
     this.store = store;
+    this.live = live;
     this.el = h("aside", {
       id: "panel",
       class: "panel",
@@ -24,7 +28,13 @@ export class Panel {
     this.update(store.get());
   }
 
+  setModel(m: Model): void {
+    this.model = m;
+  }
+
   update(st: State): void {
+    // Keep a half-typed edit across live updates.
+    if (this.el.contains(document.activeElement) && document.activeElement?.closest("form.edit")) return;
     clear(this.el);
     const id = st.sel ? this.model.resolve(st.sel) : undefined;
     const n = id ? this.model.node(id) : undefined;
@@ -64,8 +74,75 @@ export class Panel {
       ),
     );
     this.el.append(this.notes(id));
+    if (this.live) this.el.append(this.edits(id, n.domain ?? null));
     this.el.append(this.links(id, "down", "Depends on"), this.links(id, "up", "Used by"));
     this.el.append(this.evidence(id));
+  }
+
+  /** Forms that write to the overlay as proposals (E8.4). */
+  private edits(id: string, domain: string | null): HTMLElement {
+    const status = h("p", { class: "muted small", role: "status" }, this.message);
+    const send = async (edit: Record<string, unknown>, form: HTMLFormElement) => {
+      status.textContent = "Writing…";
+      try {
+        const r = await postEdit(edit);
+        this.message = `Proposed in ${r.files.join(", ")}. Review it in a pull request (rosetta atlas propose).`;
+        form.reset();
+        (document.activeElement as HTMLElement | null)?.blur();
+        status.textContent = this.message;
+      } catch (e) {
+        status.textContent = String(e instanceof Error ? e.message : e);
+      }
+    };
+    const form = (label: string, fields: HTMLElement[], submit: string, make: (f: FormData) => Record<string, unknown>) => {
+      const f = h("form", { class: "edit", "aria-label": label }, ...fields, h("button", { type: "submit", class: "icon-btn" }, submit));
+      f.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        void send(make(new FormData(f)), f);
+      });
+      return f;
+    };
+    const field = (name: string, label: string, el: HTMLElement) => {
+      el.setAttribute("name", name);
+      el.setAttribute("id", `edit-${name}`);
+      return h("label", { class: "field", for: `edit-${name}` }, h("span", {}, label), el);
+    };
+    const domains = h("datalist", { id: "edit-domains" });
+    for (const d of this.model.bundle.domains) domains.append(h("option", { value: d.id }, d.name));
+    const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+    return h(
+      "details",
+      { class: "edits" },
+      h("summary", {}, "Edit (written to .rosetta/ as proposals)"),
+      form("Add a why", [field("why", "Why it exists", h("textarea", { rows: 2, required: true }))], "Propose why", (f) => ({ op: "why", part: id, text: str(f, "why") })),
+      form(
+        "Record a decision",
+        [field("title", "Decision", h("input", { type: "text", required: true })), field("text", "Because", h("textarea", { rows: 2, required: true }))],
+        "Propose decision",
+        (f) => ({ op: "decision", parts: [id], title: str(f, "title"), text: str(f, "text") }),
+      ),
+      form("Move to a domain", [field("domain", "Domain", h("input", { type: "text", list: "edit-domains", value: domain ?? "", required: true })), domains], "Move", (f) => ({ op: "domain", part: id, domain: str(f, "domain") })),
+      domain
+        ? form("Rename the domain", [field("name", "Domain name", h("input", { type: "text", value: this.model.domainName(domain), required: true }))], "Rename", (f) => ({ op: "domain_name", domain, name: str(f, "name") }))
+        : null,
+      form(
+        "Guard this part",
+        [field("btext", "Only these may reach it, because", h("input", { type: "text", required: true })), field("except", "Allowed parts (IDs, comma-separated)", h("input", { type: "text" }))],
+        "Add boundary",
+        (f) => ({
+          op: "boundary",
+          id: `${id.replace(/^[a-z]+:/, "")}-guard`,
+          text: str(f, "btext"),
+          from: "*",
+          to: id,
+          except: str(f, "except")
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean),
+        }),
+      ),
+      status,
+    );
   }
 
   private summary(): HTMLElement {

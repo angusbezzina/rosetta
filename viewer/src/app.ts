@@ -8,6 +8,7 @@ import { type Bundle, Model } from "./model";
 import { OutlineView } from "./outline";
 import { THEMES, type ThemeColors } from "./palette";
 import { Panel } from "./panel";
+import { Queue } from "./queue";
 import { Search } from "./search";
 import { DEFAULTS, type State, Store, type View, fromHash, toHash } from "./state";
 
@@ -16,21 +17,32 @@ export interface AppOptions {
   city?: () => Promise<{ mount(model: Model, store: Store): ViewHandle }>;
   /** Remember the last view in localStorage (D5). */
   remember: boolean;
+  /** Served live by `rosetta atlas serve`: edits and the review queue (E8). */
+  live?: boolean;
+}
+
+/** A mounted app. */
+export interface App {
+  store: Store;
+  /** Swap in a new bundle (a live update): views keep camera and selection. */
+  reload(b: Bundle): void;
 }
 
 /** A mounted view: the Map, the City or the Outline. */
 export interface ViewHandle {
   el: Element;
   update(s: State, prev: State | null): void;
+  /** Take a new model in place; without it the view is rebuilt. */
+  reload?(model: Model, s: State): void;
   destroy?(): void;
 }
 
 const VIEW_KEY = "rosetta.view";
 const LABELS: Record<View, string> = { map: "Map", city: "City", outline: "Outline" };
 
-export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): Store {
+export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App {
   installTheme();
-  const model = new Model(bundle);
+  let model = new Model(bundle);
   const remembered = opts.remember ? safeGet(VIEW_KEY) : null;
   const base: State = {
     ...DEFAULTS,
@@ -41,6 +53,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): Stor
   const initial = fromHash(location.hash, base);
   if (!opts.city && initial.view === "city") initial.view = "map";
   const store = new Store(initial);
+  const queue = opts.live ? new Queue(store, () => model) : null;
 
   const views: View[] = opts.city ? ["map", "city", "outline"] : ["map", "outline"];
   const tabs = new Map<View, HTMLButtonElement>();
@@ -103,11 +116,12 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): Stor
       ["down", "Downstream"],
       ["up", "Upstream"],
     ]),
+    queue?.button ?? null,
     themeBtn,
     printBtn,
   );
   const main = h("div", { id: "view", role: "tabpanel", class: "view" });
-  const panel = new Panel(model, store);
+  const panel = new Panel(model, store, !!opts.live);
   const announce = h("div", { class: "sr-only", "aria-live": "polite", id: "announce" });
   clear(root);
   root.append(h("div", { class: "app" }, header, h("div", { class: "body" }, h("main", { class: "main" }, main), panel.el), h("footer", {}, legend()), announce));
@@ -159,6 +173,23 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): Stor
   store.subscribe(render);
   render(store.get(), null);
 
+  const reload = (b: Bundle) => {
+    model = new Model(b);
+    search.setModel(model);
+    panel.setModel(model);
+    const st = store.get();
+    if (current?.handle.reload) current.handle.reload(model, st);
+    else if (current) {
+      // Rebuild the view in place.
+      const v = current.view;
+      current.handle.destroy?.();
+      current = null;
+      void show({ ...st, view: v }).then(() => current?.handle.update(store.get(), null));
+    }
+    panel.update(st);
+    queue?.refresh();
+  };
+
   window.addEventListener("hashchange", () => store.set(fromHash(location.hash, base)));
   document.addEventListener("keydown", (ev) => {
     const t = ev.target as HTMLElement;
@@ -170,7 +201,8 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): Stor
     else if (ev.key === "o") store.set({ view: "outline" });
     else if (ev.key === "c" && opts.city) store.set({ view: "city" });
   });
-  return store;
+  if (queue) root.append(queue.dialog);
+  return { store, reload };
 }
 
 function nextTheme(t: State["theme"]): State["theme"] {

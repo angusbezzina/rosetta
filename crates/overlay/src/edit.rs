@@ -286,6 +286,197 @@ impl OverlayEdit {
         Ok(())
     }
 
+    /// Append a why written by a person in the viewer: `proposed` until a
+    /// reviewed PR accepts it (E8.4).
+    pub fn propose_why(
+        &mut self,
+        domain: &str,
+        target: &str,
+        text: &str,
+        by: &str,
+        date: &str,
+    ) -> Result<(), EditError> {
+        self.add_why(domain, target, text, by, date, false)?;
+        let doc = self.doc(&format!("domains/{domain}.toml"))?;
+        if let Some(last) = array_of_tables(doc, "why")?.iter_mut().last() {
+            last["status"] = toml_edit::value("proposed");
+        }
+        Ok(())
+    }
+
+    /// Append a proposed decision about `targets` to `domain`.
+    pub fn propose_decision(
+        &mut self,
+        domain: &str,
+        targets: &[String],
+        title: &str,
+        text: &str,
+        by: &str,
+        date: &str,
+    ) -> Result<String, EditError> {
+        let parsed: toml_edit::Datetime = date
+            .parse()
+            .map_err(|e| EditError::Invalid(format!("date `{date}`: {e}")))?;
+        if title.trim().is_empty() || text.trim().is_empty() {
+            return Err(EditError::Invalid(
+                "a decision needs a title and some text".into(),
+            ));
+        }
+        for t in targets {
+            self.add_member(domain, t)?;
+        }
+        let doc = self.doc(&format!("domains/{domain}.toml"))?;
+        let base = rosetta_ir::slugify(title);
+        let base = if base.is_empty() {
+            "decision".to_string()
+        } else {
+            base
+        };
+        let taken: Vec<String> = doc
+            .get("decision")
+            .and_then(Item::as_array_of_tables)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|t| t.get("id").and_then(Item::as_str).map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut id = base.clone();
+        let mut n = 1;
+        while taken.contains(&id) {
+            n += 1;
+            id = format!("{base}-{n}");
+        }
+        let mut t = Table::new();
+        t["id"] = toml_edit::value(id.as_str());
+        t["title"] = toml_edit::value(title.trim());
+        t["text"] = toml_edit::value(text.trim());
+        t["date"] = toml_edit::value(parsed);
+        t["by"] = toml_edit::value(by);
+        let mut arr = Array::new();
+        for x in targets {
+            arr.push(x.as_str());
+        }
+        t["targets"] = toml_edit::value(arr);
+        t["status"] = toml_edit::value("proposed");
+        array_of_tables(doc, "decision")?.push(t);
+        Ok(id)
+    }
+
+    /// Move `part` into `domain`: drop it from any other domain's members,
+    /// then add it. Returns the domain it left, if any.
+    pub fn move_to_domain(
+        &mut self,
+        part: &str,
+        domain: &str,
+    ) -> Result<Option<String>, EditError> {
+        let mut left = None;
+        // Reasons about the part go with it: whys, hosting reasons and
+        // decisions about it alone.
+        let mut carried: Vec<(&'static str, Table)> = Vec::new();
+        for rel in self.all_files() {
+            let Some(id) = rel
+                .strip_prefix("domains/")
+                .and_then(|r| r.strip_suffix(".toml"))
+                .map(str::to_string)
+            else {
+                continue;
+            };
+            if id == domain {
+                continue;
+            }
+            let doc = self.doc(&rel)?;
+            if let Some(arr) = doc.get_mut("members").and_then(Item::as_array_mut) {
+                let before = arr.len();
+                arr.retain(|v| v.as_str() != Some(part));
+                if arr.len() != before {
+                    left = Some(id);
+                }
+            }
+            for key in ["why", "hosting", "decision"] {
+                let Some(aot) = doc.get_mut(key).and_then(Item::as_array_of_tables_mut) else {
+                    continue;
+                };
+                let mut i = 0;
+                while i < aot.len() {
+                    let t = aot.get(i).expect("in range");
+                    if about(key, t) == [part.to_string()] {
+                        carried.push((key, t.clone()));
+                        aot.remove(i);
+                    } else {
+                        i += 1;
+                    }
+                }
+                if aot.is_empty() {
+                    doc.remove(key);
+                }
+            }
+        }
+        self.add_member(domain, part)?;
+        let doc = self.doc(&format!("domains/{domain}.toml"))?;
+        for (key, t) in carried {
+            array_of_tables(doc, key)?.push(t);
+        }
+        Ok(left)
+    }
+
+    /// Set a domain's display name (its label on the map).
+    pub fn set_domain_name(&mut self, domain: &str, name: &str) -> Result<(), EditError> {
+        if name.trim().is_empty() {
+            return Err(EditError::Invalid("a domain needs a name".into()));
+        }
+        let rel = format!("domains/{domain}.toml");
+        if !self.dir.join(&rel).is_file() && !self.files.contains_key(&rel) {
+            return Err(EditError::Invalid(format!("no domain `{domain}`")));
+        }
+        let doc = self.doc(&rel)?;
+        doc["name"] = toml_edit::value(name.trim());
+        Ok(())
+    }
+
+    /// Append a `[[boundary]]` to `atlas.toml`.
+    pub fn add_boundary(
+        &mut self,
+        id: &str,
+        text: &str,
+        from: &str,
+        to: &str,
+        except: &[String],
+    ) -> Result<(), EditError> {
+        if rosetta_ir::slugify(id) != id {
+            return Err(EditError::Invalid(format!(
+                "boundary id `{id}` must be a slug"
+            )));
+        }
+        let doc = self.doc("atlas.toml")?;
+        if doc
+            .get("boundary")
+            .and_then(Item::as_array_of_tables)
+            .is_some_and(|a| {
+                a.iter()
+                    .any(|t| t.get("id").and_then(Item::as_str) == Some(id))
+            })
+        {
+            return Err(EditError::Invalid(format!(
+                "boundary `{id}` already exists"
+            )));
+        }
+        let mut t = Table::new();
+        t["id"] = toml_edit::value(id);
+        t["text"] = toml_edit::value(text.trim());
+        t["from"] = toml_edit::value(from);
+        t["to"] = toml_edit::value(to);
+        if !except.is_empty() {
+            let mut arr = Array::new();
+            for x in except {
+                arr.push(x.as_str());
+            }
+            t["except"] = toml_edit::value(arr);
+        }
+        array_of_tables(doc, "boundary")?.push(t);
+        Ok(())
+    }
+
     /// Every curated table (why, decision, hosting, term) for which `f`
     /// returns true gets `edit` applied. Returns how many matched.
     fn each_note(

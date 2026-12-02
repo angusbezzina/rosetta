@@ -48,49 +48,7 @@ fn extract(root: &Path) -> Result<Graph> {
     Ok(rosetta_extract::extract_repo(root, None, &[])?.graph)
 }
 
-/// Committed map positions, next to `atlas.lock`.
-pub const LAYOUT_LOCK: &str = "layout.lock";
-
-/// What the overlay says about layout: district order, pins, hidden parts.
-pub fn layout_options(overlay: Option<&Overlay>) -> rosetta_layout::Options {
-    let Some(o) = overlay else {
-        return Default::default();
-    };
-    let a = &o.atlas.value;
-    rosetta_layout::Options {
-        order: a.layout.order.iter().map(|s| s.get_ref().clone()).collect(),
-        pins: a
-            .layout
-            .pins
-            .iter()
-            .filter_map(|p| {
-                Some(rosetta_layout::Pin {
-                    part: rosetta_ir::Id::parse(p.part.get_ref()).ok()?,
-                    at: (i32::try_from(p.at[0]).ok()?, i32::try_from(p.at[1]).ok()?),
-                })
-            })
-            .collect(),
-        hidden: a
-            .view
-            .hidden
-            .iter()
-            .filter_map(|h| rosetta_ir::Id::parse(h.get_ref()).ok())
-            .collect(),
-    }
-}
-
-/// The committed layout lock, if there is a readable one.
-pub fn read_layout_lock(root: &Path) -> Option<rosetta_layout::LayoutLock> {
-    let path = overlay_dir(root).join(LAYOUT_LOCK);
-    let src = std::fs::read_to_string(&path).ok()?;
-    match rosetta_layout::LayoutLock::parse(&src) {
-        Ok(l) => Some(l),
-        Err(e) => {
-            eprintln!("{}: {e}; laying the map out afresh", path.display());
-            None
-        }
-    }
-}
+pub use rosetta_serve::assemble::{LAYOUT_LOCK, layout_options, read_layout_lock};
 
 /// Generated outputs besides the lock, with their expected content.
 fn outputs(root: &Path, overlay: Option<&Overlay>, g: &Graph) -> Vec<Generated> {
@@ -719,65 +677,32 @@ pub fn layout_cmd(
 /// `source`, it carries the repo's absolute path for open-in-editor links
 /// (a local server only; exports never do).
 pub fn make_bundle(root: &Path, source: bool, redact: bool) -> Result<rosetta_serve::Bundle> {
-    let overlay = match load_overlay(root) {
-        Some(Err(diags)) => bail!(
+    let g = extract(root)?;
+    let today = crate::today();
+    let editor = editor();
+    rosetta_serve::assemble::assemble(
+        root,
+        g,
+        &rosetta_serve::assemble::Options {
+            source: source.then_some(editor.as_str()),
+            redact,
+            today: &today,
+        },
+    )
+    .map_err(|d| {
+        anyhow::anyhow!(
             "{}",
-            diags
-                .iter()
+            d.iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
                 .join("\n")
-        ),
-        Some(Ok(o)) => Some(o),
-        None => None,
-    };
-    let mut g = extract(root)?;
-    let redactions = redact.then(|| rosetta_serve::redact::graph(&mut g));
-    let o = layout_options(overlay.as_ref());
-    let layouts = rosetta_layout::Layouts {
-        logical: rosetta_layout::logical(&g, &o, read_layout_lock(root).as_ref()),
-        deployment: rosetta_layout::deployment(&g, &o),
-    };
-    let reviewed = rosetta_overlay::relink::read_reviewed(&overlay_dir(root));
-    let top = git_place(root)
-        .map(|(t, _)| t)
-        .unwrap_or_else(|_| root.to_path_buf());
-    let codeowners = [
-        top.join(".github/CODEOWNERS"),
-        root.join(".github/CODEOWNERS"),
-    ]
-    .iter()
-    .find_map(|p| std::fs::read_to_string(p).ok());
-    let today = crate::today();
-    let mut b = rosetta_serve::bundle::build(
-        g,
-        layouts,
-        &rosetta_serve::Inputs {
-            root,
-            overlay: overlay.as_ref(),
-            reviewed: &reviewed,
-            today: &today,
-            codeowners: codeowners.as_deref(),
-        },
-    );
-    if overlay.is_none()
-        && let Ok(abs) = root.canonicalize()
-        && let Some(n) = abs.file_name()
-    {
-        b.product.name = n.to_string_lossy().to_string();
-    }
-    if let Some(r) = &redactions {
-        rosetta_serve::redact::bundle(&mut b, r);
-    }
-    if source && redactions.is_none() {
-        let abs = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-        b.source = Some(rosetta_serve::bundle::SourceInfo {
-            root: abs.to_string_lossy().to_string(),
-            editor: std::env::var("ROSETTA_EDITOR")
-                .unwrap_or_else(|_| "vscode://file/{path}:{line}".to_string()),
-        });
-    }
-    Ok(b)
+        )
+    })
+}
+
+/// The open-in-editor link template.
+fn editor() -> String {
+    std::env::var("ROSETTA_EDITOR").unwrap_or_else(|_| "vscode://file/{path}:{line}".to_string())
 }
 
 /// `rosetta atlas bundle`: print the viewer's bundle as JSON.
@@ -952,6 +877,58 @@ fn diff_images(root: &Path, base: &str, head: Option<&str>, d: &MapDiff, dir: &P
     }
     eprintln!("wrote before and after images to {}", dir.display());
     Ok(())
+}
+
+// ── rosetta atlas serve ─────────────────────────────────────────────────────
+
+/// `rosetta atlas serve`: the viewer on localhost, live as files change.
+pub fn serve_cmd(root: &Path, host: std::net::IpAddr, port: u16, open: bool) -> Result<ExitCode> {
+    if !host.is_loopback() {
+        eprintln!(
+            "warning: serving on {host}: anyone who can reach this machine can see the map and write to .rosetta/"
+        );
+    }
+    let server = rosetta_serve::server::Server::new(rosetta_serve::server::Config {
+        root: root.to_path_buf(),
+        addr: std::net::SocketAddr::new(host, port),
+        by: crate::who(),
+        today: crate::today(),
+        editor: editor(),
+    })
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    rt.block_on(rosetta_serve::server::run(server, |addr| {
+        let url = format!(
+            "http://{}/",
+            if addr.ip().is_loopback() {
+                format!("localhost:{}", addr.port())
+            } else {
+                addr.to_string()
+            }
+        );
+        eprintln!(
+            "Rosetta atlas of {} at {url}  (Ctrl-C to stop)",
+            root.display()
+        );
+        if open {
+            let _ = open_browser(&url);
+        }
+    }))
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn open_browser(url: &str) -> std::io::Result<()> {
+    let (cmd, args): (&str, Vec<&str>) = if cfg!(target_os = "macos") {
+        ("open", vec![url])
+    } else if cfg!(windows) {
+        ("cmd", vec!["/C", "start", url])
+    } else {
+        ("xdg-open", vec![url])
+    };
+    Command::new(cmd).args(args).spawn().map(|_| ())
 }
 
 #[cfg(test)]
