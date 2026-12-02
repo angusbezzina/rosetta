@@ -93,6 +93,7 @@ impl Fragment {
                 end_line: None,
                 excerpt: None,
             }],
+            confidence: None,
         }
     }
 
@@ -194,6 +195,7 @@ impl Fragment {
             name: name.into(),
             detail,
             targets,
+            via: None,
             source,
             by: self.by.to_string(),
             evidence: Evidence {

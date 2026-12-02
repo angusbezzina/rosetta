@@ -1,5 +1,7 @@
 //! The built-in extractors, one module each.
 
+pub mod access;
+pub mod builds;
 pub mod ci;
 pub mod code;
 pub mod compose;
@@ -29,5 +31,7 @@ pub fn all() -> Vec<Box<dyn Extractor>> {
         Box::new(ci::Ci),
         Box::new(importers::Importers),
         Box::new(code::Code),
+        Box::new(access::Access),
+        Box::new(builds::Builds),
     ]
 }

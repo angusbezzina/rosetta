@@ -9,7 +9,7 @@
 //! - docker-compose `environment:` keys, attached to the compose service.
 //! - Code that reads the environment: `process.env.NAME`,
 //!   `import.meta.env.NAME`, `os.environ["NAME"]`, `os.getenv("NAME")`,
-//!   `os.Getenv("NAME")`, `env::var("NAME")`, attached to the unit the file
+//!   `os.Getenv("NAME")`, `env::var("NAME")`, `Deno.env.get("NAME")`, attached to the unit the file
 //!   belongs to. Test and mock files are skipped.
 //!
 //! Code that reads a vendor's variables (`POSTMARK_SERVER_TOKEN`) also gets
@@ -45,13 +45,14 @@ static NAME_LINE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=").expect("valid regex")
 });
 
-static CODE_READ: LazyLock<Regex> = LazyLock::new(|| {
+pub(crate) static CODE_READ: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r#"(?:process\.env|import\.meta\.env)(?:\.([A-Z][A-Z0-9_]*)|\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\])"#,
         r#"|os\.environ(?:\.get)?\s*[\[(]\s*['"]([A-Z][A-Z0-9_]*)['"]"#,
         r#"|os\.getenv\(\s*['"]([A-Z][A-Z0-9_]*)['"]"#,
         r#"|os\.(?:Getenv|LookupEnv)\(\s*"([A-Z][A-Z0-9_]*)""#,
         r#"|env::var(?:_os)?\(\s*"([A-Z][A-Z0-9_]*)""#,
+        r#"|Deno\.env\.get\(\s*['"]([A-Z][A-Z0-9_]*)['"]"#,
     ))
     .expect("valid regex")
 });

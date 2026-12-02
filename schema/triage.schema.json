@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TriageFile",
+  "type": "object",
+  "properties": {
+    "decision": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TriageDecision"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Answer": {
+      "oneOf": [
+        {
+          "description": "Yes: keep the link, use the candidate, add the term.",
+          "type": "string",
+          "const": "accept"
+        },
+        {
+          "description": "It is another name for `value`.",
+          "type": "string",
+          "const": "alias"
+        },
+        {
+          "description": "No, and never ask again.",
+          "type": "string",
+          "const": "ignore"
+        }
+      ]
+    },
+    "TriageDecision": {
+      "description": "One answered triage question.",
+      "type": "object",
+      "properties": {
+        "answer": {
+          "$ref": "#/$defs/Answer"
+        },
+        "by": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "key": {
+          "description": "The question's stable key, as `rosetta triage` prints it.",
+          "type": "string"
+        },
+        "value": {
+          "description": "For `accept`, the chosen candidate when there were several (a part\nID), or a definition for a glossary term; for `alias`, what this is\nanother name for.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "answer",
+        "by",
+        "date"
+      ]
+    }
+  }
+}

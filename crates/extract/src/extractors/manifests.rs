@@ -22,7 +22,7 @@
 use crate::files::{parent, under};
 use crate::registry::{Ecosystem, Registry, Role, Service};
 use crate::unit::{Unit, unit_at};
-use crate::{At, Context, ExtractError, Extractor, Fragment, WarningCode, line_of};
+use crate::{At, Context, ExtractError, Extractor, Fragment, RecordKind, WarningCode, line_of};
 use regex::Regex;
 use rosetta_ir::{EdgeKind, Id, Source};
 use std::collections::{BTreeMap, BTreeSet};
@@ -262,6 +262,11 @@ pub(crate) struct UnitSources {
 }
 
 impl UnitSources {
+    /// The unit's live-or-dead source files, as `(path, text)`.
+    pub(crate) fn files(&self) -> &[(String, String)] {
+        &self.files
+    }
+
     pub(crate) fn load(cx: &Context, unit: &Unit, units: &[String]) -> UnitSources {
         let files = cx
             .files
@@ -409,6 +414,8 @@ impl Extractor for Manifests {
         }
 
         let mut unknown: BTreeMap<String, At> = BTreeMap::new();
+        // Unknown SDKs become questions for the part that depends on them.
+        let mut ask: Vec<(rosetta_ir::Id, String, String, At)> = Vec::new();
         for (unit, deps) in by_unit.values() {
             let sources = UnitSources::load(cx, unit, &unit_dirs);
             let mut vendors: BTreeMap<&str, (&Service, &Dep, Uses)> = BTreeMap::new();
@@ -417,6 +424,8 @@ impl Extractor for Manifests {
                 let Some(svc) = reg.for_package(dep.eco, &dep.name) else {
                     if sdk_like(&dep.name) {
                         unknown.entry(dep.name.clone()).or_insert(dep.at.clone());
+                        let eco = format!("{:?}", dep.eco).to_ascii_lowercase();
+                        ask.push((unit.id.clone(), eco, dep.name.clone(), dep.at.clone()));
                     }
                     continue;
                 };
@@ -479,6 +488,19 @@ impl Extractor for Manifests {
                     e.label = Some("declared dependency; no import found".into());
                 }
             }
+        }
+        for (part, eco, name, at) in ask {
+            f.record(
+                RecordKind::Triage,
+                Some(&part),
+                format!("external:{eco}:{name}"),
+                Some(format!(
+                    "`{part}` depends on `{name}`, which looks like a vendor SDK: is it an external service?"
+                )),
+                Vec::new(),
+                Source::Inferred,
+                &at,
+            );
         }
         for (name, at) in unknown {
             f.warn(

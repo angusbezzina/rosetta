@@ -5,8 +5,17 @@
 //! - [`merge`] joins graphs by global ID. A part defined in one repo and
 //!   referenced from another (a stub) becomes one part; edges are unioned by
 //!   `(from, kind, to)`; provenance accumulates.
+//! - [`link`] then joins parts that different sources name differently and
+//!   infers the edges code implies (see [`linker`]).
 
+pub mod domains;
+pub mod glossary;
+pub mod linker;
+pub mod triage;
 pub mod workspace;
+
+pub use domains::assign_domains;
+pub use linker::{LinkReport, image_name, link, link_key, link_with};
 
 use rosetta_ir::{Edge, Environment, Graph, Id, Node};
 use std::collections::BTreeMap;
@@ -91,13 +100,19 @@ fn merge_inner(graphs: &[(String, Graph)], set_repo: bool) -> Merged {
                         }
                         if !n.stub {
                             // Later definitions fill gaps; they never overwrite.
-                            have.path = have.path.take().or(n.path);
+                            have.path = have.path.take().or(n.path.clone());
                             have.description = have.description.take().or(n.description);
                             have.layer = have.layer.take().or(n.layer);
-                            have.fingerprint = have.fingerprint.take().or(n.fingerprint);
+                            have.domain = have.domain.take().or(n.domain);
+                            have.fingerprint = have.fingerprint.take().or(n.fingerprint.clone());
                             for (k, v) in n.attrs {
                                 have.attrs.entry(k).or_insert(v);
                             }
+                        }
+                        // A fingerprint describes content, not a claim
+                        // about the part: a stub may supply a missing one.
+                        if have.fingerprint.is_none() && n.stub && n.path == have.path {
+                            have.fingerprint = n.fingerprint.clone();
                         }
                         have.provenance.extend(n.provenance);
                         for m in n.members {

@@ -59,6 +59,10 @@ pub struct Provenance {
     pub by: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub evidence: Vec<Evidence>,
+    /// How sure the claim is, as a percentage. Absent means stated outright;
+    /// the linker sets it on every identity join and inferred edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<u8>,
 }
 
 /// A system-level part of the product.
@@ -68,6 +72,10 @@ pub struct Node {
     pub kind: Kind,
     /// Display name.
     pub name: String,
+    /// Other IDs sources gave this part, joined into it by the linker. The
+    /// overlay may name a part by any of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<Id>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// Repo that defines the part, in a multi-repo product.
@@ -79,6 +87,11 @@ pub struct Node {
     /// Layer this part belongs to; absent means the default layer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layer: Option<String>,
+    /// The domain (a slug) the part is grouped under in the logical view.
+    /// The overlay decides when it names the part; otherwise the linker
+    /// assigns one (see `rosetta_link::domains`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
     /// Grouped resources folded into this part.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<String>,
@@ -100,10 +113,12 @@ impl Node {
             id,
             kind,
             name: name.into(),
+            aliases: Vec::new(),
             description: None,
             repo: None,
             path: None,
             layer: None,
+            domain: None,
             members: Vec::new(),
             stub: false,
             fingerprint: None,
@@ -142,6 +157,26 @@ impl Edge {
     /// Edges are identified by `(from, kind, to)`.
     pub fn key(&self) -> (&Id, EdgeKind, &Id) {
         (&self.from, self.kind, &self.to)
+    }
+
+    /// True when no claim states the edge outright: every source is
+    /// `inferred` or `agent`. Renderers and exports must show such edges
+    /// as inferred, never as declared.
+    pub fn is_inferred(&self) -> bool {
+        !self.provenance.is_empty()
+            && self
+                .provenance
+                .iter()
+                .all(|p| matches!(p.source, Source::Inferred | Source::Agent))
+    }
+
+    /// The highest confidence among the edge's claims; `None` when a claim
+    /// states it outright or none carries a confidence.
+    pub fn confidence(&self) -> Option<u8> {
+        if !self.is_inferred() {
+            return None;
+        }
+        self.provenance.iter().filter_map(|p| p.confidence).max()
     }
 }
 
@@ -286,6 +321,8 @@ impl Graph {
     pub fn canonicalize(&mut self) {
         for n in &mut self.nodes {
             canon_prov(&mut n.provenance);
+            n.aliases.sort();
+            n.aliases.dedup();
             n.members.sort();
             n.members.dedup();
         }

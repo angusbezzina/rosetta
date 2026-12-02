@@ -9,6 +9,7 @@ pub mod diag;
 pub mod graph;
 pub mod id;
 pub mod kind;
+pub mod record;
 
 pub use diag::Diagnostic;
 pub use graph::{
@@ -16,6 +17,7 @@ pub use graph::{
 };
 pub use id::{Fingerprint, Id, IdError, Rename, RenameReason, mint, reconcile, slugify};
 pub use kind::{EdgeKind, Family, Kind};
+pub use record::{Record, RecordKind};
 
 /// JSON Schema for [`Graph`], pretty-printed.
 pub fn json_schema() -> String {

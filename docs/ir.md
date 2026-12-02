@@ -17,6 +17,9 @@ renderers and the viewer. It lives in `crates/ir`; its JSON Schema is
 }
 ```
 
+Nodes may also carry `aliases`: IDs other sources gave the same part,
+joined in by the linker.
+
 `Graph::canonicalize` sorts everything, so equal graphs serialise to identical bytes.
 `Graph::validate` catches the following:
 
@@ -64,6 +67,13 @@ Every node, edge and environment carries a list of claims. Each claim has a
 `source`, an optional `by` (the extractor or curator) and a list of
 `evidence` entries: `{file, repo?, line?, end_line?, excerpt?}`. An excerpt
 never contains a secret value.
+
+A claim may also carry a `confidence`, a percentage. The linker sets it on
+every edge it infers and on every claim it joins into another part; a
+claim without one is stated outright. `Edge::is_inferred` is true when no
+claim is `declared`, `observed` or `curated`: renderers and exports must
+draw such edges as inferred (the Mermaid renderer dots them and shows the
+confidence), never as declared.
 
 | Source | Meaning |
 |---|---|
@@ -118,6 +128,19 @@ path = "../inkwell-web"  # relative to this file
 - Edges are unioned by `(from, kind, to)`.
 - Provenance accumulates.
 - A disagreement on kind between two definitions is reported as a conflict.
+
+`rosetta merge` takes each repo's `rosetta extract` output (graph plus
+records) and then runs the linker over the product, so parts and edges
+that span repos are joined too.
+
+## Linking
+
+Different sources name one part differently: a Backstage entry `api`, a
+Fly app `inkwell-api`, a compose service built from the same directory.
+`rosetta_link::link` joins them, keeps one ID and lists the others in the
+node's `aliases`; the overlay may name a part by any of them. It then turns
+code-level `access` records into edges. See [linker.md](linker.md) for the
+rules and their confidences.
 
 `crates/link/tests/three_repo.rs` merges the three-repo fixture and checks
 the result against its product-level truth.

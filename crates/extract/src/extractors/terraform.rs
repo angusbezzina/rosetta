@@ -203,6 +203,25 @@ struct Found {
     /// Code directory, for runtimes that name theirs.
     code_dir: Option<String>,
     members: BTreeSet<String>,
+    /// What made it, as Terraform addresses it: `module.api` or
+    /// `aws_sqs_queue.events`. Set for parts found in a root.
+    origin: String,
+    /// Origins of other parts its arguments reference (`module.cache.url`).
+    refs: BTreeSet<String>,
+    /// Origins of queues an event source mapping feeds it from.
+    consumes: BTreeSet<String>,
+    /// Inside a module: variables an event source mapping reads its queue
+    /// from (`event_source_arn = var.queue_arn`).
+    consume_vars: BTreeSet<String>,
+}
+
+/// Origins (`module.x`, `type.name`) an HCL text references.
+fn refs_in(text: &str, origins: &BTreeSet<String>, own: &str) -> BTreeSet<String> {
+    origins
+        .iter()
+        .filter(|o| o.as_str() != own && text.contains(&format!("{o}.")))
+        .cloned()
+        .collect()
 }
 
 struct Walk<'a> {
@@ -286,6 +305,11 @@ impl<'a> Walk<'a> {
         // (kind, resource name) -> the cloud name its `name` argument declares.
         let mut declared: BTreeMap<(Kind, String), String> = BTreeMap::new();
         let mut providers = Vec::new();
+        // Every resource's address and text, for wiring.
+        let mut texts: BTreeMap<String, String> = BTreeMap::new();
+        let mut consume_vars: BTreeSet<String> = BTreeSet::new();
+        let mut call_texts: BTreeMap<String, String> = BTreeMap::new();
+        let mut call_bodies: BTreeMap<String, Body> = BTreeMap::new();
         for file in &d.files {
             for b in file.body.blocks() {
                 match b.identifier() {
@@ -303,6 +327,15 @@ impl<'a> Walk<'a> {
                             continue;
                         }
                         members.insert(format!("{ty}.{rname}"));
+                        texts.insert(
+                            format!("{ty}.{rname}"),
+                            hcl::to_string(b.body()).unwrap_or_default(),
+                        );
+                        if ty == "aws_lambda_event_source_mapping"
+                            && let Some(v) = attr(b.body(), "event_source_arn").and_then(var_ref)
+                        {
+                            consume_vars.insert(v.to_string());
+                        }
                         if code_dir.is_none() {
                             code_dir = code_dir_in(self.cx, dir, b.body());
                         }
@@ -354,6 +387,11 @@ impl<'a> Walk<'a> {
                                 .push((at, format!("module {cname} has count = 0: not drawn")));
                             continue;
                         }
+                        call_texts.insert(
+                            format!("module.{cname}"),
+                            hcl::to_string(b.body()).unwrap_or_default(),
+                        );
+                        call_bodies.insert(format!("module.{cname}"), b.body().clone());
                         match local_source(dir, src) {
                             Some(target) => {
                                 let cd = code_dir_in(self.cx, dir, b.body());
@@ -420,6 +458,12 @@ impl<'a> Walk<'a> {
                     folded.entry(owner).or_default().push(addr);
                 }
             }
+            let addr_of = |k: Kind, rname: &str| -> String {
+                bodies
+                    .get(&(k, rname.to_string()))
+                    .map(|(a, _)| a.clone())
+                    .unwrap_or_else(|| format!("module.{rname}"))
+            };
             for (k, rname, at) in &own {
                 if folds_into(*k, rname).is_some() {
                     continue;
@@ -441,6 +485,10 @@ impl<'a> Walk<'a> {
                         None
                     },
                     members,
+                    origin: addr_of(*k, rname),
+                    refs: BTreeSet::new(),
+                    consumes: BTreeSet::new(),
+                    consume_vars: BTreeSet::new(),
                 });
             }
         } else if let Some((top, _, top_at)) = own.first().cloned() {
@@ -481,6 +529,14 @@ impl<'a> Walk<'a> {
                         None
                     },
                     members: members.clone(),
+                    origin: String::new(),
+                    refs: BTreeSet::new(),
+                    consumes: BTreeSet::new(),
+                    consume_vars: if is_runtime(k) {
+                        consume_vars.clone()
+                    } else {
+                        BTreeSet::new()
+                    },
                 });
             }
         }
@@ -497,6 +553,11 @@ impl<'a> Walk<'a> {
                 if found.is_empty() {
                     continue;
                 }
+                if depth == 0 {
+                    for f in &mut found {
+                        f.origin = format!("module.{cname}");
+                    }
+                }
                 // A module inside a part's module serves that part.
                 match out.first_mut() {
                     Some(owner) if depth > 0 => {
@@ -505,6 +566,44 @@ impl<'a> Walk<'a> {
                         }
                     }
                     _ => out.extend(found),
+                }
+            }
+        }
+        if depth == 0 {
+            // Wiring: which parts each part's arguments reference, and
+            // which queues event source mappings feed runtimes from.
+            let origins: BTreeSet<String> = out.iter().map(|f| f.origin.clone()).collect();
+            for f in &mut out {
+                let text = call_texts
+                    .get(&f.origin)
+                    .or_else(|| texts.get(&f.origin))
+                    .cloned()
+                    .unwrap_or_default();
+                f.refs = refs_in(&text, &origins, &f.origin);
+                if let Some(call) = call_bodies.get(&f.origin) {
+                    for v in &f.consume_vars {
+                        if let Some(e) = attr(call, v) {
+                            let t = hcl::to_string(&hcl::Attribute::new(v.as_str(), e.clone()))
+                                .unwrap_or_default();
+                            f.consumes.extend(refs_in(&t, &origins, &f.origin));
+                        }
+                    }
+                }
+            }
+            // Root-level mappings: `function_name` and `event_source_arn`.
+            for (addr, text) in &texts {
+                if !addr.starts_with("aws_lambda_event_source_mapping.") {
+                    continue;
+                }
+                let hit = refs_in(text, &origins, addr);
+                let fns: Vec<String> = hit
+                    .iter()
+                    .filter(|o| out.iter().any(|f| &f.origin == *o && is_runtime(f.kind)))
+                    .cloned()
+                    .collect();
+                for f in out.iter_mut().filter(|f| fns.contains(&f.origin)) {
+                    f.consumes
+                        .extend(hit.iter().filter(|o| !fns.contains(o)).cloned());
                 }
             }
         }
@@ -787,13 +886,42 @@ impl Extractor for Terraform {
 
             let rat = At::new(&w.dirs[root].files[0].rel, Some(1));
             let found = w.module(root, "", &rat, 0);
+            let mut by_origin: BTreeMap<String, Vec<(Id, Kind)>> = BTreeMap::new();
+            for p in &found {
+                if let Some(id) = Id::from_name(p.kind.family(), &p.name) {
+                    by_origin
+                        .entry(p.origin.clone())
+                        .or_default()
+                        .push((id, p.kind));
+                }
+            }
             for p in found {
                 let name = p.name.clone();
                 let Some(id) = Id::from_name(p.kind.family(), &name) else {
                     continue;
                 };
                 let n = f.node(id.clone(), p.kind, &name, Source::Declared, &p.at);
-                n.path = Some(p.code_dir.clone().unwrap_or(p.module_dir.clone()));
+                // A runtime's path is its code; the module that deploys it
+                // is not where it lives.
+                if is_runtime(p.kind) {
+                    n.path = p.code_dir.clone();
+                    n.attrs.insert("module".into(), p.module_dir.clone());
+                } else {
+                    n.path = Some(p.module_dir.clone());
+                }
+                let wired: BTreeSet<String> = p
+                    .refs
+                    .iter()
+                    .flat_map(|o| by_origin.get(o).into_iter().flatten())
+                    .filter(|(w, _)| *w != id)
+                    .map(|(w, _)| w.to_string())
+                    .collect();
+                if !wired.is_empty() {
+                    n.attrs.insert(
+                        "wired".into(),
+                        wired.into_iter().collect::<Vec<_>>().join(","),
+                    );
+                }
                 for m in &p.members {
                     if !n.members.contains(m) {
                         n.members.push(m.clone());
@@ -801,6 +929,14 @@ impl Extractor for Terraform {
                 }
                 n.members.sort();
                 f.edge(&id, EdgeKind::RunsOn, &env, Source::Declared, &p.at);
+                for o in &p.consumes {
+                    for (q, k) in by_origin.get(o).into_iter().flatten() {
+                        if *k == Kind::Queue {
+                            f.edge(&id, EdgeKind::Consumes, q, Source::Declared, &p.at)
+                                .label = Some("event source mapping".into());
+                        }
+                    }
+                }
                 f.edge(&tf, EdgeKind::DeploysTo, &id, Source::Declared, &p.at)
                     .layer = Some(DELIVERY.into());
             }

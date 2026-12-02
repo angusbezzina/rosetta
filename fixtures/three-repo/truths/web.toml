@@ -9,6 +9,7 @@ layers = { delivery = "off by default: CI and deploy tooling" }
 [[node]]
 id = "author"
 kind = "actor"
+aliases = ["user"]
 conf = "seen"
 note = "newsletter author using the dashboard"
 

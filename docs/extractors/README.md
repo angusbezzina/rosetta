@@ -4,7 +4,8 @@
 one JSON document:
 
 - `graph`: the merged IR
-- `records`: entry points, modules, owners, domains, decisions and config
+- `records`: entry points, modules, owners, domains, decisions, config,
+  access and build facts, and the linker's `link` and `triage` records
 - `warnings`: first-seen items, unparsed files, inactive config, refused files
 - `conflicts`: places where two extractors disagree about a part's kind
 
@@ -31,8 +32,11 @@ Each extractor implements `rosetta_extract::Extractor` and returns a
   Dead or disabled config produces an `inactive` warning and is not drawn.
 
 Joining parts that different sources name differently (for example a compose
-service and the package in its build context) is the linker's job (E3.1).
-Extractors record `path` and `attrs` so the linker can do that.
+service and the package in its build context) and inferring edges from code
+are the linker's job ([../linker.md](../linker.md)), which `run()` calls
+after merging. Extractors record `path`, `attrs` (`image`, `wired`,
+`addresses`, `depends_on`) and `access`/`build` records so the linker can do
+that.
 
 ## Built-in extractors
 
@@ -49,6 +53,8 @@ Extractors record `path` and `attrs` so the linker can do that.
 | `ci` | GitHub Actions deploy steps | [ci.md](ci.md) |
 | `importers` | Backstage `catalog-info.yaml`, ADRs | [importers.md](importers.md) |
 | `code` | modules and entry points, lightly | [code.md](code.md) |
+| `access` | data access, queue and HTTP calls, webhook checks in code | [access.md](access.md) |
+| `builds` | skaffold artifacts, `docker build` in CI, compose `build` + `image` | [builds.md](builds.md) |
 
 ### compose
 

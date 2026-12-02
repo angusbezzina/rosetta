@@ -1,0 +1,142 @@
+//! E3.1/E3.2 acceptance: extraction plus linking, scored against each
+//! fixture's ground truth before any curation.
+//!
+//! - Identity: every truth part is found, and none twice.
+//! - Edges: precision at least 90% and recall at least 70%, delivery layer
+//!   included (three-repo: default layer, see rosetta-l31). Every edge the
+//!   linker adds is inferred and carries a confidence.
+
+mod common;
+
+use rosetta_check::{eval, truth};
+use rosetta_extract::{Record, extract_repo};
+use rosetta_ir::{Graph, Source};
+use std::collections::BTreeSet;
+
+fn score(truth_path: &std::path::Path, g: &Graph, delivery: bool) -> eval::Score {
+    let t = truth::load(truth_path).unwrap_or_else(|e| panic!("{e:?}"));
+    let layers: BTreeSet<String> = if delivery {
+        ["delivery".to_string()].into()
+    } else {
+        BTreeSet::new()
+    };
+    eval::score(g, &t.value, Some(&layers))
+}
+
+fn check(name: &str, g: &Graph, s: &eval::Score) {
+    g.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+    // E3.6: every part lands in a domain without config.
+    for n in &g.nodes {
+        assert!(n.domain.is_some(), "{name}: {} has no domain", n.id);
+    }
+    assert!(
+        s.missing_nodes.is_empty(),
+        "{name}: missing {:?}",
+        s.missing_nodes
+    );
+    assert!(
+        s.edge_precision.value() >= 0.9,
+        "{name}: precision {s}\nextra: {:?}",
+        s.extra_edges
+    );
+    assert!(
+        s.edge_recall.value() >= 0.7,
+        "{name}: recall {s}\nmissing: {:?}",
+        s.missing_edges
+    );
+    for e in &g.edges {
+        let by_linker = e
+            .provenance
+            .iter()
+            .any(|p| p.by.as_deref() == Some("linker"));
+        if by_linker {
+            assert!(
+                e.provenance
+                    .iter()
+                    .filter(|p| p.by.as_deref() == Some("linker"))
+                    .all(|p| p.source == Source::Inferred && p.confidence.is_some()),
+                "{name}: linker edge {} -{}-> {} is not inferred with a confidence",
+                e.from,
+                e.kind,
+                e.to
+            );
+        }
+    }
+}
+
+#[test]
+fn single_repo_fixtures_link_into_their_truth() {
+    for f in ["small-product", "terraform-heavy", "microservices"] {
+        let dir = common::fixtures().join(f);
+        let x = extract_repo(&dir.join("repo"), None, &[]).unwrap();
+        let s = score(&dir.join("truth.toml"), &x.graph, true);
+        check(f, &x.graph, &s);
+    }
+}
+
+#[test]
+fn three_repo_links_across_repos_after_the_merge() {
+    let dir = common::fixtures().join("three-repo");
+    let mut graphs = Vec::new();
+    let mut records: Vec<Record> = Vec::new();
+    for r in ["web", "api", "jobs"] {
+        let x = extract_repo(&dir.join("repos").join(r), Some(r.into()), &[]).unwrap();
+        graphs.push((r.to_string(), x.graph));
+        records.extend(x.records);
+    }
+    let mut m = rosetta_link::merge(&graphs);
+    rosetta_link::link(&mut m.graph, &mut records);
+    rosetta_link::assign_domains(&mut m.graph, &records, None, "inkwell");
+    // The Backstage system groups the product's services.
+    for p in ["svc:api", "svc:send-worker", "store:send-queue"] {
+        let n = m.graph.nodes.iter().find(|n| n.id.as_str() == p).unwrap();
+        assert_eq!(n.domain.as_deref(), Some("inkwell"), "{p}");
+    }
+    // Default layer only: the three-repo truth leaves out the Terraform
+    // delivery node the other truths draw (rosetta-l31).
+    let s = score(&dir.join("truth.toml"), &m.graph, false);
+    // The jobs worker consumes a queue the api repo defines.
+    assert!(
+        !s.missing_edges
+            .iter()
+            .any(|e| e == "send-worker -consumes-> send-queue"),
+        "{s}"
+    );
+    check("three-repo", &m.graph, &s);
+
+    // Linking again changes nothing.
+    let before = m.graph.to_json();
+    rosetta_link::link(&mut m.graph, &mut records);
+    assert_eq!(before, m.graph.to_json());
+}
+
+#[test]
+fn deprecated_and_local_only_parts_are_not_drawn() {
+    let ms = extract_repo(&common::fixtures().join("microservices/repo"), None, &[]).unwrap();
+    for p in ["src/loadgenerator", "src/recommendations"] {
+        assert!(
+            !ms.graph.nodes.iter().any(|n| n.path.as_deref() == Some(p)),
+            "{p} is drawn"
+        );
+    }
+    let tf = extract_repo(&common::fixtures().join("terraform-heavy/repo"), None, &[]).unwrap();
+    let ids: Vec<&str> = tf.graph.nodes.iter().map(|n| n.id.as_str()).collect();
+    for gone in [
+        "store:postgres",
+        "store:redis",
+        "svc:localstack",
+        "svc:parcelbeam-api",
+    ] {
+        assert!(!ids.contains(&gone), "{gone} in {ids:?}");
+    }
+    let db = tf
+        .graph
+        .nodes
+        .iter()
+        .find(|n| n.id.as_str() == "store:db")
+        .unwrap();
+    assert_eq!(
+        db.aliases.iter().map(|a| a.as_str()).collect::<Vec<_>>(),
+        ["store:postgres"]
+    );
+}

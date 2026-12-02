@@ -14,6 +14,7 @@ layers = { delivery = "off by default: CI, Terraform itself and its state backen
 [[node]]
 id = "client"
 kind = "actor"
+aliases = ["user"]
 conf = "seen"
 members = ["carriers", "merchants"]
 note = "API consumers calling /v1/*; also readers of the docs site"

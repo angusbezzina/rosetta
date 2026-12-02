@@ -44,10 +44,18 @@ enum Command {
         #[arg(default_value = rosetta_link::workspace::FILE_NAME)]
         file: PathBuf,
     },
-    /// Merge graphs (IR JSON) by global ID. Each file's stem names its repo.
+    /// Merge per-repo extractions (or bare graphs) by global ID, then link
+    /// the product: join parts across repos and infer edges. Each file's
+    /// stem names its repo.
     Merge {
         #[arg(required = true)]
         graphs: Vec<PathBuf>,
+        /// Print the records (links, triage questions...) with the graph.
+        #[arg(long)]
+        records: bool,
+        /// Product name, for the fallback domain.
+        #[arg(long, default_value = "product")]
+        product: String,
     },
     /// Extract a repo's graph with every built-in extractor.
     Extract {
@@ -90,8 +98,60 @@ enum Command {
         #[arg(long, value_enum, default_value = "svc")]
         family: FamilyArg,
     },
+    /// Follow renamed parts: rewrite overlay IDs the graph no longer has
+    /// (by alias or fingerprint) and report orphans.
+    Relink {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Report only; write nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// The triage queue: questions Rosetta could not decide, and answers.
+    Triage {
+        #[command(subcommand)]
+        command: TriageCmd,
+    },
     /// Render a graph (IR JSON) as Mermaid.
     Mermaid { graph: PathBuf },
+}
+
+#[derive(Subcommand)]
+enum TriageCmd {
+    /// List the open questions for a repo.
+    List {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Only this topic: link, edge, part, external, domain, glossary, orphan.
+        #[arg(long)]
+        topic: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Answer one question; the answer is saved to the repo's `.rosetta/`.
+    Answer {
+        /// The question's key, as `rosetta triage list` prints it.
+        key: String,
+        #[arg(value_enum)]
+        answer: AnswerArg,
+        /// A candidate ID, a domain, a term or a definition, as the question needs.
+        value: Option<String>,
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Who answered (default: `git config user.name`).
+        #[arg(long)]
+        by: Option<String>,
+        /// When, as YYYY-MM-DD (default: today).
+        #[arg(long)]
+        date: Option<String>,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum AnswerArg {
+    Accept,
+    Alias,
+    Ignore,
 }
 
 #[derive(Subcommand)]
@@ -110,6 +170,7 @@ enum SchemaKind {
     Domain,
     Tour,
     Glossary,
+    Triage,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -164,9 +225,37 @@ fn report(diags: &[Diagnostic]) -> ExitCode {
     }
 }
 
-fn read_graph(path: &Path) -> Result<Graph> {
+/// `rosetta extract` output, or a bare graph.
+#[derive(serde::Deserialize)]
+struct Input {
+    graph: Graph,
+    #[serde(default)]
+    records: Vec<rosetta_ir::Record>,
+}
+
+fn read_input(path: &Path) -> Result<(Graph, Vec<rosetta_ir::Record>)> {
     let s = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-    let g = Graph::from_json(&s).with_context(|| format!("parsing {}", path.display()))?;
+    let v: serde_json::Value =
+        serde_json::from_str(&s).with_context(|| format!("parsing {}", path.display()))?;
+    let (g, records) = if v.get("graph").is_some() {
+        let i: Input =
+            serde_json::from_value(v).with_context(|| format!("parsing {}", path.display()))?;
+        (i.graph, i.records)
+    } else {
+        (
+            serde_json::from_value(v).with_context(|| format!("parsing {}", path.display()))?,
+            Vec::new(),
+        )
+    };
+    check_graph(path, &g)?;
+    Ok((g, records))
+}
+
+fn read_graph(path: &Path) -> Result<Graph> {
+    Ok(read_input(path)?.0)
+}
+
+fn check_graph(path: &Path, g: &Graph) -> Result<()> {
     if let Err(errs) = g.validate() {
         let list: Vec<String> = errs.iter().map(ToString::to_string).collect();
         bail!(
@@ -175,7 +264,72 @@ fn read_graph(path: &Path) -> Result<Graph> {
             list.join("\n  ")
         );
     }
-    Ok(g)
+    Ok(())
+}
+
+/// Today's date (UTC) as YYYY-MM-DD.
+fn today() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    // Civil from days (Howard Hinnant's algorithm).
+    let z = (secs / 86_400) as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn who() -> String {
+    std::process::Command::new("git")
+        .args(["config", "user.name"])
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| std::env::var("USER").ok())
+        .unwrap_or_else(|| "unknown".into())
+}
+
+/// Extract a repo and gather its open triage questions.
+fn triage_questions(root: &Path) -> Result<Vec<rosetta_link::triage::Question>, Vec<Diagnostic>> {
+    let x = rosetta_extract::extract_repo(root, None, &[])
+        .map_err(|e| vec![Diagnostic::file(root, e.to_string())])?;
+    let dir = root.join(".rosetta");
+    let overlay = if dir.join("atlas.toml").is_file() {
+        Some(rosetta_overlay::load(&dir)?)
+    } else {
+        None
+    };
+    let orphans = match &overlay {
+        Some(o) => rosetta_overlay::relink::relink(&dir, o, &x.graph, false)
+            .map(|r| r.orphans)
+            .unwrap_or_default(),
+        None => Vec::new(),
+    };
+    let general: BTreeSet<String> = rosetta_extract::registry::Registry::get()
+        .services
+        .iter()
+        .flat_map(|s| {
+            [s.id.clone(), s.name.to_ascii_lowercase()]
+                .into_iter()
+                .chain(s.id.split('-').map(str::to_string))
+        })
+        .collect();
+    Ok(rosetta_link::triage::questions(
+        &x.graph,
+        &x.records,
+        overlay.as_ref(),
+        &orphans,
+        &general,
+    ))
 }
 
 fn run(cli: Cli) -> Result<ExitCode> {
@@ -189,6 +343,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 SchemaKind::Domain => schemas[1].1.clone(),
                 SchemaKind::Tour => schemas[2].1.clone(),
                 SchemaKind::Glossary => schemas[3].1.clone(),
+                SchemaKind::Triage => schemas[4].1.clone(),
             };
             print!("{out}");
             Ok(ExitCode::SUCCESS)
@@ -248,23 +403,40 @@ fn run(cli: Cli) -> Result<ExitCode> {
             }
             Err(diags) => Ok(report(&diags)),
         },
-        Command::Merge { graphs } => {
+        Command::Merge {
+            graphs,
+            records: with_records,
+            product,
+        } => {
             let mut inputs = Vec::new();
+            let mut records = Vec::new();
             for p in &graphs {
                 let repo = p
                     .file_stem()
                     .map(|s| s.to_string_lossy().to_string())
                     .unwrap_or_default();
-                inputs.push((repo, read_graph(p)?));
+                let (g, r) = read_input(p)?;
+                inputs.push((repo, g));
+                records.extend(r);
             }
-            let m = rosetta_link::merge(&inputs);
+            let mut m = rosetta_link::merge(&inputs);
+            let linked = rosetta_link::link(&mut m.graph, &mut records);
+            for (_, why) in &linked.dropped {
+                eprintln!("dropped: {why}");
+            }
+            rosetta_link::assign_domains(&mut m.graph, &records, None, &product);
             for c in &m.conflicts {
                 eprintln!("conflict: {c}");
             }
             for s in &m.unresolved_stubs {
                 eprintln!("unresolved stub: {s} (no repo in the merge defines it)");
             }
-            print!("{}", m.graph.to_json());
+            if with_records {
+                let out = serde_json::json!({ "graph": m.graph, "records": records });
+                println!("{}", serde_json::to_string_pretty(&out)?);
+            } else {
+                print!("{}", m.graph.to_json());
+            }
             Ok(if m.conflicts.is_empty() {
                 ExitCode::SUCCESS
             } else {
@@ -329,6 +501,116 @@ fn run(cli: Cli) -> Result<ExitCode> {
             println!("{}", i.id);
             Ok(ExitCode::SUCCESS)
         }
+        Command::Relink { root, dry_run } => {
+            let dir = root.join(".rosetta");
+            let overlay = match rosetta_overlay::load(&dir) {
+                Ok(o) => o,
+                Err(diags) => return Ok(report(&diags)),
+            };
+            let g = rosetta_extract::extract_repo(&root, None, &[])?.graph;
+            let r = rosetta_overlay::relink::relink(&dir, &overlay, &g, !dry_run)?;
+            for x in &r.relinked {
+                println!("relinked {} -> {} ({})", x.from, x.to, x.how);
+            }
+            for o in &r.orphans {
+                eprintln!("{}", o.at);
+                if !o.candidates.is_empty() {
+                    let c: Vec<String> = o.candidates.iter().map(ToString::to_string).collect();
+                    eprintln!("  candidates: {}", c.join(", "));
+                }
+            }
+            for p in &r.written {
+                eprintln!("wrote {}", p.display());
+            }
+            Ok(if r.orphans.is_empty() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            })
+        }
+        Command::Triage { command } => match command {
+            TriageCmd::List { root, topic, json } => {
+                let qs = match triage_questions(&root) {
+                    Ok(q) => q,
+                    Err(diags) => return Ok(report(&diags)),
+                };
+                let qs: Vec<_> = qs
+                    .into_iter()
+                    .filter(|q| topic.as_deref().is_none_or(|t| t == q.topic))
+                    .collect();
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&qs)?);
+                    return Ok(ExitCode::SUCCESS);
+                }
+                let mut last = "";
+                for q in &qs {
+                    if q.topic != last {
+                        println!("{}", q.topic);
+                        last = q.topic;
+                    }
+                    println!("  {}", q.key);
+                    println!("      {}", q.text);
+                    if !q.candidates.is_empty() {
+                        println!("      candidates: {}", q.candidates.join(", "));
+                    }
+                    if let Some(e) = &q.evidence
+                        && !e.file.is_empty()
+                    {
+                        match e.line {
+                            Some(l) => println!("      at {}:{l}", e.file),
+                            None => println!("      at {}", e.file),
+                        }
+                    }
+                }
+                eprintln!(
+                    "{} open question{}; answer with `rosetta triage answer KEY accept|alias|ignore [VALUE]`",
+                    qs.len(),
+                    if qs.len() == 1 { "" } else { "s" }
+                );
+                Ok(ExitCode::SUCCESS)
+            }
+            TriageCmd::Answer {
+                key,
+                answer,
+                value,
+                repo,
+                by,
+                date,
+            } => {
+                let qs = match triage_questions(&repo) {
+                    Ok(q) => q,
+                    Err(diags) => return Ok(report(&diags)),
+                };
+                let Some(q) = qs.iter().find(|q| q.key == key) else {
+                    bail!("no open question `{key}` (run `rosetta triage list`)");
+                };
+                let answer = match answer {
+                    AnswerArg::Accept => rosetta_overlay::schema::Answer::Accept,
+                    AnswerArg::Alias => rosetta_overlay::schema::Answer::Alias,
+                    AnswerArg::Ignore => rosetta_overlay::schema::Answer::Ignore,
+                };
+                let dir = repo.join(".rosetta");
+                let mut edit = rosetta_overlay::edit::OverlayEdit::open(&dir);
+                let product = repo
+                    .canonicalize()
+                    .ok()
+                    .and_then(|p| p.file_name().map(|f| f.to_string_lossy().to_string()))
+                    .unwrap_or_else(|| "product".into());
+                edit.ensure_atlas(&product)?;
+                rosetta_link::triage::apply(
+                    &mut edit,
+                    q,
+                    answer,
+                    value.as_deref(),
+                    &by.unwrap_or_else(who),
+                    &date.unwrap_or_else(today),
+                )?;
+                for p in edit.save_checked()? {
+                    eprintln!("wrote {}", p.display());
+                }
+                Ok(ExitCode::SUCCESS)
+            }
+        },
         Command::Mermaid { graph } => {
             print!("{}", rosetta_render::mermaid(&read_graph(&graph)?));
             Ok(ExitCode::SUCCESS)
