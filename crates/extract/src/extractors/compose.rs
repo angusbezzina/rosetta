@@ -5,7 +5,8 @@
 //!   context, which links the container to the code inside it.
 //! - A service with only `image:` becomes a part whose kind comes from the
 //!   image, so `postgres:16` is a datastore and `redis:7` a cache.
-//! - `depends_on`, `ports` and `image` are kept as attrs. Turning
+//! - `depends_on`, `ports` and `image` are kept as attrs, and a top-level
+//!   `name:` as `compose_project` (it names the domain, E3.6). Turning
 //!   `depends_on` into calls/reads/writes is edge inference (E3.2).
 //!
 //! A compose file whose leading comments say it is local-only, or whose name
@@ -102,6 +103,7 @@ impl Extractor for Compose {
                 continue;
             };
             let local = local_only(rel, &src);
+            let project = doc.get("name").and_then(Value::as_str).map(str::to_string);
             if local {
                 f.warn(
                     WarningCode::Inactive,
@@ -149,6 +151,9 @@ impl Extractor for Compose {
                 }
                 if local {
                     node.attrs.insert("scope".into(), "local".into());
+                }
+                if let Some(p) = &project {
+                    node.attrs.insert("compose_project".into(), p.clone());
                 }
                 let ports: Vec<String> = svc
                     .get("ports")

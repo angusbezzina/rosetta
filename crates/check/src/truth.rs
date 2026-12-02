@@ -211,6 +211,7 @@ pub fn to_graph(t: &Truth, repo: Option<&str>) -> Graph {
             source: Source::Curated,
             by: Some("truth".into()),
             evidence: vec![],
+            confidence: None,
         }]
     };
     let mut g = Graph::default();

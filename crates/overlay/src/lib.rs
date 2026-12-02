@@ -5,6 +5,8 @@
 //! [`Overlay::check_against`] then checks that every ID the overlay mentions
 //! exists in a graph.
 
+pub mod edit;
+pub mod relink;
 pub mod schema;
 
 use rosetta_ir::{Diagnostic, Graph, Id};
@@ -37,7 +39,11 @@ pub struct Overlay {
     pub domains: Vec<Loaded<DomainFile>>,
     pub tours: Vec<Loaded<TourFile>>,
     pub glossary: Option<Loaded<GlossaryFile>>,
+    pub triage: Option<Loaded<TriageFile>>,
 }
+
+/// Triage answers by question key: what `rosetta triage` was told.
+pub type Decisions = BTreeMap<String, (Answer, Option<String>)>;
 
 /// Parse one TOML file, turning serde errors into a located diagnostic.
 pub fn parse_file<T: DeserializeOwned>(path: &Path) -> Result<Loaded<T>, Diagnostic> {
@@ -99,8 +105,21 @@ pub fn load(dir: &Path) -> Result<Overlay, Vec<Diagnostic>> {
         })
         .flatten();
 
+    let triage_path = dir.join("triage.toml");
+    let triage = triage_path
+        .exists()
+        .then(|| {
+            parse_file::<TriageFile>(&triage_path)
+                .map_err(|d| diags.push(d))
+                .ok()
+        })
+        .flatten();
+
     if let Some(a) = &atlas {
         validate_atlas(a, &mut diags);
+    }
+    if let Some(t) = &triage {
+        validate_triage(t, &mut diags);
     }
     validate_domains(&domains, &mut diags);
     for t in &tours {
@@ -116,6 +135,7 @@ pub fn load(dir: &Path) -> Result<Overlay, Vec<Diagnostic>> {
             domains,
             tours,
             glossary,
+            triage,
         }),
         _ => {
             diags.sort();
@@ -330,6 +350,27 @@ fn validate_glossary(g: &Loaded<GlossaryFile>, diags: &mut Vec<Diagnostic>) {
     }
 }
 
+fn validate_triage(t: &Loaded<TriageFile>, diags: &mut Vec<Diagnostic>) {
+    let mut seen = BTreeSet::new();
+    for d in &t.value.decisions {
+        let key = d.key.get_ref();
+        if key.trim().is_empty() {
+            diags.push(t.diag(Some(d.key.span()), "key must not be empty"));
+        } else if !seen.insert(key.as_str()) {
+            diags.push(t.diag(
+                Some(d.key.span()),
+                format!("`{key}` is answered twice; keep one answer"),
+            ));
+        }
+        if d.answer == Answer::Alias && d.value.as_deref().is_none_or(|v| v.trim().is_empty()) {
+            diags.push(t.diag(
+                Some(d.key.span()),
+                "an `alias` answer needs a `value`: what this is another name for",
+            ));
+        }
+    }
+}
+
 /// Byte span of the first `key =` in a file, for errors about values that
 /// were not deserialised with spans.
 fn find_key(source: &str, key: &str) -> Option<Range<usize>> {
@@ -401,6 +442,15 @@ impl Overlay {
             .collect()
     }
 
+    /// Triage answers by question key.
+    pub fn decisions(&self) -> Decisions {
+        self.triage
+            .iter()
+            .flat_map(|t| t.value.decisions.iter())
+            .map(|d| (d.key.get_ref().clone(), (d.answer, d.value.clone())))
+            .collect()
+    }
+
     /// The domain each part belongs to.
     pub fn domain_of(&self) -> BTreeMap<&str, &str> {
         self.domains
@@ -427,5 +477,6 @@ pub fn json_schemas() -> Vec<(&'static str, String)> {
         ),
         ("tours/<id>.toml", pretty(schemars::schema_for!(TourFile))),
         ("glossary.toml", pretty(schemars::schema_for!(GlossaryFile))),
+        ("triage.toml", pretty(schemars::schema_for!(TriageFile))),
     ]
 }

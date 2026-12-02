@@ -11,6 +11,7 @@ layers = { delivery = "off by default: CI and deploy tooling (GitHub Actions run
 [[node]]
 id = "shopper"
 kind = "actor"
+aliases = ["user"]
 conf = "seen"
 note = "reaches the frontend through the nginx Ingress at shop.larder.example"
 

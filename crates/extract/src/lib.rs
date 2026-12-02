@@ -10,7 +10,8 @@
 //!   output ([`Extraction::to_json`]).
 //!
 //! Identity resolution across sources (a compose service and the package
-//! in its build context) is the linker's job (E3.1), not the extractors'.
+//! in its build context) and edge inference are the linker's job
+//! ([`rosetta_link::link`]), which [`run`] calls after merging.
 
 pub mod extractors;
 pub mod files;
@@ -138,6 +139,57 @@ pub fn run(cx: &Context, extractors: &[&dyn Extractor]) -> Result<Extraction, Ex
     // that every extractor has said what runs where, point them at parts.
     extractors::ci::expand_env_deploys(&mut merged.graph);
     resolve_unit_stubs(&mut merged.graph, &mut records);
+    // The overlay, when the repo has a valid one: triage answers steer the
+    // linker, and its domains win.
+    let overlay_dir = cx.root.join(".rosetta");
+    let overlay = if overlay_dir.join("atlas.toml").is_file() {
+        match rosetta_overlay::load(&overlay_dir) {
+            Ok(o) => Some(o),
+            Err(diags) => {
+                for d in diags {
+                    warnings.push(Warning {
+                        code: WarningCode::Unparsed,
+                        file: ".rosetta".into(),
+                        line: None,
+                        message: format!("overlay ignored: {d}"),
+                    });
+                }
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let linked = rosetta_link::link_with(
+        &mut merged.graph,
+        &mut records,
+        &overlay.as_ref().map(|o| o.decisions()).unwrap_or_default(),
+    );
+    for (id, why) in linked.dropped {
+        let file = records
+            .iter()
+            .find(|r| r.kind == RecordKind::Triage && r.part.as_ref() == Some(&id))
+            .map(|r| r.evidence.file.clone())
+            .unwrap_or_default();
+        warnings.push(Warning {
+            code: WarningCode::Inactive,
+            file,
+            line: None,
+            message: format!("{why}: not drawn"),
+        });
+    }
+    let product = overlay
+        .as_ref()
+        .map(|o| o.atlas.value.product.name.clone())
+        .or(cx.repo.clone())
+        .or_else(|| {
+            cx.root
+                .canonicalize()
+                .ok()
+                .and_then(|p| p.file_name().map(|f| f.to_string_lossy().to_string()))
+        })
+        .unwrap_or_else(|| "product".into());
+    rosetta_link::assign_domains(&mut merged.graph, &records, overlay.as_ref(), &product);
     records.sort();
     records.dedup();
     warnings.sort();
@@ -190,6 +242,7 @@ pub fn resolve_unit_stubs(g: &mut Graph, records: &mut Vec<Record>) {
                     name: format!("{} {}", e.kind, e.to),
                     detail: e.label.clone(),
                     targets: vec![e.to.clone()],
+                    via: None,
                     source: p.map(|p| p.source).unwrap_or(rosetta_ir::Source::Inferred),
                     by: p.and_then(|p| p.by.clone()).unwrap_or_default(),
                     evidence: ev.cloned().unwrap_or_else(|| rosetta_ir::Evidence {
@@ -218,6 +271,21 @@ pub fn resolve_unit_stubs(g: &mut Graph, records: &mut Vec<Record>) {
         }
     }
     g.edges = kept;
+    // The unit's fingerprint identifies the part it joined.
+    let prints: Vec<(rosetta_ir::Id, rosetta_ir::Fingerprint)> = g
+        .nodes
+        .iter()
+        .filter_map(|n| Some((rename.get(&n.id)?.clone(), n.fingerprint.clone()?)))
+        .collect();
+    for (to, fp) in prints {
+        if let Some(n) = g
+            .nodes
+            .iter_mut()
+            .find(|n| n.id == to && n.fingerprint.is_none())
+        {
+            n.fingerprint = Some(fp);
+        }
+    }
     g.nodes
         .retain(|n| !rename.contains_key(&n.id) && !library.contains(&n.id));
     g.canonicalize();

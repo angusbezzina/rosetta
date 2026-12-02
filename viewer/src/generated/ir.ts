@@ -60,6 +60,11 @@ export interface Provenance {
    * The extractor, curator or agent that made the claim, such as `npm` or `terraform`.
    */
   by?: string | null;
+  /**
+   * How sure the claim is, as a percentage. Absent means stated outright;
+   * the linker sets it on every identity join and inferred edge.
+   */
+  confidence?: number | null;
   evidence?: Evidence[];
   source: Source;
 }
@@ -113,12 +118,23 @@ export interface Environment {
  */
 export interface Node {
   /**
+   * Other IDs sources gave this part, joined into it by the linker. The
+   * overlay may name a part by any of them.
+   */
+  aliases?: Id[];
+  /**
    * Extractor-specific extras, such as a runtime or an image name.
    */
   attrs?: {
     [k: string]: string;
   };
   description?: string | null;
+  /**
+   * The domain (a slug) the part is grouped under in the logical view.
+   * The overlay decides when it names the part; otherwise the linker
+   * assigns one (see `rosetta_link::domains`).
+   */
+  domain?: string | null;
   fingerprint?: Fingerprint | null;
   id: Id;
   kind: Kind;

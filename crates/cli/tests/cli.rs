@@ -151,3 +151,118 @@ fn no_canary_in_cli_output() {
         assert!(!String::from_utf8_lossy(&out.stdout).contains("ROSETTA-CANARY"));
     }
 }
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let dest = to.join(e.file_name());
+        if e.path().is_dir() {
+            copy_dir(&e.path(), &dest);
+        } else {
+            std::fs::copy(e.path(), &dest).unwrap();
+        }
+    }
+}
+
+fn keys(repo: &Path) -> Vec<String> {
+    let out = rosetta(&["triage", "list", repo.to_str().unwrap(), "--json"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|q| q["key"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn answer(repo: &Path, args: &[&str]) -> Output {
+    let mut a = vec!["triage", "answer"];
+    a.extend_from_slice(args);
+    a.extend_from_slice(&[
+        "--repo",
+        repo.to_str().unwrap(),
+        "--by",
+        "tester",
+        "--date",
+        "2026-12-01",
+    ]);
+    rosetta(&a)
+}
+
+/// E3.5 acceptance: decisions persist and never resurface.
+#[test]
+fn triage_answers_persist_and_never_resurface() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path().join("parcelbeam");
+    copy_dir(&root().join("fixtures/terraform-heavy/repo"), &repo);
+
+    let before = keys(&repo);
+    for k in [
+        "link:store:db:store:postgres",
+        "term:shipment",
+        "term:parcelbeam",
+    ] {
+        assert!(before.contains(&k.to_string()), "{k} not in {before:?}");
+    }
+
+    // A bad answer writes nothing.
+    let out = answer(&repo, &["term:shipment", "accept"]);
+    assert!(!out.status.success());
+    assert!(!repo.join(".rosetta/glossary.toml").exists());
+
+    // Reject a join, accept a term, ignore a word that is not a term.
+    for args in [
+        &["link:store:db:store:postgres", "ignore"][..],
+        &[
+            "term:shipment",
+            "accept",
+            "One parcel's journey, from label to doorstep.",
+        ],
+        &["term:parcelbeam", "ignore"],
+    ] {
+        let out = answer(&repo, args);
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    let after = keys(&repo);
+    for k in [
+        "link:store:db:store:postgres",
+        "term:shipment",
+        "term:parcelbeam",
+    ] {
+        assert!(!after.contains(&k.to_string()), "{k} came back");
+    }
+    assert!(after.contains(&"link:store:cache:store:redis".to_string()));
+
+    // The overlay holds the answers and validates.
+    let out = rosetta(&["overlay", repo.join(".rosetta").to_str().unwrap()]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let glossary = std::fs::read_to_string(repo.join(".rosetta/glossary.toml")).unwrap();
+    assert!(glossary.contains("term = \"shipment\""), "{glossary}");
+    let triage = std::fs::read_to_string(repo.join(".rosetta/triage.toml")).unwrap();
+    assert!(triage.contains("key = \"link:store:db:store:postgres\"\nanswer = \"ignore\""));
+
+    // The rejected join stays undone: the local Postgres is no longer an
+    // alias of the deployed database.
+    let out = rosetta(&["extract", "--graph-only", repo.to_str().unwrap()]);
+    let g: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let db = g["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["id"] == "store:db")
+        .unwrap();
+    assert!(db.get("aliases").is_none(), "{db}");
+}

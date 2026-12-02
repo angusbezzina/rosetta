@@ -20,6 +20,7 @@ fn sample() -> Graph {
         source,
         by: Some(by.into()),
         evidence: vec![ev(file, line)],
+        confidence: None,
     };
 
     let mut portal = Node::new(id("svc:portal"), Kind::Service, "Portal");
@@ -39,6 +40,7 @@ fn sample() -> Graph {
             source: Source::Curated,
             by: Some("owner".into()),
             evidence: vec![],
+            confidence: None,
         },
     ];
 

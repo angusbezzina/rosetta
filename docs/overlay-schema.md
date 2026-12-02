@@ -12,6 +12,8 @@ when there are any.
   domains/<id>.toml     one file per domain            (CODEOWNERS can give each domain an owner)
   tours/<id>.toml       guided walks
   glossary.toml         project-specific terms
+  triage.toml           answers to `rosetta triage` questions
+  parts.lock.toml       fingerprints of the parts named here (written by rosetta)
 ```
 
 Unknown keys are errors. IDs are global IDs (`svc:portal`, see `docs/ir.md`).
@@ -113,8 +115,40 @@ refs = ["svc:door"]             # parts the term names or lives in
 A term or alias may be defined only once, compared case-insensitively. A
 term may not list itself under `avoid`.
 
+## `triage.toml`
+
+Answers to the questions `rosetta triage list` asks (see
+[triage.md](triage.md)). `rosetta triage answer` writes them; a question
+with an answer is never asked again, and the next run follows it.
+
+```toml
+[[decision]]
+key = "link:store:db:store:postgres"   # the question, as triage prints it
+answer = "ignore"                      # accept | alias | ignore
+value = "store:db"                     # optional: a chosen candidate, a name
+by = "angus"
+date = 2026-12-01
+```
+
+A key may be answered once. An `alias` answer needs a `value`.
+
+## `parts.lock.toml`
+
+Written by `rosetta relink`; never edited by hand. It keeps the fingerprint
+of every part the overlay names, so a renamed part can be followed (see
+[relink.md](relink.md)).
+
+## Editing
+
+Rosetta edits the overlay with `toml_edit`: comments, key order and array
+layout survive, and each change touches only the lines it must (adding a
+member changes one line). Every edit is validated by reloading the overlay;
+an edit that would leave it invalid is rolled back.
+
 ## Checking against the graph
 
 `rosetta overlay --graph graph.json` also reports every member, step, ref
 and hidden ID that is not in the graph. The message reads "renamed or
-removed?", pointing at the line to fix.
+removed?", pointing at the line to fix. `rosetta relink` fixes what it can:
+IDs the linker joined into another part, and parts renamed with their
+content intact.

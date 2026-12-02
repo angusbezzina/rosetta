@@ -298,6 +298,13 @@
       "description": "A system-level part of the product.",
       "type": "object",
       "properties": {
+        "aliases": {
+          "description": "Other IDs sources gave this part, joined into it by the linker. The\noverlay may name a part by any of them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        },
         "attrs": {
           "description": "Extractor-specific extras, such as a runtime or an image name.",
           "type": "object",
@@ -306,6 +313,13 @@
           }
         },
         "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "domain": {
+          "description": "The domain (a slug) the part is grouped under in the logical view.\nThe overlay decides when it names the part; otherwise the linker\nassigns one (see `rosetta_link::domains`).",
           "type": [
             "string",
             "null"
@@ -386,6 +400,16 @@
             "string",
             "null"
           ]
+        },
+        "confidence": {
+          "description": "How sure the claim is, as a percentage. Absent means stated outright;\nthe linker sets it on every identity join and inferred edge.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
         },
         "evidence": {
           "type": "array",

@@ -6,6 +6,7 @@
 //! | `domains/<id>.toml` | one domain: its members, whys, decisions and hosting reasons |
 //! | `tours/<id>.toml` | a guided walk through the map |
 //! | `glossary.toml` | project-specific terms |
+//! | `triage.toml` | answers to `rosetta triage` questions, so they never come back |
 //!
 //! One file per domain lets CODEOWNERS give each domain its own owner.
 //! Dates are TOML dates (`date = 2026-12-01`, unquoted).
@@ -251,4 +252,54 @@ pub struct Term {
     pub status: Status,
     #[serde(default)]
     pub author: Author,
+}
+
+// ── triage.toml ─────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TriageFile {
+    #[serde(default, rename = "decision")]
+    pub decisions: Vec<TriageDecision>,
+}
+
+/// One answered triage question.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TriageDecision {
+    /// The question's stable key, as `rosetta triage` prints it.
+    #[schemars(with = "String")]
+    pub key: S<String>,
+    pub answer: Answer,
+    /// For `accept`, the chosen candidate when there were several (a part
+    /// ID), or a definition for a glossary term; for `alias`, what this is
+    /// another name for.
+    #[serde(default)]
+    pub value: Option<String>,
+    pub by: String,
+    #[schemars(with = "String")]
+    pub date: Datetime,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Answer {
+    /// Yes: keep the link, use the candidate, add the term.
+    Accept,
+    /// It is another name for `value`.
+    Alias,
+    /// No, and never ask again.
+    Ignore,
+}
+
+impl Answer {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Answer::Accept => "accept",
+            Answer::Alias => "alias",
+            Answer::Ignore => "ignore",
+        }
+    }
 }
