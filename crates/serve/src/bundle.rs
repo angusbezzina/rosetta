@@ -32,6 +32,9 @@ pub struct Bundle {
     /// Glossary terms, sorted.
     pub terms: Vec<TermInfo>,
     pub tours: Vec<TourInfo>,
+    /// What `rosetta check` finds right now, for the failing-checks layer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<FindingInfo>,
     /// Connections that must not exist (`[[boundary]]` in atlas.toml).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub boundaries: Vec<BoundaryInfo>,
@@ -143,6 +146,18 @@ pub struct StepInfo {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct FindingInfo {
+    pub rule: String,
+    pub severity: rosetta_overlay::schema::Severity,
+    pub message: String,
+    pub file: String,
+    pub line: usize,
+    /// Part IDs the finding names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct BoundaryInfo {
     pub id: String,
     pub text: String,
@@ -229,6 +244,7 @@ pub fn build(graph: Graph, layouts: Layouts, i: &Inputs) -> Bundle {
         notes: Vec::new(),
         terms: Vec::new(),
         tours: Vec::new(),
+        findings: Vec::new(),
         boundaries: Vec::new(),
         source: None,
     };

@@ -43,7 +43,7 @@ jobs:
       - name: Regenerate schemas and types
         run: ./scripts/gen-types.sh
       - name: Generated files are up to date
-        run: git diff --exit-code -- schema viewer/src/generated viewer/test/fixture.bundle.json
+        run: git diff --exit-code -- schema viewer/src/generated viewer/test
       - run: npm run typecheck
         working-directory: viewer
       - name: Viewer tests (unit, DOM, keyboard, axe)

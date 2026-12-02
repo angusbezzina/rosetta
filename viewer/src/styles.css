@@ -483,6 +483,154 @@ dialog.queue {
   color: var(--muted);
 }
 
+.menu {
+  position: relative;
+}
+
+.menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-body {
+  position: absolute;
+  z-index: 20;
+  top: 110%;
+  left: 0;
+  min-width: 16rem;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 0.5rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--region-stroke);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+
+.menu-body h3 {
+  font-size: 0.85rem;
+  margin: 0.4rem 0 0.2rem;
+}
+
+.check {
+  display: block;
+  margin: 0.15rem 0;
+}
+
+.chip {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 3px;
+  border: 1px solid var(--region-stroke);
+}
+
+.sym {
+  display: inline-block;
+  min-width: 1.2em;
+  font-weight: 700;
+}
+
+.layer-legend {
+  margin: 0.1rem 0 0.5rem 1.4rem;
+}
+
+.menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0.35rem 0.2rem;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.menu-item:hover {
+  background: var(--region);
+}
+
+.main {
+  position: relative;
+}
+
+.tour-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  width: min(42rem, 92%);
+  background: var(--surface);
+  border: 1px solid var(--region-stroke);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  padding: 0.6rem 0.9rem;
+}
+
+.tour-bar h3 {
+  margin: 0.2rem 0;
+}
+
+.tour-bar p {
+  margin: 0.2rem 0;
+}
+
+.tour-nav {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+/* Layers and environments (E9): channels only, never geometry. */
+.part.layer-off,
+.region.layer-off {
+  display: none;
+}
+
+.part.tinted .card {
+  fill: color-mix(in srgb, var(--tint) 30%, var(--surface));
+}
+
+.part.flagged .card {
+  stroke: var(--flag);
+  stroke-width: 0.12;
+  stroke-dasharray: 0.3 0.12;
+}
+
+.layer-badge circle {
+  fill: var(--fg);
+}
+
+.layer-badge text {
+  fill: var(--surface);
+  font-size: 0.3px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.layer-label {
+  font-size: 0.26px;
+  font-style: italic;
+  fill: var(--muted);
+}
+
+.part.env-absent {
+  opacity: 0.3;
+}
+
+.part.env-absent .card {
+  stroke-dasharray: 0.15 0.12;
+}
+
+.part.env-only .card {
+  stroke: var(--accent);
+  stroke-width: 0.12;
+}
+
 .part.selected .card {
   stroke: var(--accent);
   stroke-width: 0.11;

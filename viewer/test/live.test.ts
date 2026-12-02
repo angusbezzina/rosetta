@@ -104,3 +104,33 @@ test("the review queue lists orphans and links and resolves them", async () => {
   assert.deepEqual(log.find((l) => l.url === "api/edit")?.body, { op: "resolve", key: "orphan:svc:old", answer: "accept", value: "svc:catalog" });
   assert.equal(button.textContent, "Review", "the queue is empty now");
 });
+
+test("a tour is recorded in the viewer and saved to the overlay", async () => {
+  installDom();
+  const log: { url: string; body?: unknown }[] = [];
+  fakeFetch(log);
+  const { store } = mount(document.getElementById("app")!, fixture(), { remember: false, live: true });
+  await tick();
+  const menu = [...document.querySelectorAll("details.menu")].find((d) => d.textContent?.startsWith("Tours"))!;
+  [...menu.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Record"))!.click();
+  const bar = document.querySelector(".tour-bar") as HTMLElement;
+  (bar.querySelector("#tour-title") as HTMLInputElement).value = "Buying";
+  bar.querySelector("#tour-title")!.dispatchEvent(new window.Event("input"));
+  for (const [id, text] of [["svc:frontend", "The shop."], ["svc:checkout", "Pays."]]) {
+    store.set({ sel: id });
+    (document.querySelector("#tour-caption") as HTMLInputElement).value = text;
+    [...document.querySelectorAll<HTMLButtonElement>(".tour-bar button")].find((b) => b.textContent === "Add step")!.click();
+  }
+  [...document.querySelectorAll<HTMLButtonElement>(".tour-bar button")].find((b) => b.textContent === "Save tour")!.click();
+  await tick();
+  await tick();
+  assert.deepEqual(log.find((l) => l.url === "api/edit")?.body, {
+    op: "tour",
+    id: "buying",
+    title: "Buying",
+    steps: [
+      { target: "svc:frontend", text: "The shop." },
+      { target: "svc:checkout", text: "Pays." },
+    ],
+  });
+});

@@ -52,7 +52,7 @@ description = "Invoices for small teams."
 [view]
 default = "map"                 # map | city | outline   (D5: map)
 projection = "logical"          # logical | deployment   (D6)
-layers = { delivery = false }   # off-by-default layers; unlisted layers are off
+layers = { delivery = true }    # graph layers shown by default; unlisted layers are off
 hidden = ["svc:legacy-admin"]   # parts hidden from every view
 
 [check]                         # what `rosetta check` enforces (docs/check.md)
@@ -70,6 +70,7 @@ kinds = ["reads", "writes"]     # default: calls, publishes, consumes, reads, wr
 
 [outputs]                       # files `rosetta atlas build` writes and `check` compares
 mermaid = "docs/atlas.mmd"
+tours = "docs/tours"            # one Markdown file per tour (docs/layers.md)
 
 [layout]                        # where things go on the map (docs/layout.md)
 order = ["checkout", "catalog"] # district order when laid out afresh; others follow by id

@@ -19,7 +19,7 @@ export interface State {
   theme: Theme;
   /** Layers switched away from their default. */
   layers: Record<string, boolean>;
-  /** Environment shown, by ID; null for all. */
+  /** Stage shown (`prod`, `staging`…); null for the default (production), `all` for every stage. */
   env: string | null;
   tour: string | null;
   step: number;
@@ -126,4 +126,17 @@ export class Store {
 
 function sameState(a: State, b: State): boolean {
   return toHash(a) === toHash(b) && a.q === b.q;
+}
+
+/** The stage the view shows: the chosen one, production by default, or none for all. */
+export function stageOf(m: import("./model").Model, st: State): string | null {
+  if (st.env === "all") return null;
+  if (st.env) return st.env;
+  return defaultStageOf(m);
+}
+
+function defaultStageOf(m: import("./model").Model): string | null {
+  const prod = ["prod", "production", "live"];
+  const all = (m.bundle.graph.environments ?? []).map((e) => e.stage).filter((s): s is string => !!s);
+  return all.find((s) => prod.includes(s)) ?? null;
 }

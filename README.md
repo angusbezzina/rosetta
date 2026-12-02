@@ -61,6 +61,7 @@ cargo test --workspace
 - `docs/viewer.md`: the 2D Map, the Outline, search and the details panel, exports, PR images, redaction, accessibility
 - `docs/city.md`: the 3D City: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
 - `docs/serve.md`: live serve: watcher, incremental extraction, patches, write-back, the review queue
+- `docs/layers.md`: layers (hosting, ownership, why coverage, checks, glossary, data flow), environments, tours
 - `docs/truth-format.md`: ground truths for scoring extractors
 - `fixtures/`: four public fixtures with hand-written ground truths
 

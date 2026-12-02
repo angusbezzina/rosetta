@@ -1,0 +1,904 @@
+{
+ "schema": 1,
+ "product": {
+  "name": "repo"
+ },
+ "view": {
+  "default": "map",
+  "projection": "logical",
+  "layers": {},
+  "hidden": []
+ },
+ "graph": {
+  "schema": 2,
+  "nodes": [
+   {
+    "id": "ext:terraform",
+    "kind": "external",
+    "name": "Terraform",
+    "path": "infra",
+    "layer": "delivery",
+    "domain": "repo",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf"
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "product"
+    }
+   },
+   {
+    "id": "store:cache",
+    "kind": "cache",
+    "name": "cache",
+    "path": "infra/modules/redis",
+    "domain": "repo",
+    "members": [
+     "aws_elasticache_cluster.this"
+    ],
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 28
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "product"
+    }
+   },
+   {
+    "id": "store:db",
+    "kind": "datastore",
+    "name": "db",
+    "path": "infra/modules/postgres",
+    "domain": "repo",
+    "members": [
+     "aws_db_instance.this"
+    ],
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 18
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 18
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "product"
+    }
+   },
+   {
+    "id": "store:db-replica",
+    "kind": "datastore",
+    "name": "db_replica",
+    "path": "infra/modules/postgres",
+    "domain": "repo",
+    "members": [
+     "aws_db_instance.this"
+    ],
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 23
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "product"
+    }
+   },
+   {
+    "id": "store:tf-state",
+    "kind": "object_storage",
+    "name": "Terraform state",
+    "layer": "delivery",
+    "domain": "repo",
+    "members": [
+     "ledgerly-tfstate"
+    ],
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 2
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 2
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "backend": "s3",
+     "domain_from": "product"
+    }
+   },
+   {
+    "id": "svc:api",
+    "kind": "service",
+    "name": "api",
+    "domain": "repo",
+    "members": [
+     "aws_ecs_cluster.this",
+     "aws_ecs_service.this"
+    ],
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 13
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 13
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "product",
+     "module": "infra/modules/service"
+    }
+   },
+   {
+    "id": "svc:debug-console",
+    "kind": "function",
+    "name": "debug_console",
+    "domain": "repo",
+    "members": [
+     "aws_lambda_function.this"
+    ],
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 23
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "product",
+     "module": "infra/modules/function"
+    }
+   }
+  ],
+  "edges": [
+   {
+    "from": "ext:terraform",
+    "to": "store:tf-state",
+    "kind": "reads",
+    "layer": "delivery",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 2
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 2
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "ext:terraform",
+    "to": "store:tf-state",
+    "kind": "writes",
+    "layer": "delivery",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 2
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 2
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "ext:terraform",
+    "to": "store:cache",
+    "kind": "deploys_to",
+    "layer": "delivery",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 28
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "ext:terraform",
+    "to": "store:db",
+    "kind": "deploys_to",
+    "layer": "delivery",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 18
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 18
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "ext:terraform",
+    "to": "store:db-replica",
+    "kind": "deploys_to",
+    "layer": "delivery",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 23
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "ext:terraform",
+    "to": "svc:api",
+    "kind": "deploys_to",
+    "layer": "delivery",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 13
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 13
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "ext:terraform",
+    "to": "svc:debug-console",
+    "kind": "deploys_to",
+    "layer": "delivery",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 23
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "store:cache",
+    "to": "env:aws-prod",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 28
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "store:db",
+    "to": "env:aws-prod",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 18
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "store:db",
+    "to": "env:aws-staging",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 18
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "store:db-replica",
+    "to": "env:aws-prod",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 23
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:api",
+    "to": "env:aws-prod",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf",
+        "line": 13
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:api",
+    "to": "env:aws-staging",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 13
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:debug-console",
+    "to": "env:aws-staging",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf",
+        "line": 23
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "environments": [
+   {
+    "id": "env:aws-prod",
+    "name": "aws prod",
+    "provider": "aws",
+    "account": "111111111111",
+    "region": "us-east-1",
+    "stage": "prod",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/prod/main.tf"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "env:aws-staging",
+    "name": "aws staging",
+    "provider": "aws",
+    "account": "222222222222",
+    "region": "us-west-2",
+    "stage": "staging",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "terraform",
+      "evidence": [
+       {
+        "file": "infra/staging/main.tf"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "layouts": {
+  "logical": {
+   "schema": 1,
+   "projection": "logical",
+   "width": 6,
+   "bounds": {
+    "x": 0,
+    "y": 0,
+    "w": 11,
+    "h": 5
+   },
+   "regions": [
+    {
+     "id": "docks:other",
+     "label": "other",
+     "kind": "docks",
+     "rect": {
+      "x": 8,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "domain:repo",
+     "label": "repo",
+     "kind": "district",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 5,
+      "h": 5
+     },
+     "used": 19
+    }
+   ],
+   "parts": [
+    {
+     "id": "ext:terraform",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:other",
+     "rect": {
+      "x": 8,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "store:cache",
+     "kind": "cache",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "domain:repo",
+     "rect": {
+      "x": 3,
+      "y": 0,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "store:db",
+     "kind": "datastore",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "domain:repo",
+     "rect": {
+      "x": 0,
+      "y": 2,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "store:db-replica",
+     "kind": "datastore",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "domain:repo",
+     "rect": {
+      "x": 2,
+      "y": 2,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "store:tf-state",
+     "kind": "object_storage",
+     "archetype": "blob",
+     "slot": "lot",
+     "region": "domain:repo",
+     "rect": {
+      "x": 0,
+      "y": 4,
+      "w": 2,
+      "h": 1
+     }
+    },
+    {
+     "id": "svc:api",
+     "kind": "service",
+     "archetype": "compute",
+     "slot": "lot",
+     "region": "domain:repo",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "svc:debug-console",
+     "kind": "function",
+     "archetype": "function",
+     "slot": "lot",
+     "region": "domain:repo",
+     "rect": {
+      "x": 2,
+      "y": 0,
+      "w": 1,
+      "h": 1
+     }
+    }
+   ]
+  },
+  "deployment": {
+   "schema": 1,
+   "projection": "deployment",
+   "width": 11,
+   "bounds": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 24
+   },
+   "regions": [
+    {
+     "id": "account:aws/111111111111",
+     "label": "111111111111",
+     "kind": "account",
+     "parent": "provider:aws",
+     "rect": {
+      "x": 1,
+      "y": 1,
+      "w": 9,
+      "h": 8
+     },
+     "used": 0
+    },
+    {
+     "id": "account:aws/222222222222",
+     "label": "222222222222",
+     "kind": "account",
+     "parent": "provider:aws",
+     "rect": {
+      "x": 1,
+      "y": 10,
+      "w": 8,
+      "h": 5
+     },
+     "used": 0
+    },
+    {
+     "id": "account:~unhosted/~any",
+     "label": "(any account)",
+     "kind": "account",
+     "parent": "provider:~unhosted",
+     "rect": {
+      "x": 1,
+      "y": 18,
+      "w": 8,
+      "h": 5
+     },
+     "used": 0
+    },
+    {
+     "id": "docks:other",
+     "label": "other",
+     "kind": "docks",
+     "rect": {
+      "x": 13,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "provider:aws",
+     "label": "aws",
+     "kind": "provider",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 11,
+      "h": 16
+     },
+     "used": 0
+    },
+    {
+     "id": "provider:~unhosted",
+     "label": "(unhosted)",
+     "kind": "provider",
+     "rect": {
+      "x": 0,
+      "y": 17,
+      "w": 10,
+      "h": 7
+     },
+     "used": 0
+    },
+    {
+     "id": "region:aws/111111111111/us-east-1",
+     "label": "us-east-1",
+     "kind": "region",
+     "parent": "account:aws/111111111111",
+     "rect": {
+      "x": 2,
+      "y": 2,
+      "w": 7,
+      "h": 6
+     },
+     "used": 16
+    },
+    {
+     "id": "region:aws/222222222222/us-west-2",
+     "label": "us-west-2",
+     "kind": "region",
+     "parent": "account:aws/222222222222",
+     "rect": {
+      "x": 2,
+      "y": 11,
+      "w": 6,
+      "h": 3
+     },
+     "used": 1
+    },
+    {
+     "id": "region:~unhosted/~any/~any",
+     "label": "(any region)",
+     "kind": "region",
+     "parent": "account:~unhosted/~any",
+     "rect": {
+      "x": 2,
+      "y": 19,
+      "w": 6,
+      "h": 3
+     },
+     "used": 2
+    }
+   ],
+   "parts": [
+    {
+     "id": "ext:terraform",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:other",
+     "rect": {
+      "x": 13,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "store:cache",
+     "kind": "cache",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "region:aws/111111111111/us-east-1",
+     "rect": {
+      "x": 5,
+      "y": 3,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "store:db",
+     "kind": "datastore",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "region:aws/111111111111/us-east-1",
+     "rect": {
+      "x": 3,
+      "y": 5,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "store:db-replica",
+     "kind": "datastore",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "region:aws/111111111111/us-east-1",
+     "rect": {
+      "x": 5,
+      "y": 5,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "store:tf-state",
+     "kind": "object_storage",
+     "archetype": "blob",
+     "slot": "lot",
+     "region": "region:~unhosted/~any/~any",
+     "rect": {
+      "x": 3,
+      "y": 20,
+      "w": 2,
+      "h": 1
+     }
+    },
+    {
+     "id": "svc:api",
+     "kind": "service",
+     "archetype": "compute",
+     "slot": "lot",
+     "region": "region:aws/111111111111/us-east-1",
+     "rect": {
+      "x": 3,
+      "y": 3,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "svc:debug-console",
+     "kind": "function",
+     "archetype": "function",
+     "slot": "lot",
+     "region": "region:aws/222222222222/us-west-2",
+     "rect": {
+      "x": 3,
+      "y": 12,
+      "w": 1,
+      "h": 1
+     }
+    }
+   ]
+  }
+ },
+ "domains": [],
+ "notes": [],
+ "terms": [],
+ "tours": []
+}

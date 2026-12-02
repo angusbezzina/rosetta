@@ -434,6 +434,43 @@ impl OverlayEdit {
         Ok(())
     }
 
+    /// Write a new tour, `tours/<id>.toml` (E9.4: recorded in the viewer).
+    pub fn write_tour(
+        &mut self,
+        id: &str,
+        title: &str,
+        description: Option<&str>,
+        steps: &[(String, Option<String>, String)],
+    ) -> Result<(), EditError> {
+        if rosetta_ir::slugify(id) != id || id.is_empty() {
+            return Err(EditError::Invalid(format!("tour id `{id}` must be a slug")));
+        }
+        if steps.is_empty() {
+            return Err(EditError::Invalid("a tour needs at least one step".into()));
+        }
+        let rel = format!("tours/{id}.toml");
+        if self.dir.join(&rel).is_file() {
+            return Err(EditError::Invalid(format!("tour `{id}` already exists")));
+        }
+        let doc = self.doc(&rel)?;
+        doc["id"] = toml_edit::value(id);
+        doc["title"] = toml_edit::value(title.trim());
+        if let Some(d) = description.filter(|d| !d.trim().is_empty()) {
+            doc["description"] = toml_edit::value(d.trim());
+        }
+        let aot = array_of_tables(doc, "step")?;
+        for (target, title, text) in steps {
+            let mut t = Table::new();
+            t["target"] = toml_edit::value(target.as_str());
+            if let Some(x) = title.as_deref().filter(|x| !x.trim().is_empty()) {
+                t["title"] = toml_edit::value(x.trim());
+            }
+            t["text"] = toml_edit::value(text.trim());
+            aot.push(t);
+        }
+        Ok(())
+    }
+
     /// Append a `[[boundary]]` to `atlas.toml`.
     pub fn add_boundary(
         &mut self,

@@ -4,6 +4,7 @@
  * How two parts relate. Edges point in the direction of the action.
  */
 export type EdgeKind = "calls" | "publishes" | "consumes" | "reads" | "writes" | "runs_on" | "deploys_to" | "owned_by";
+export type Severity = "error" | "warn" | "off";
 /**
  * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
  */
@@ -66,6 +67,10 @@ export interface Bundle {
    * Sorted by ID.
    */
   domains: DomainInfo[];
+  /**
+   * What `rosetta check` finds right now, for the failing-checks layer.
+   */
+  findings?: FindingInfo[];
   graph: Graph;
   layouts: Layouts;
   /**
@@ -114,6 +119,17 @@ export interface DomainInfo {
    * Code owners of the domain's file.
    */
   owners?: string[];
+}
+export interface FindingInfo {
+  file: string;
+  line: number;
+  message: string;
+  /**
+   * Part IDs the finding names.
+   */
+  parts?: string[];
+  rule: string;
+  severity: Severity;
 }
 /**
  * The whole product graph.

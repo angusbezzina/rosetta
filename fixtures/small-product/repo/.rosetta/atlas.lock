@@ -1,0 +1,48 @@
+# The shape of this product's atlas: every part, edge and environment.
+# Written by `rosetta atlas build`; do not edit. A change here is a change
+# to the map, and is reviewed like one.
+schema = 1
+digest = "sha256:d38bdc5e16f40dcbc30aab6e29b84f27e9923857bbc7adf8417a00d9f3714c07"
+
+[parts]
+"actor:user" = { kind = "actor", name = "User", domain = "mealplot" }
+"ext:github-actions" = { kind = "external", name = "GitHub Actions", domain = "mealplot", layer = "delivery" }
+"ext:resend" = { kind = "external", name = "Resend", domain = "mealplot" }
+"ext:sentry" = { kind = "external", name = "Sentry", domain = "mealplot" }
+"ext:stripe" = { kind = "external", name = "Stripe", domain = "mealplot" }
+"ext:supabase-auth" = { kind = "external", name = "Supabase Auth", domain = "mealplot" }
+"store:supabase-db" = { kind = "datastore", name = "Supabase Postgres", domain = "mealplot" }
+"store:supabase-storage" = { kind = "object_storage", name = "Supabase Storage", domain = "mealplot" }
+"svc:mealplot" = { kind = "frontend", name = "mealplot", domain = "mealplot" }
+"svc:vercel-cron" = { kind = "entry", name = "Vercel Cron", domain = "mealplot" }
+"svc:weekly-digest" = { kind = "function", name = "weekly-digest", domain = "mealplot" }
+
+[edges]
+"actor:user calls svc:mealplot" = { confidence = 60 }
+"ext:github-actions deploys_to store:supabase-db" = { layer = "delivery" }
+"ext:github-actions deploys_to svc:weekly-digest" = { layer = "delivery" }
+"ext:stripe calls svc:mealplot" = { confidence = 85 }
+"ext:supabase-auth calls ext:resend" = {}
+"store:supabase-db runs_on env:supabase" = {}
+"store:supabase-storage runs_on env:supabase" = {}
+"svc:mealplot calls ext:resend" = {}
+"svc:mealplot calls ext:sentry" = {}
+"svc:mealplot calls ext:stripe" = {}
+"svc:mealplot calls ext:supabase-auth" = { confidence = 80 }
+"svc:mealplot calls svc:weekly-digest" = { confidence = 85 }
+"svc:mealplot reads store:supabase-db" = { confidence = 65 }
+"svc:mealplot reads store:supabase-storage" = { confidence = 80 }
+"svc:mealplot runs_on env:vercel" = {}
+"svc:mealplot writes store:supabase-db" = { confidence = 65 }
+"svc:mealplot writes store:supabase-storage" = { confidence = 80 }
+"svc:vercel-cron calls svc:mealplot" = {}
+"svc:vercel-cron runs_on env:vercel" = {}
+"svc:weekly-digest calls ext:resend" = {}
+"svc:weekly-digest calls ext:supabase-auth" = { confidence = 80 }
+"svc:weekly-digest reads store:supabase-db" = { confidence = 65 }
+"svc:weekly-digest runs_on env:supabase" = {}
+"svc:weekly-digest writes store:supabase-storage" = { confidence = 80 }
+
+[environments]
+"env:supabase" = { provider = "supabase" }
+"env:vercel" = { provider = "vercel", region = "iad1" }
