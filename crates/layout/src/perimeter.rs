@@ -105,7 +105,7 @@ pub(crate) fn place(docks: &[Entry], gates: &[Entry], width: i32) -> (Vec<Region
         })
         .filter(|(_, v)| !v.is_empty())
         .collect();
-    let gate_w = gates.iter().map(|e| e.fp.w).max().unwrap_or(2);
+    let gate_w = gates.iter().map(|e| e.fp.w).max().unwrap_or(3);
     file(
         &mut regions,
         &mut parts,
@@ -140,7 +140,7 @@ fn file(
         .iter()
         .flat_map(|(_, v)| v.iter().map(|e| e.fp.w))
         .max()
-        .unwrap_or(2);
+        .unwrap_or(3);
     let mut x = x0;
     let mut y = 0;
     for (name, entries) in groups {
@@ -174,7 +174,8 @@ fn file(
             rect: area.unwrap_or_default(),
             used,
         });
-        y += ROAD;
+        // Room for the next group's label.
+        y += 2 * ROAD;
         if x != start_x {
             // It spilled over several columns: the next group starts afresh.
             x += dir * (col_w + ROAD);

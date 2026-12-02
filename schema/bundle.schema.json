@@ -1,0 +1,1149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bundle",
+  "type": "object",
+  "properties": {
+    "domains": {
+      "description": "Sorted by ID.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DomainInfo"
+      }
+    },
+    "graph": {
+      "$ref": "#/$defs/Graph"
+    },
+    "layouts": {
+      "$ref": "#/$defs/Layouts"
+    },
+    "notes": {
+      "description": "Whys, decisions and hosting reasons, in file order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Note"
+      }
+    },
+    "product": {
+      "$ref": "#/$defs/ProductInfo"
+    },
+    "schema": {
+      "description": "Always 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "source": {
+      "description": "Where the source lives, for open-in-editor links. Only a local\nserver sets it; exports never carry paths from the machine.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SourceInfo"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "terms": {
+      "description": "Glossary terms, sorted.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TermInfo"
+      }
+    },
+    "tours": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TourInfo"
+      }
+    },
+    "view": {
+      "$ref": "#/$defs/ViewInfo"
+    }
+  },
+  "required": [
+    "schema",
+    "product",
+    "view",
+    "graph",
+    "layouts",
+    "domains",
+    "notes",
+    "terms",
+    "tours"
+  ],
+  "$defs": {
+    "Archetype": {
+      "description": "A skin-neutral shape class. Skins decide how each one looks.",
+      "oneOf": [
+        {
+          "description": "Frontends.",
+          "type": "string",
+          "const": "interface"
+        },
+        {
+          "description": "Services and workers.",
+          "type": "string",
+          "const": "compute"
+        },
+        {
+          "description": "Functions and jobs.",
+          "type": "string",
+          "const": "function"
+        },
+        {
+          "description": "Queues, topics and streams.",
+          "type": "string",
+          "const": "stream"
+        },
+        {
+          "description": "Databases and caches.",
+          "type": "string",
+          "const": "store"
+        },
+        {
+          "description": "Object storage.",
+          "type": "string",
+          "const": "blob"
+        },
+        {
+          "description": "Packages.",
+          "type": "string",
+          "const": "library"
+        },
+        {
+          "description": "Third-party services (docks).",
+          "type": "string",
+          "const": "external"
+        },
+        {
+          "description": "Actors and entry points (gates).",
+          "type": "string",
+          "const": "gate"
+        }
+      ]
+    },
+    "Author": {
+      "description": "Who wrote a piece of curated content.",
+      "type": "string",
+      "enum": [
+        "human",
+        "agent"
+      ]
+    },
+    "DecisionState": {
+      "type": "string",
+      "enum": [
+        "active",
+        "superseded"
+      ]
+    },
+    "DomainInfo": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "owners": {
+          "description": "Code owners of the domain's file.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "Edge": {
+      "description": "A typed connection between two parts, or from a part to an environment.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "$ref": "#/$defs/EdgeKind"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "layer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          }
+        },
+        "to": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind"
+      ]
+    },
+    "EdgeKind": {
+      "description": "How two parts relate. Edges point in the direction of the action.",
+      "oneOf": [
+        {
+          "description": "Synchronous request: HTTP, gRPC, SDK call, webhook delivery.",
+          "type": "string",
+          "const": "calls"
+        },
+        {
+          "description": "Puts messages on a queue or topic.",
+          "type": "string",
+          "const": "publishes"
+        },
+        {
+          "description": "Takes messages from a queue or topic.",
+          "type": "string",
+          "const": "consumes"
+        },
+        {
+          "description": "Reads from a store.",
+          "type": "string",
+          "const": "reads"
+        },
+        {
+          "description": "Writes to a store.",
+          "type": "string",
+          "const": "writes"
+        },
+        {
+          "description": "Runs on an environment (target is an `env:` ID).",
+          "type": "string",
+          "const": "runs_on"
+        },
+        {
+          "description": "Delivery tooling ships the target.",
+          "type": "string",
+          "const": "deploys_to"
+        },
+        {
+          "description": "Owned by a team or actor.",
+          "type": "string",
+          "const": "owned_by"
+        }
+      ]
+    },
+    "Environment": {
+      "description": "Where parts run: a provider, account or region, and stage.",
+      "type": "object",
+      "properties": {
+        "account": {
+          "description": "Account, project or subscription within the provider.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "An `env:` ID, such as `env:gcp-staging`.",
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          }
+        },
+        "provider": {
+          "description": "Provider, such as `gcp`, `aws`, `cloudflare`, `vercel`, `device`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "region": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stage": {
+          "description": "Stage, such as `staging` or `prod`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "Evidence": {
+      "description": "A pointer to the evidence for a claim.",
+      "type": "object",
+      "properties": {
+        "end_line": {
+          "description": "Last line, 1-based, inclusive.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "excerpt": {
+          "description": "A short excerpt. Never a secret value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "Path relative to the repo root, `/`-separated.",
+          "type": "string"
+        },
+        "line": {
+          "description": "First line, 1-based.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "repo": {
+          "description": "Repo name, when the graph spans several repos.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "Fingerprint": {
+      "description": "A path-independent summary of a part's defining content.\n\n`digest` identifies identical content; `simhash` lets [`reconcile`] pair\nparts whose content changed a little between runs.",
+      "type": "object",
+      "properties": {
+        "digest": {
+          "description": "SHA-256 of the normalised content, hex.",
+          "type": "string"
+        },
+        "simhash": {
+          "description": "64-bit SimHash of the normalised content's tokens, hex.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "simhash"
+      ]
+    },
+    "Graph": {
+      "description": "The whole product graph.",
+      "type": "object",
+      "properties": {
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        },
+        "environments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Environment"
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Node"
+          }
+        },
+        "schema": {
+          "description": "IR version; always 2 for this crate.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "schema",
+        "nodes",
+        "edges"
+      ]
+    },
+    "Id": {
+      "description": "Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.",
+      "type": "string",
+      "pattern": "^(actor|svc|store|ext|env):[a-z0-9][a-z0-9._-]*$|^(pkg|mod):[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
+    },
+    "Kind": {
+      "description": "What a part is. Twelve kinds; the kind decides the part's ID family.",
+      "oneOf": [
+        {
+          "description": "A person or system outside the product that starts interactions.",
+          "type": "string",
+          "const": "actor"
+        },
+        {
+          "description": "A way in that is not a UI: a CLI, an MCP server, a public API gateway.",
+          "type": "string",
+          "const": "entry"
+        },
+        {
+          "description": "A user interface: web app, desktop app, mobile app, browser extension.",
+          "type": "string",
+          "const": "frontend"
+        },
+        {
+          "description": "A long-running process that answers requests.",
+          "type": "string",
+          "const": "service"
+        },
+        {
+          "description": "A long-running process that does background work.",
+          "type": "string",
+          "const": "worker"
+        },
+        {
+          "description": "A serverless or scheduled function, or a one-off job.",
+          "type": "string",
+          "const": "function"
+        },
+        {
+          "description": "A database.",
+          "type": "string",
+          "const": "datastore"
+        },
+        {
+          "description": "A cache.",
+          "type": "string",
+          "const": "cache"
+        },
+        {
+          "description": "A queue, topic or stream.",
+          "type": "string",
+          "const": "queue"
+        },
+        {
+          "description": "Object or blob storage.",
+          "type": "string",
+          "const": "object_storage"
+        },
+        {
+          "description": "A third-party service the product depends on.",
+          "type": "string",
+          "const": "external"
+        },
+        {
+          "description": "A published package or module other parts consume.",
+          "type": "string",
+          "const": "package"
+        }
+      ]
+    },
+    "Layout": {
+      "description": "One projection of the map: the document the viewer draws.",
+      "type": "object",
+      "properties": {
+        "bounds": {
+          "description": "Everything drawn, in lots.",
+          "$ref": "#/$defs/Rect"
+        },
+        "parts": {
+          "description": "Sorted by ID.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Placed"
+          }
+        },
+        "projection": {
+          "$ref": "#/$defs/Projection"
+        },
+        "regions": {
+          "description": "Sorted by ID.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Region"
+          }
+        },
+        "schema": {
+          "description": "Layout document version; always 1.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "warnings": {
+          "description": "Pins that could not be honoured, and similar notes.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "width": {
+          "description": "Width of the plane that holds districts or deployment regions; docks\nsit east of it, gates west of it.",
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "schema",
+        "projection",
+        "width",
+        "bounds",
+        "regions",
+        "parts"
+      ]
+    },
+    "Layouts": {
+      "description": "Both projections, as the viewer loads them.",
+      "type": "object",
+      "properties": {
+        "deployment": {
+          "$ref": "#/$defs/Layout"
+        },
+        "logical": {
+          "$ref": "#/$defs/Layout"
+        }
+      },
+      "required": [
+        "logical",
+        "deployment"
+      ]
+    },
+    "Node": {
+      "description": "A system-level part of the product.",
+      "type": "object",
+      "properties": {
+        "aliases": {
+          "description": "Other IDs sources gave this part, joined into it by the linker. The\noverlay may name a part by any of them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "attrs": {
+          "description": "Extractor-specific extras, such as a runtime or an image name.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "domain": {
+          "description": "The domain (a slug) the part is grouped under in the logical view.\nThe overlay decides when it names the part; otherwise the linker\nassigns one (see `rosetta_link::domains`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fingerprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fingerprint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "layer": {
+          "description": "Layer this part belongs to; absent means the default layer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "members": {
+          "description": "Grouped resources folded into this part.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "description": "Display name.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Main source directory, relative to the repo root.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          }
+        },
+        "repo": {
+          "description": "Repo that defines the part, in a multi-repo product.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stub": {
+          "description": "True when this repo only references the part; another repo defines it.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name"
+      ]
+    },
+    "Note": {
+      "description": "A reason a person (or an agent) gave about parts.",
+      "type": "object",
+      "properties": {
+        "approved_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "author": {
+          "$ref": "#/$defs/Author"
+        },
+        "by": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "file": {
+          "description": "The overlay file, relative to the repo root.",
+          "type": "string"
+        },
+        "host": {
+          "description": "Where it runs, for a hosting reason.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/NoteKind"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "reviewed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stale": {
+          "description": "Why it may no longer hold; empty when it is fresh.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "state": {
+          "description": "A decision's state.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "targets": {
+          "description": "Part IDs it is about.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "type": "string"
+        },
+        "title": {
+          "description": "A decision's title.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "targets",
+        "domain",
+        "text",
+        "by",
+        "date",
+        "status",
+        "author",
+        "file",
+        "line"
+      ]
+    },
+    "NoteKind": {
+      "type": "string",
+      "enum": [
+        "why",
+        "decision",
+        "hosting"
+      ]
+    },
+    "Placed": {
+      "description": "A part's place on the map.",
+      "type": "object",
+      "properties": {
+        "archetype": {
+          "$ref": "#/$defs/Archetype"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "pinned": {
+          "description": "Placed where the overlay pins it.",
+          "type": "boolean"
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "region": {
+          "description": "The region it sits in.",
+          "type": "string"
+        },
+        "slot": {
+          "$ref": "#/$defs/Slot"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "archetype",
+        "slot",
+        "region",
+        "rect"
+      ]
+    },
+    "ProductInfo": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "Projection": {
+      "description": "Which grouping the layout shows.",
+      "oneOf": [
+        {
+          "description": "Districts by domain.",
+          "type": "string",
+          "const": "logical"
+        },
+        {
+          "description": "Provider › account › region.",
+          "type": "string",
+          "const": "deployment"
+        }
+      ]
+    },
+    "Provenance": {
+      "description": "One source's claim, with its evidence.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "The extractor, curator or agent that made the claim, such as `npm` or `terraform`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confidence": {
+          "description": "How sure the claim is, as a percentage. Absent means stated outright;\nthe linker sets it on every identity join and inferred edge.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "required": [
+        "source"
+      ]
+    },
+    "Rect": {
+      "description": "An axis-aligned rectangle on the lot grid. `y` grows southwards.",
+      "type": "object",
+      "properties": {
+        "h": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "w": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "x": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "y": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ]
+    },
+    "Region": {
+      "description": "A labelled area of the map.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "`domain:<slug>`, `docks:<category>`, `gates:<actor|entry>`,\n`provider:<p>`, `account:<p>/<a>` or `region:<p>/<a>/<r>`.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RegionKind"
+        },
+        "label": {
+          "type": "string"
+        },
+        "parent": {
+          "description": "The enclosing region, in the deployment projection.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "used": {
+          "description": "Lots covered by parts.",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "rect",
+        "used"
+      ]
+    },
+    "RegionKind": {
+      "description": "What a region is.",
+      "oneOf": [
+        {
+          "description": "A domain's district (logical projection).",
+          "type": "string",
+          "const": "district"
+        },
+        {
+          "description": "A category of external services on the east edge.",
+          "type": "string",
+          "const": "docks"
+        },
+        {
+          "description": "Actors or entry points on the west edge.",
+          "type": "string",
+          "const": "gates"
+        },
+        {
+          "description": "Deployment projection: a hosting provider.",
+          "type": "string",
+          "const": "provider"
+        },
+        {
+          "description": "Deployment projection: an account or project within a provider.",
+          "type": "string",
+          "const": "account"
+        },
+        {
+          "description": "Deployment projection: a region within an account.",
+          "type": "string",
+          "const": "region"
+        }
+      ]
+    },
+    "Slot": {
+      "description": "Where a part sits.",
+      "oneOf": [
+        {
+          "description": "On lots inside a district or deployment region.",
+          "type": "string",
+          "const": "lot"
+        },
+        {
+          "description": "An external service, on the east edge.",
+          "type": "string",
+          "const": "dock"
+        },
+        {
+          "description": "An actor or entry point, on the west edge.",
+          "type": "string",
+          "const": "gate"
+        }
+      ]
+    },
+    "Source": {
+      "description": "Where a claim about a part or edge came from.",
+      "oneOf": [
+        {
+          "description": "Stated outright in config: a manifest, IaC, a deploy file.",
+          "type": "string",
+          "const": "declared"
+        },
+        {
+          "description": "Derived from code: an SDK import, a URL, an env var read.",
+          "type": "string",
+          "const": "inferred"
+        },
+        {
+          "description": "Seen at runtime: traces, logs, cloud inventory.",
+          "type": "string",
+          "const": "observed"
+        },
+        {
+          "description": "Written by a person in the overlay and approved in a PR.",
+          "type": "string",
+          "const": "curated"
+        },
+        {
+          "description": "Proposed by an agent; never accepted without human approval.",
+          "type": "string",
+          "const": "agent"
+        }
+      ]
+    },
+    "SourceInfo": {
+      "type": "object",
+      "properties": {
+        "editor": {
+          "description": "Link template with `{path}` (absolute) and `{line}`, such as\n`vscode://file/{path}:{line}`.",
+          "type": "string"
+        },
+        "root": {
+          "description": "Absolute path of the repo root.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root",
+        "editor"
+      ]
+    },
+    "Status": {
+      "description": "Review status of curated content (D7). Agents may only write `proposed`;\na human-approved PR makes it `accepted`.",
+      "type": "string",
+      "enum": [
+        "proposed",
+        "accepted"
+      ]
+    },
+    "StepInfo": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "target",
+        "text"
+      ]
+    },
+    "TermInfo": {
+      "type": "object",
+      "properties": {
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "avoid": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "definition": {
+          "type": "string"
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "term": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "term",
+        "definition",
+        "status"
+      ]
+    },
+    "TourInfo": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StepInfo"
+          }
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "steps"
+      ]
+    },
+    "ViewInfo": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "The view new readers open on.",
+          "$ref": "#/$defs/ViewMode"
+        },
+        "hidden": {
+          "description": "Parts hidden from every view.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "layers": {
+          "description": "Layers shown by default, by name.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        },
+        "projection": {
+          "description": "`logical` or `deployment`.",
+          "$ref": "#/$defs/Projection"
+        }
+      },
+      "required": [
+        "default",
+        "projection",
+        "layers",
+        "hidden"
+      ]
+    },
+    "ViewMode": {
+      "type": "string",
+      "enum": [
+        "map",
+        "city",
+        "outline"
+      ]
+    }
+  }
+}

@@ -27,7 +27,7 @@ jobs:
       - run: cargo test --workspace --locked
 
   types:
-    name: schema and viewer types
+    name: schema, viewer types and viewer
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,8 +43,17 @@ jobs:
       - name: Regenerate schemas and types
         run: ./scripts/gen-types.sh
       - name: Generated files are up to date
-        run: git diff --exit-code -- schema viewer/src/generated
+        run: git diff --exit-code -- schema viewer/src/generated viewer/test/fixture.bundle.json
       - run: npm run typecheck
+        working-directory: viewer
+      - name: Viewer tests (unit, DOM, keyboard, axe)
+        run: npm test
+        working-directory: viewer
+      - name: Built viewer is committed and up to date
+        run: npm run build && git diff --exit-code -- dist
+        working-directory: viewer
+      - name: Initial load budget (~250 KB gzipped)
+        run: npm run size
         working-directory: viewer
 
   build:
@@ -69,9 +78,9 @@ jobs:
       - run: cargo build --release --locked --target ${{ matrix.target }} -p rosetta-cli
       - name: Smoke test
         run: ./target/${{ matrix.target }}/release/rosetta --version
-      - name: Layout performance budget (100k parts < 1s)
+      - name: Performance budgets (layout 100k parts < 1s; PR image < 2s)
         if: matrix.os == 'ubuntu-latest'
-        run: cargo test --release --locked --target ${{ matrix.target }} -p rosetta-layout --test perf -- --ignored --nocapture
+        run: cargo test --release --locked --target ${{ matrix.target }} -p rosetta-layout -p rosetta-render --test perf -- --ignored --nocapture
       - uses: actions/upload-artifact@v4
         with:
           name: rosetta-${{ matrix.target }}

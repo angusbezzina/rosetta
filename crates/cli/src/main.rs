@@ -164,6 +164,11 @@ enum AtlasCmd {
         #[arg(long)]
         check: bool,
     },
+    /// Print the viewer's bundle (graph, layouts, reasons, glossary) as JSON.
+    Bundle {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
     /// Print the map's coordinates (both projections) as JSON.
     Layout {
         #[arg(default_value = ".")]
@@ -184,6 +189,30 @@ enum AtlasCmd {
         root: PathBuf,
         #[arg(long, value_enum, default_value = "text")]
         format: atlas::Format,
+        /// Also write before and after map images (SVG and PNG) here.
+        #[arg(long)]
+        images: Option<PathBuf>,
+    },
+    /// The map as one HTML file (opens offline), an SVG or a PNG.
+    Export {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        #[arg(long, value_enum, default_value = "html")]
+        format: atlas::ExportFormat,
+        /// Output file (`-` for stdout); default `atlas.<format>`.
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        #[arg(long, value_enum, default_value = "logical")]
+        projection: ProjectionArg,
+        /// Dark theme (SVG and PNG).
+        #[arg(long)]
+        dark: bool,
+        /// Draw connections (SVG and PNG).
+        #[arg(long)]
+        edges: bool,
+        /// Hide hostnames, account IDs and regions, for sharing outside the team.
+        #[arg(long)]
+        redact: bool,
     },
     /// Record why a part exists or was chosen. Agents write it as proposed.
     Why {
@@ -275,6 +304,7 @@ enum TruthCommand {
 enum SchemaKind {
     Ir,
     Layout,
+    Bundle,
     Truth,
     Atlas,
     Domain,
@@ -287,6 +317,15 @@ enum SchemaKind {
 enum ProjectionArg {
     Logical,
     Deployment,
+}
+
+impl From<ProjectionArg> for rosetta_layout::Projection {
+    fn from(p: ProjectionArg) -> Self {
+        match p {
+            ProjectionArg::Logical => rosetta_layout::Projection::Logical,
+            ProjectionArg::Deployment => rosetta_layout::Projection::Deployment,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -455,6 +494,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             let out = match which {
                 SchemaKind::Ir => rosetta_ir::json_schema(),
                 SchemaKind::Layout => rosetta_layout::json_schema(),
+                SchemaKind::Bundle => rosetta_serve::bundle::json_schema(),
                 SchemaKind::Truth => rosetta_check::truth_json_schema(),
                 SchemaKind::Atlas => schemas[0].1.clone(),
                 SchemaKind::Domain => schemas[1].1.clone(),
@@ -746,23 +786,37 @@ fn run(cli: Cli) -> Result<ExitCode> {
         } => atlas::init_cmd(&root, owner, product, no_github),
         Command::Atlas { command } => match command {
             AtlasCmd::Build { root, check } => atlas::build(&root, check),
+            AtlasCmd::Bundle { root } => atlas::bundle_cmd(&root),
             AtlasCmd::Layout {
                 root,
                 projection,
                 fresh,
-            } => atlas::layout_cmd(
-                &root,
-                projection.map(|p| match p {
-                    ProjectionArg::Logical => rosetta_layout::Projection::Logical,
-                    ProjectionArg::Deployment => rosetta_layout::Projection::Deployment,
-                }),
-                fresh,
-            ),
+            } => atlas::layout_cmd(&root, projection.map(Into::into), fresh),
             AtlasCmd::Diff {
                 range,
                 root,
                 format,
-            } => atlas::diff_cmd(&root, &range, format),
+                images,
+            } => atlas::diff_cmd(&root, &range, format, images.as_deref()),
+            AtlasCmd::Export {
+                root,
+                format,
+                out,
+                projection,
+                dark,
+                edges,
+                redact,
+            } => atlas::export_cmd(
+                &root,
+                &atlas::ExportArgs {
+                    format,
+                    out,
+                    projection: projection.into(),
+                    dark,
+                    edges,
+                    redact,
+                },
+            ),
             AtlasCmd::Why {
                 target,
                 text,

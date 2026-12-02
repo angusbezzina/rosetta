@@ -60,7 +60,10 @@ same bytes.
 2. runs `rosetta check --base <PR base> --format markdown`;
 3. runs `rosetta atlas diff <PR base>.. --format markdown`;
 4. keeps **one** comment on the PR, marked `<!-- rosetta-atlas -->`,
-   updated in place on every push;
+   updated in place on every push; with `images: "true"` it also shows
+   before and after map images when the shape changes (pushed to the
+   `rosetta-images` branch; the job needs `contents: write`; see
+   [viewer.md](viewer.md));
 5. fails the job when the check fails, so a required **rosetta check**
    status blocks the merge.
 
@@ -93,9 +96,7 @@ count as drift). It keeps one open issue labelled `rosetta-drift` with the
 report, updates it while drift remains, and closes it when the atlas
 matches the code again.
 
-## Not yet
+## Sharing the map
 
-- **E4.4** (the before/after map image in the PR comment) waits for the 2D
-  Map renderer (E5, E6.5).
-- **E4.10** (`serve` bound to localhost; `export --redact`) waits for
-  `serve` and the static exports (E6.5, E8.1).
+`rosetta atlas export --redact` hides hostnames, account IDs and regions
+before a map leaves the team (E4.10; see [viewer.md](viewer.md)).

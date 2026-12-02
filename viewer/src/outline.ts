@@ -1,0 +1,280 @@
+// The Outline (E6.3): the map as an accessible tree table (ARIA treegrid).
+// Groups follow the current projection's regions; every row is reachable
+// by keyboard and shares the selection with the other views.
+import { clear, h } from "./dom";
+import type { Layout, Model } from "./model";
+import { ARCH_LABEL } from "./palette";
+import type { State, Store } from "./state";
+
+/** A row of the outline: a group (region) or a part. */
+export interface Row {
+  key: string;
+  level: number;
+  /** Set on part rows. */
+  part?: string;
+  label: string;
+  kind: string;
+  hosting: string;
+  links: string;
+  /** Child rows' keys, for groups. */
+  children: string[];
+  parent?: string;
+}
+
+const GROUP_ORDER: Record<string, number> = { provider: 0, district: 0, account: 1, region: 2, gates: 3, docks: 4 };
+
+/** The outline's rows, in order, for a layout. Pure, for tests. */
+export function rows(model: Model, layout: Layout): Row[] {
+  const out: Row[] = [];
+  const byParent = new Map<string | undefined, typeof layout.regions>();
+  for (const r of layout.regions) {
+    const k = r.parent ?? undefined;
+    const list = byParent.get(k) ?? [];
+    list.push(r);
+    byParent.set(k, list);
+  }
+  const partsByRegion = new Map<string, typeof layout.parts>();
+  for (const p of layout.parts) {
+    if (model.hidden.has(p.id)) continue;
+    const list = partsByRegion.get(p.region) ?? [];
+    list.push(p);
+    partsByRegion.set(p.region, list);
+  }
+  const groupLabel = (r: (typeof layout.regions)[number]): string => {
+    if (r.kind === "district") return model.domainName(r.label === "Unassigned" ? null : r.label);
+    if (r.kind === "docks") return `External: ${r.label}`;
+    if (r.kind === "gates") return r.label === "actor" ? "Actors" : "Entry points";
+    return r.label;
+  };
+  const walk = (parent: string | undefined, level: number): string[] => {
+    const regions = [...(byParent.get(parent) ?? [])].sort(
+      (a, b) => (GROUP_ORDER[a.kind] ?? 9) - (GROUP_ORDER[b.kind] ?? 9) || a.rect.y - b.rect.y || a.rect.x - b.rect.x,
+    );
+    const keys: string[] = [];
+    for (const r of regions) {
+      const row: Row = {
+        key: r.id,
+        level,
+        label: groupLabel(r),
+        kind: r.kind,
+        hosting: "",
+        links: "",
+        children: [],
+        parent,
+      };
+      out.push(row);
+      keys.push(r.id);
+      row.children.push(...walk(r.id, level + 1));
+      const parts = [...(partsByRegion.get(r.id) ?? [])].sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+      for (const p of parts) {
+        const n = model.node(p.id);
+        const hosts = model.hosts(p.id).map((e) => e.name);
+        const inn = model.flows(p.id, "up").length;
+        const outn = model.flows(p.id, "down").length;
+        out.push({
+          key: p.id,
+          level: level + 1,
+          part: p.id,
+          label: n?.name ?? p.id,
+          kind: ARCH_LABEL[p.archetype],
+          hosting: hosts.join(", "),
+          links: `${inn} in, ${outn} out`,
+          children: [],
+          parent: r.id,
+        });
+        row.children.push(p.id);
+      }
+    }
+    return keys;
+  };
+  walk(undefined, 1);
+  return out;
+}
+
+export class OutlineView {
+  readonly el: HTMLElement;
+  private readonly model: Model;
+  private readonly store: Store;
+  private readonly body: HTMLTableSectionElement;
+  private rows: Row[] = [];
+  private collapsed = new Set<string>();
+  private trs = new Map<string, HTMLTableRowElement>();
+  private focusKey: string | null = null;
+
+  constructor(model: Model, store: Store) {
+    this.model = model;
+    this.store = store;
+    this.body = h("tbody");
+    const table = h(
+      "table",
+      {
+        role: "treegrid",
+        "aria-label": `Outline of ${model.bundle.product.name}`,
+        class: "outline-table",
+      },
+      h(
+        "thead",
+        {},
+        h(
+          "tr",
+          {},
+          h("th", { scope: "col" }, "Name"),
+          h("th", { scope: "col" }, "Kind"),
+          h("th", { scope: "col" }, "Runs on"),
+          h("th", { scope: "col" }, "Connections"),
+        ),
+      ),
+      this.body,
+    );
+    this.el = h("div", { class: "outline" }, table);
+    table.addEventListener("keydown", (ev) => this.key(ev));
+    this.build(store.get());
+    this.update(store.get(), null);
+  }
+
+  private build(st: State): void {
+    this.rows = rows(this.model, this.model.layout(st.proj));
+    this.render();
+  }
+
+  private visible(): Row[] {
+    const hiddenUnder = new Set<string>();
+    const out: Row[] = [];
+    for (const r of this.rows) {
+      if (r.parent && (hiddenUnder.has(r.parent) || this.collapsed.has(r.parent))) {
+        hiddenUnder.add(r.key);
+        continue;
+      }
+      out.push(r);
+    }
+    return out;
+  }
+
+  private render(): void {
+    clear(this.body);
+    this.trs.clear();
+    const vis = this.visible();
+    const siblings = new Map<string | undefined, Row[]>();
+    for (const r of this.rows) {
+      const list = siblings.get(r.parent) ?? [];
+      list.push(r);
+      siblings.set(r.parent, list);
+    }
+    const sel = this.store.get().sel;
+    if (!this.focusKey || !vis.some((r) => r.key === this.focusKey)) this.focusKey = vis[0]?.key ?? null;
+    for (const r of vis) {
+      const sib = siblings.get(r.parent) ?? [];
+      const isGroup = !r.part;
+      const tr = h(
+        "tr",
+        {
+          role: "row",
+          "aria-level": r.level,
+          "aria-setsize": sib.length,
+          "aria-posinset": sib.indexOf(r) + 1,
+          "aria-expanded": isGroup ? String(!this.collapsed.has(r.key)) : null,
+          "aria-selected": r.part ? String(r.part === sel) : null,
+          tabindex: r.key === this.focusKey ? 0 : -1,
+          class: isGroup ? "group" : "part-row",
+          "data-key": r.key,
+          onclick: () => this.activate(r, true),
+        },
+        h(
+          "td",
+          { role: "gridcell", style: `padding-left: ${0.4 + (r.level - 1) * 1.2}em` },
+          isGroup ? h("span", { class: "twisty", "aria-hidden": "true" }, this.collapsed.has(r.key) ? "▸" : "▾") : null,
+          r.label,
+        ),
+        h("td", { role: "gridcell" }, isGroup ? `${r.children.length} item${r.children.length === 1 ? "" : "s"}` : r.kind),
+        h("td", { role: "gridcell" }, r.hosting),
+        h("td", { role: "gridcell" }, r.links),
+      );
+      this.trs.set(r.key, tr);
+      this.body.append(tr);
+    }
+  }
+
+  update(st: State, prev: State | null): void {
+    if (prev && prev.proj !== st.proj) this.build(st);
+    if (st.sel && (!prev || prev.sel !== st.sel)) {
+      // Open the groups above the selection.
+      let r = this.rows.find((x) => x.part === st.sel);
+      let opened = false;
+      while (r?.parent) {
+        if (this.collapsed.delete(r.parent)) opened = true;
+        r = this.rows.find((x) => x.key === r?.parent);
+      }
+      this.focusKey = st.sel;
+      if (opened) this.render();
+    }
+    for (const [key, tr] of this.trs) {
+      if (tr.hasAttribute("aria-selected")) tr.setAttribute("aria-selected", String(key === st.sel));
+      tr.tabIndex = key === this.focusKey ? 0 : -1;
+    }
+  }
+
+  private activate(r: Row, toggle: boolean): void {
+    this.focusKey = r.key;
+    if (r.part) {
+      this.store.set({ sel: r.part });
+    } else if (toggle) {
+      if (!this.collapsed.delete(r.key)) this.collapsed.add(r.key);
+      this.render();
+      this.focus(r.key);
+    }
+  }
+
+  private focus(key: string): void {
+    this.focusKey = key;
+    for (const [k, tr] of this.trs) tr.tabIndex = k === key ? 0 : -1;
+    this.trs.get(key)?.focus();
+  }
+
+  private key(ev: KeyboardEvent): void {
+    const vis = this.visible();
+    const i = vis.findIndex((r) => r.key === this.focusKey);
+    if (i < 0) return;
+    const r = vis[i];
+    const isGroup = !r.part;
+    switch (ev.key) {
+      case "ArrowDown":
+        if (i + 1 < vis.length) this.focus(vis[i + 1].key);
+        break;
+      case "ArrowUp":
+        if (i > 0) this.focus(vis[i - 1].key);
+        break;
+      case "Home":
+        this.focus(vis[0].key);
+        break;
+      case "End":
+        this.focus(vis[vis.length - 1].key);
+        break;
+      case "ArrowRight":
+        if (isGroup && this.collapsed.has(r.key)) {
+          this.collapsed.delete(r.key);
+          this.render();
+          this.focus(r.key);
+        } else if (isGroup && r.children.length) {
+          this.focus(r.children[0]);
+        }
+        break;
+      case "ArrowLeft":
+        if (isGroup && !this.collapsed.has(r.key)) {
+          this.collapsed.add(r.key);
+          this.render();
+          this.focus(r.key);
+        } else if (r.parent) {
+          this.focus(r.parent);
+        }
+        break;
+      case "Enter":
+      case " ":
+        this.activate(r, true);
+        if (r.part && ev.key === "Enter") document.getElementById("panel")?.focus();
+        break;
+      default:
+        return;
+    }
+    ev.preventDefault();
+  }
+}

@@ -53,7 +53,9 @@ impl Archetype {
     fn base(self) -> (i32, i32) {
         match self {
             Archetype::Interface | Archetype::Compute | Archetype::Store => (2, 2),
-            Archetype::Stream | Archetype::Blob | Archetype::External | Archetype::Gate => (2, 1),
+            // Docks and gates stand in single file: wide enough for a name.
+            Archetype::External | Archetype::Gate => (3, 1),
+            Archetype::Stream | Archetype::Blob => (2, 1),
             Archetype::Function | Archetype::Library => (1, 1),
         }
     }
@@ -109,6 +111,6 @@ mod tests {
         assert_eq!(Footprint::of(&n), Footprint { w: 4, h: 4 });
         let mut e = Node::new(Id::parse("ext:x").unwrap(), Kind::External, "x");
         e.members = (0..12).map(|i| i.to_string()).collect();
-        assert_eq!(Footprint::of(&e), Footprint { w: 2, h: 1 });
+        assert_eq!(Footprint::of(&e), Footprint { w: 3, h: 1 });
     }
 }

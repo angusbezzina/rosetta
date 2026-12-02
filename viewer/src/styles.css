@@ -1,0 +1,562 @@
+/* Rosetta viewer. Colours come from CSS custom properties that app.ts
+   writes from src/palette.ts (light, dark, print). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.86em;
+}
+
+/* ── shell ─────────────────────────────────────────────────────────────── */
+
+.app {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  padding: 0.5rem 0.9rem;
+  border-bottom: 1px solid var(--region-stroke);
+  background: var(--surface);
+}
+
+.bar h1 {
+  font-size: 1.05rem;
+  margin: 0 0.4rem 0 0;
+}
+
+.tabs {
+  display: flex;
+  border: 1px solid var(--region-stroke);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.tabs [role="tab"] {
+  border: 0;
+  background: transparent;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
+
+.tabs [role="tab"][aria-selected="true"] {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.control {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: var(--muted);
+}
+
+.control select,
+.icon-btn,
+.search input {
+  background: var(--surface);
+  border: 1px solid var(--region-stroke);
+  border-radius: 6px;
+  padding: 0.25rem 0.5rem;
+  color: var(--fg);
+}
+
+.icon-btn {
+  cursor: pointer;
+}
+
+.search {
+  position: relative;
+}
+
+.search input {
+  width: 15rem;
+}
+
+.results {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  min-width: 100%;
+  margin: 0.2rem 0 0;
+  padding: 0.2rem;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--region-stroke);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+
+.results li {
+  padding: 0.25rem 0.45rem;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.results li[aria-selected="true"] {
+  background: var(--region);
+  outline: 1px solid var(--accent);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 1fr minmax(18rem, 26rem);
+  min-height: 0;
+}
+
+.main {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.view {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel {
+  overflow: auto;
+  padding: 0.9rem 1rem 3rem;
+  border-left: 1px solid var(--region-stroke);
+  background: var(--surface);
+}
+
+.panel h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.2rem;
+}
+
+.panel h3 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.panel .meta {
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+}
+
+.panel dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 0.8rem;
+  margin: 0.6rem 0;
+}
+
+.panel dt {
+  color: var(--muted);
+}
+
+.panel dd {
+  margin: 0;
+}
+
+.panel ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.panel a {
+  color: var(--accent);
+}
+
+.note {
+  border-left: 3px solid var(--region-stroke);
+  padding: 0.2rem 0 0.2rem 0.7rem;
+  margin: 0.6rem 0;
+}
+
+.note p {
+  margin: 0.25rem 0;
+}
+
+.note.is-proposed {
+  border-left-style: dashed;
+}
+
+.note.is-stale {
+  border-left-color: var(--arch-interface);
+}
+
+.stale-why {
+  color: var(--fg);
+  font-style: italic;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 0.78em;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.badge.proposed {
+  color: var(--arch-stream);
+  border-style: dashed;
+}
+
+.badge.stale {
+  color: var(--arch-interface);
+}
+
+.badge.inferred {
+  color: var(--muted);
+  border-style: dotted;
+}
+
+.badge.superseded {
+  color: var(--muted);
+}
+
+button.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.legend {
+  position: fixed;
+  left: 0.8rem;
+  bottom: 0.8rem;
+  max-width: 22rem;
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--region-stroke);
+  border-radius: 8px;
+  padding: 0.35rem 0.7rem;
+}
+
+.legend summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.legend h3 {
+  font-size: 0.85rem;
+  margin: 0.6rem 0 0.3rem;
+}
+
+.legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.legend-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.15rem 0;
+}
+
+.swatch {
+  flex: none;
+}
+
+/* ── map ───────────────────────────────────────────────────────────────── */
+
+svg.map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+svg.map:active {
+  cursor: grabbing;
+}
+
+.region rect {
+  fill: var(--region);
+  stroke: var(--region-stroke);
+  stroke-width: 0.04;
+}
+
+.region-docks rect,
+.region-gates rect {
+  fill: none;
+  stroke-dasharray: 0.2 0.15;
+}
+
+.region-provider rect {
+  fill: none;
+  stroke-width: 0.06;
+}
+
+.region-account rect {
+  fill: none;
+}
+
+.region-label {
+  font-size: 0.42px;
+  font-weight: 600;
+  fill: var(--fg);
+}
+
+.part .card {
+  fill: var(--surface);
+  stroke: var(--arch-color);
+  stroke-width: 0.05;
+}
+
+.part .stripe {
+  fill: var(--arch-color);
+}
+
+.part .glyph {
+  fill: none;
+  stroke: var(--arch-color);
+  stroke-width: 0.09;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: none;
+}
+
+.part .label {
+  font-size: 0.34px;
+  fill: var(--fg);
+}
+
+.part .pin {
+  fill: var(--fg);
+}
+
+.arch-interface { --arch-color: var(--arch-interface); }
+.arch-compute { --arch-color: var(--arch-compute); }
+.arch-function { --arch-color: var(--arch-function); }
+.arch-stream { --arch-color: var(--arch-stream); }
+.arch-store { --arch-color: var(--arch-store); }
+.arch-blob { --arch-color: var(--arch-blob); }
+.arch-library { --arch-color: var(--arch-library); }
+.arch-external { --arch-color: var(--arch-external); }
+.arch-gate { --arch-color: var(--arch-gate); }
+
+svg.map .part {
+  cursor: pointer;
+  transition: opacity 160ms ease;
+}
+
+.part.selected .card {
+  stroke: var(--accent);
+  stroke-width: 0.11;
+}
+
+.part.hop-1 .card {
+  stroke-width: 0.07;
+}
+
+.part.faded {
+  opacity: 0.22;
+}
+
+.part.hop-2 {
+  opacity: 0.85;
+}
+
+.part.hop-3 {
+  opacity: 0.65;
+}
+
+svg.map.far .label,
+svg.map.far .edge-label {
+  display: none;
+}
+
+.edge line {
+  stroke: var(--edge);
+  stroke-width: 0.06;
+}
+
+.edge.inferred line {
+  stroke-dasharray: 0.18 0.12;
+}
+
+.edge-label {
+  font-size: 0.26px;
+  fill: var(--fg);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 0.08;
+  text-anchor: middle;
+}
+
+.arrowhead {
+  fill: var(--edge);
+}
+
+.legend .edge line {
+  stroke-width: 0.12;
+}
+
+.legend .edge.inferred line {
+  stroke-dasharray: 0.2 0.12;
+}
+
+/* ── outline ───────────────────────────────────────────────────────────── */
+
+.outline {
+  height: 100%;
+  overflow: auto;
+  padding: 0.5rem 0.8rem 4rem;
+}
+
+.outline-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.outline-table th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--region-stroke);
+  padding: 0.3rem 0.5rem;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+}
+
+.outline-table td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--region);
+}
+
+.outline-table tr.group td:first-child {
+  font-weight: 600;
+}
+
+.outline-table tr {
+  cursor: pointer;
+}
+
+.outline-table tr[aria-selected="true"] {
+  background: var(--region);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.twisty {
+  display: inline-block;
+  width: 1.1em;
+}
+
+.city-placeholder,
+.loading {
+  padding: 2rem;
+}
+
+/* ── motion and print ──────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+    height: auto;
+  }
+  .bar .tabs,
+  .bar .search,
+  .bar .control,
+  .bar .icon-btn,
+  .legend summary {
+    display: none;
+  }
+  .legend {
+    position: static;
+    max-height: none;
+    border: 0;
+  }
+  .legend > .legend-body {
+    display: block;
+  }
+  .app {
+    display: block;
+    height: auto;
+  }
+  .body,
+  .main {
+    display: block;
+  }
+  .view {
+    height: 170mm;
+    overflow: visible;
+  }
+  .panel {
+    border: 0;
+    page-break-before: always;
+  }
+  .part.faded {
+    opacity: 0.35;
+  }
+}

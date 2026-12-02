@@ -5,10 +5,18 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "gen:types": "json2ts -i ../schema/ir.schema.json -o src/generated/ir.ts --additionalProperties false --bannerComment \"/* Generated from schema/ir.schema.json by scripts/gen-types.sh. Do not edit. */\" && json2ts -i ../schema/layout.schema.json -o src/generated/layout.ts --additionalProperties false --bannerComment \"/* Generated from schema/layout.schema.json by scripts/gen-types.sh. Do not edit. */\"",
+    "gen:types": "json2ts -i ../schema/ir.schema.json -o src/generated/ir.ts --additionalProperties false --bannerComment \"/* Generated from schema/ir.schema.json by scripts/gen-types.sh. Do not edit. */\" && json2ts -i ../schema/layout.schema.json -o src/generated/layout.ts --additionalProperties false --bannerComment \"/* Generated from schema/layout.schema.json by scripts/gen-types.sh. Do not edit. */\" && json2ts -i ../schema/bundle.schema.json -o src/generated/bundle.ts --additionalProperties false --bannerComment \"/* Generated from schema/bundle.schema.json by scripts/gen-types.sh. Do not edit. */\"",
+    "build": "node build.mjs",
+    "test": "node build.mjs --tests && node --test dist-test/*.test.mjs",
+    "size": "node scripts/size.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@types/jsdom": "^21.1.7",
+    "@types/node": "^22.20.7",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.25.12",
+    "jsdom": "^26.1.0",
     "json-schema-to-typescript": "^15.0.4",
     "typescript": "^5.9.3"
   }

@@ -49,8 +49,8 @@ class, and its **size bucket**:
 | `blob` | object storage | 2×1 |
 | `function` | function | 1×1 |
 | `library` | package | 1×1 |
-| `external` | external (dock) | 2×1 |
-| `gate` | actor, entry | 2×1 |
+| `external` | external (dock) | 3×1 |
+| `gate` | actor, entry | 3×1 |
 
 Size buckets come from the part's own grouped resources (`members`): 0–2
 gives bucket 1, 3–9 gives bucket 2, and 10 or more gives bucket 3. Each
