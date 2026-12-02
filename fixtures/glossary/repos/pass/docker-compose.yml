@@ -1,0 +1,7 @@
+services:
+  tally-api:
+    image: tally/api:1
+    environment:
+      DATABASE_URL: postgres://ledger-db:5432/tally
+  ledger-db:
+    image: postgres:16

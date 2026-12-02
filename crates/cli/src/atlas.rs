@@ -86,6 +86,27 @@ fn outputs(root: &Path, overlay: Option<&Overlay>, g: &Graph) -> Vec<Generated> 
             });
         }
     }
+    if let Some(o) = overlay
+        && let Some(path) = o.atlas.value.outputs.glossary.as_deref()
+    {
+        let terms: Vec<rosetta_render::glossary::Term> = o
+            .glossary
+            .iter()
+            .flat_map(|g| g.value.terms.iter())
+            .map(|t| rosetta_render::glossary::Term {
+                term: t.term.get_ref(),
+                definition: &t.definition,
+                aliases: &t.aliases,
+                avoid: &t.avoid,
+                refs: t.refs.iter().map(|r| r.get_ref().as_str()).collect(),
+                accepted: t.status == rosetta_overlay::schema::Status::Accepted,
+            })
+            .collect();
+        out.push(Generated {
+            path: root.join(path),
+            expected: rosetta_render::glossary::markdown(&o.atlas.value.product.name, &terms, g),
+        });
+    }
     if let Some(p) = overlay.and_then(|o| o.atlas.value.outputs.mermaid.as_deref()) {
         out.push(Generated {
             path: root.join(p),

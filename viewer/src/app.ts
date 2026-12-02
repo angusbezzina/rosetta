@@ -1,7 +1,7 @@
 // The app shell (E6.1): view switcher (Map, City, Outline), shared state,
 // deep links through the URL hash, themes. The 3D City is loaded only when
 // it opens, so the Map never needs WebGL.
-import { envSelect, layersMenu } from "./controls";
+import { envSelect, glossaryMenu, layersMenu } from "./controls";
 import { clear, h } from "./dom";
 import { legend } from "./legend";
 import { MapView } from "./map";
@@ -87,6 +87,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
 
   const search = new Search(model, store);
   const layers = layersMenu(() => model, store);
+  const glossary = glossaryMenu(() => model, store);
   const tours = new Tours(() => model, store, !!opts.live);
   const select = (label: string, key: "proj" | "edges" | "blast", options: [string, string][]) => {
     const sel = h("select", { "aria-label": label, onchange: (ev: Event) => store.set({ [key]: (ev.target as HTMLSelectElement).value } as Partial<State>) });
@@ -123,6 +124,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     layers,
     envSelect(() => model, store),
     tours.menu,
+    glossary,
     queue?.button ?? null,
     themeBtn,
     printBtn,
@@ -197,6 +199,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     queue?.refresh();
     tours.refresh();
     (layers as HTMLElement & { refresh?: () => void }).refresh?.();
+    (glossary as (HTMLElement & { refresh?: () => void }) | null)?.refresh?.();
   };
 
   window.addEventListener("hashchange", () => store.set(fromHash(location.hash, base)));

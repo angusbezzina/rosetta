@@ -29,6 +29,7 @@ cargo test --workspace
 | `rosetta atlas serve [repo] [--open]` | The viewer on localhost, live as you save; edits become proposals in `.rosetta/` |
 | `rosetta atlas export [repo] [--format html\|svg\|png] [--redact]` | The 2D Map as one offline HTML file (Map + Outline), or an image |
 | `rosetta atlas bundle [repo]` | Everything the viewer draws, as JSON |
+| `rosetta glossary candidates [repo]` | Project-specific terms worth a glossary entry, with where each was found |
 | `rosetta atlas diff [BASE..HEAD]` | What a change does to the map |
 | `rosetta atlas why PART "TEXT"` | Record why a part exists (agents: as proposed) |
 | `rosetta atlas accept PART… \| --all` | Accept proposed content (people only) |
@@ -62,6 +63,7 @@ cargo test --workspace
 - `docs/city.md`: the 3D City: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
 - `docs/serve.md`: live serve: watcher, incremental extraction, patches, write-back, the review queue
 - `docs/layers.md`: layers (hosting, ownership, why coverage, checks, glossary, data flow), environments, tours
+- `docs/glossary.md`: the glossary: candidates, specificity scoring, publishing rules, GLOSSARY.md, enforcement
 - `docs/truth-format.md`: ground truths for scoring extractors
 - `fixtures/`: four public fixtures with hand-written ground truths
 

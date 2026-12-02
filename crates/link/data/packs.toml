@@ -1,0 +1,83 @@
+# Framework vocabulary packs (E10.2): when a product declares one of these
+# dependencies, the framework's own words are general vocabulary there,
+# not project terms. Keys are dependency names (npm, PyPI, Go, crates).
+
+[next]
+deps = ["next"]
+words = ["page", "pages", "layout", "route", "middleware", "server action", "action", "app router", "loading", "not found", "revalidate", "static", "dynamic", "image", "font", "metadata", "segment", "slug", "params", "edge", "runtime", "api route"]
+
+[react]
+deps = ["react", "react-dom", "preact"]
+words = ["component", "hook", "props", "prop", "state", "context", "effect", "ref", "render", "jsx", "fragment", "provider", "reducer", "memo", "suspense", "portal", "children", "element"]
+
+[vue]
+deps = ["vue", "nuxt"]
+words = ["component", "directive", "store", "mixin", "slot", "emit", "computed", "watcher", "composable", "plugin"]
+
+[angular]
+deps = ["@angular/core"]
+words = ["component", "module", "directive", "pipe", "injectable", "observable", "guard", "resolver"]
+
+[svelte]
+deps = ["svelte", "@sveltejs/kit"]
+words = ["component", "store", "action", "load", "slot", "transition"]
+
+[express]
+deps = ["express", "koa", "fastify", "hono"]
+words = ["router", "middleware", "request", "response", "handler", "route", "app", "server", "plugin", "hook", "reply", "context"]
+
+[nest]
+deps = ["@nestjs/core"]
+words = ["module", "controller", "provider", "guard", "interceptor", "pipe", "decorator", "dto", "entity", "resolver"]
+
+[prisma]
+deps = ["prisma", "@prisma/client", "drizzle-orm", "typeorm", "sequelize", "mongoose", "knex"]
+words = ["model", "schema", "migration", "seed", "relation", "entity", "repository", "column", "query", "client", "transaction"]
+
+[django]
+deps = ["django", "djangorestframework"]
+words = ["model", "view", "serializer", "migration", "admin", "template", "queryset", "manager", "form", "url", "app", "signal", "middleware", "viewset"]
+
+[flask]
+deps = ["flask", "fastapi", "starlette"]
+words = ["blueprint", "route", "app", "request", "response", "dependency", "router", "schema", "endpoint", "middleware"]
+
+[celery]
+deps = ["celery", "rq", "dramatiq", "bullmq", "bull", "sidekiq"]
+words = ["task", "worker", "queue", "job", "beat", "broker", "result", "retry", "schedule"]
+
+[rails]
+deps = ["rails"]
+words = ["controller", "model", "migration", "concern", "helper", "view", "partial", "mailer", "job", "channel", "serializer"]
+
+[spring]
+deps = ["org.springframework.boot", "spring-boot"]
+words = ["bean", "controller", "repository", "service", "entity", "component", "configuration", "dto", "mapper"]
+
+[go-web]
+deps = ["github.com/gin-gonic/gin", "github.com/labstack/echo", "github.com/go-chi/chi", "github.com/gorilla/mux"]
+words = ["handler", "router", "middleware", "context", "group", "engine", "mux"]
+
+[rust-web]
+deps = ["axum", "actix-web", "rocket", "warp", "tokio", "serde"]
+words = ["handler", "router", "extractor", "state", "service", "layer", "runtime", "task", "future", "stream"]
+
+[supabase]
+deps = ["@supabase/supabase-js", "@supabase/ssr", "supabase"]
+words = ["edge function", "function", "rls", "policy", "bucket", "storage", "auth", "realtime", "channel", "row", "anon", "service role"]
+
+[stripe]
+deps = ["stripe", "@stripe/stripe-js"]
+words = ["checkout", "checkout session", "session", "customer", "invoice", "price", "product", "subscription", "payment intent", "intent", "webhook", "charge", "coupon", "portal", "billing"]
+
+[graphql]
+deps = ["graphql", "@apollo/server", "@apollo/client", "graphene"]
+words = ["resolver", "query", "mutation", "subscription", "schema", "type", "field", "fragment"]
+
+[tailwind]
+deps = ["tailwindcss"]
+words = ["utility", "class", "theme", "variant"]
+
+[testing]
+deps = ["jest", "vitest", "mocha", "pytest", "playwright", "cypress"]
+words = ["test", "spec", "fixture", "mock", "stub", "suite", "assertion", "snapshot"]

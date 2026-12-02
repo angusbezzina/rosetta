@@ -1,0 +1,15 @@
+[[term]]
+term = "tally"
+definition = "The running total a customer owes, kept by the tally API."
+avoid = ["counter"]
+refs = ["svc:tally-api"]
+
+[[term]]
+term = "ledger"
+definition = "Every change to a tally, appended and never edited."
+avoid = ["journal"]
+refs = ["store:ledger-db"]
+
+[[term]]
+term = "close"
+definition = "Settling a tally at the end of the month."

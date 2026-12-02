@@ -22,6 +22,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Project-specific vocabulary (E10).
+    Glossary {
+        #[command(subcommand)]
+        command: GlossaryCmd,
+    },
     /// Print a JSON Schema.
     Schema {
         #[arg(value_enum)]
@@ -269,6 +274,24 @@ enum AtlasCmd {
 }
 
 #[derive(Subcommand)]
+enum GlossaryCmd {
+    /// List candidate terms, most project-specific first, with where each
+    /// was found.
+    Candidates {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// How many to list.
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
+        /// Issue titles, one per line, to mine as well.
+        #[arg(long)]
+        issues: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum TriageCmd {
     /// List the open questions for a repo.
     List {
@@ -483,22 +506,78 @@ fn triage_questions(root: &Path) -> Result<Vec<rosetta_link::triage::Question>, 
             .unwrap_or_default(),
         None => Vec::new(),
     };
-    let general: BTreeSet<String> = rosetta_extract::registry::Registry::get()
-        .services
-        .iter()
-        .flat_map(|s| {
-            [s.id.clone(), s.name.to_ascii_lowercase()]
-                .into_iter()
-                .chain(s.id.split('-').map(str::to_string))
-        })
-        .collect();
-    Ok(rosetta_link::triage::questions(
+    let cx = rosetta_extract::Context::scan(root, None, &[])
+        .map_err(|e| vec![Diagnostic::file(root, e.to_string())])?;
+    let vocab = rosetta_extract::vocab::scan(&cx, &[]);
+    Ok(rosetta_link::triage::questions_with(
         &x.graph,
         &x.records,
         overlay.as_ref(),
         &orphans,
-        &general,
+        &vocab,
     ))
+}
+
+/// `rosetta glossary candidates`.
+fn glossary_candidates(
+    root: &Path,
+    limit: usize,
+    issues: Option<&Path>,
+    json: bool,
+) -> Result<ExitCode> {
+    let x = rosetta_extract::extract_repo(root, None, &[])?;
+    let cx = rosetta_extract::Context::scan(root, None, &[])?;
+    let titles: Vec<String> = match issues {
+        Some(p) => std::fs::read_to_string(p)?
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(str::to_string)
+            .collect(),
+        None => Vec::new(),
+    };
+    let vocab = rosetta_extract::vocab::scan(&cx, &titles);
+    let dir = root.join(".rosetta");
+    let known: BTreeSet<String> = rosetta_overlay::load(&dir)
+        .ok()
+        .and_then(|o| o.glossary)
+        .map(|g| {
+            g.value
+                .terms
+                .iter()
+                .flat_map(|t| {
+                    std::iter::once(t.term.get_ref().clone()).chain(t.aliases.iter().cloned())
+                })
+                .map(|s| s.to_lowercase())
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut list = rosetta_link::glossary::rank(&x.graph, &x.records, &vocab, &known);
+    list.truncate(limit);
+    if json {
+        println!("{}", serde_json::to_string_pretty(&list)?);
+        return Ok(ExitCode::SUCCESS);
+    }
+    for (i, c) in list.iter().enumerate() {
+        println!(
+            "{:>3}. {}  (score {:.2}; {} in {} file{}; {})",
+            i + 1,
+            c.term,
+            c.score,
+            c.occurrences,
+            c.files,
+            if c.files == 1 { "" } else { "s" },
+            c.seen_in.join(", ")
+        );
+        for e in c.sources.iter().take(3) {
+            let at = e.line.map(|l| format!(":{l}")).unwrap_or_default();
+            println!("       {}{at}", e.file);
+        }
+        if let Some(d) = &c.definition {
+            println!("       defined: {d}");
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
 fn run(cli: Cli) -> Result<ExitCode> {
@@ -699,6 +778,14 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 ExitCode::from(1)
             })
         }
+        Command::Glossary { command } => match command {
+            GlossaryCmd::Candidates {
+                root,
+                limit,
+                issues,
+                json,
+            } => glossary_candidates(&root, limit, issues.as_deref(), json),
+        },
         Command::Triage { command } => match command {
             TriageCmd::List { root, topic, json } => {
                 let qs = match triage_questions(&root) {

@@ -76,3 +76,60 @@ export function envSelect(model: () => Model, store: Store): HTMLElement | null 
   });
   return h("label", { class: "control" }, h("span", {}, "Environment"), sel);
 }
+
+/** Published terms: accepted, defined, anchored to parts that exist (E10.3). */
+export function publishedTerms(m: Model) {
+  return m.bundle.terms
+    .filter((t) => t.status === "accepted" && t.definition.trim() && (t.refs ?? []).some((r) => m.resolve(r)))
+    .sort((a, b) => a.term.localeCompare(b.term));
+}
+
+/** The glossary: each term flies to the parts it names (E10.4). */
+export function glossaryMenu(model: () => Model, store: Store): HTMLElement | null {
+  const body = h("div", { class: "menu-body glossary-menu" });
+  const d = h("details", { class: "menu" }, h("summary", { class: "icon-btn" }, "Glossary"), body);
+  const render = () => {
+    clear(body);
+    const m = model();
+    const terms = publishedTerms(m);
+    if (!terms.length) {
+      body.append(h("p", { class: "muted small" }, "No published terms yet. Terms publish once accepted, defined and anchored to a part."));
+      return;
+    }
+    const dl = h("dl", {});
+    for (const t of terms) {
+      const refs = (t.refs ?? []).map((r) => m.resolve(r)).filter((r): r is string => !!r);
+      dl.append(
+        h("dt", {}, t.term),
+        h(
+          "dd",
+          {},
+          t.definition,
+          h(
+            "span",
+            { class: "term-refs" },
+            ...refs.map((r) =>
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "link",
+                  "data-ref": r,
+                  onclick: () => {
+                    (d as HTMLDetailsElement).open = false;
+                    store.set({ sel: r });
+                  },
+                },
+                m.node(r)?.name ?? r,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    body.append(dl);
+  };
+  render();
+  (d as HTMLElement & { refresh?: () => void }).refresh = render;
+  return d;
+}

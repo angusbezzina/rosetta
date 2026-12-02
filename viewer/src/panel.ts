@@ -74,6 +74,7 @@ export class Panel {
       ),
     );
     this.el.append(this.notes(id));
+    this.el.append(this.vocabulary(id));
     if (this.live) this.el.append(this.edits(id, n.domain ?? null));
     this.el.append(this.links(id, "down", "Depends on"), this.links(id, "up", "Used by"));
     this.el.append(this.evidence(id));
@@ -143,6 +144,25 @@ export class Panel {
       ),
       status,
     );
+  }
+
+  /** The project terms that name or live in this part (E10.4). */
+  private vocabulary(id: string): HTMLElement {
+    const terms = this.model.bundle.terms.filter((t) => (t.refs ?? []).some((r) => this.model.resolve(r) === id));
+    const sec = h("section", { class: "vocabulary" }, h("h3", {}, "Vocabulary"));
+    if (!terms.length) {
+      sec.append(h("p", { class: "muted small" }, "No project terms name this part."));
+      return sec;
+    }
+    const dl = h("dl", {});
+    for (const t of terms) {
+      dl.append(
+        h("dt", {}, t.term, t.status === "proposed" ? h("span", { class: "badge proposed" }, "proposed") : null),
+        h("dd", {}, t.definition, t.avoid?.length ? h("span", { class: "muted small" }, ` Not: ${t.avoid.join(", ")}.`) : null),
+      );
+    }
+    sec.append(dl);
+    return sec;
   }
 
   private summary(): HTMLElement {

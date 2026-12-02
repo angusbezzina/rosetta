@@ -1,4 +1,4 @@
-# Glossary candidates (E3.5): words this product uses that general
+# Glossary candidates (E3.5, E10): words this product uses that general
 
 <!-- Generated from crates/link/src/glossary.rs; edit the module docs there. -->
 
@@ -26,6 +26,23 @@ it names a part or system outright (coined names such as `mealplot` or `inkwell`
 are the most project-specific words there are). Two-word names whose
 words both survive (`meal_plans` -> "meal plan") are candidates too.
 
-Candidates are ranked by how many kinds of source use them, then how
-often, and capped; terms already in the glossary (or its aliases) are
-never suggested.
+E10 adds the product's text ([`TextName`], mined by
+`rosetta_extract::vocab`): declarations in code, doc headings, bold terms
+and definitions ("A *ledger* is…"), commit subjects, issue titles and
+overlay names. And it scores specificity ([`rank`]):
+
+- **Excluded outright** (single words): general software and business
+  vocabulary, the words of frameworks the product declares (`data/packs.toml`:
+  a Next.js app's "page" and "middleware" are Next's words, not its own),
+  and the registry's vendor names. A two-word term goes only when both
+  words do, or it is a framework phrase ("server action").
+- **Log-odds** of the term's share of the product's text against its
+  share of an embedded background vocabulary (`data/background.txt`,
+  common English and general software words by rank): a word used far
+  more here than in general use scores high; a coined word scores
+  highest. Only terms used more here than in general are offered.
+- **Spread** (how many files) and **kinds of source** raise the rank; a
+  term that names a part, or is defined in the docs, more so. They rank;
+  they never gate.
+
+Terms already in the glossary (or its aliases) are never suggested.

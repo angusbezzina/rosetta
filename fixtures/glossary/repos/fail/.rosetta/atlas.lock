@@ -1,0 +1,16 @@
+# The shape of this product's atlas: every part, edge and environment.
+# Written by `rosetta atlas build`; do not edit. A change here is a change
+# to the map, and is reviewed like one.
+schema = 1
+digest = "sha256:7be11d8581f937999ea1c13b42a632ae6634744389010c0e4a0e87874f7159a5"
+
+[parts]
+"store:ledger-db" = { kind = "datastore", name = "ledger-db", domain = "books" }
+"svc:tally-api" = { kind = "service", name = "tally-api", domain = "books" }
+
+[edges]
+"store:ledger-db runs_on env:compose" = {}
+"svc:tally-api runs_on env:compose" = {}
+
+[environments]
+"env:compose" = { provider = "compose" }

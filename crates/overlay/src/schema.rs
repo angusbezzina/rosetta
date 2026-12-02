@@ -85,6 +85,8 @@ pub const CHECK_RULES: &[&str] = &[
     "stale",
     "proposed",
     "agent-approved",
+    "glossary",
+    "unanchored",
 ];
 
 #[derive(
@@ -163,6 +165,9 @@ pub struct Outputs {
     /// diagram) into this directory.
     #[serde(default)]
     pub tours: Option<String>,
+    /// Write the published glossary here (`GLOSSARY.md`).
+    #[serde(default)]
+    pub glossary: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
