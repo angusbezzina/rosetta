@@ -34,6 +34,15 @@
 //! computes at run time (inside a helper, from config) is named after its
 //! file when that file is its own (`src/compute/portal.ts`), and otherwise
 //! left out rather than guessed.
+//!
+//! **Resolved resources.** When the project holds the output of `pulumi
+//! preview --json` (`*.preview.json`) or `pulumi stack export`
+//! (`*.stack.json`, `stack-export*.json`), its resource URNs name every
+//! resource the program really makes, computed names included
+//! (`urn:pulumi:prod::shop::gcp:cloudrunv2/service:Service::relay`), and
+//! they are read too: one part per URN the program text did not name. Only
+//! URNs and types are parsed; inputs, outputs and state, which hold
+//! secrets, are discarded as the file is read.
 
 use crate::files::{join, parent};
 use crate::registry::Registry;
@@ -452,6 +461,107 @@ fn yaml_decls(rel: &str, src: &str, doc: &serde_yaml_ng::Value) -> Vec<Decl> {
     out
 }
 
+#[derive(serde::Deserialize)]
+struct PreviewFile {
+    #[serde(default)]
+    steps: Vec<PreviewStep>,
+    #[serde(default)]
+    deployment: Option<ExportDeployment>,
+}
+
+#[derive(serde::Deserialize)]
+struct PreviewStep {
+    #[serde(default)]
+    urn: Option<String>,
+    #[serde(default, rename = "newState")]
+    new_state: Option<UrnOnly>,
+}
+
+#[derive(serde::Deserialize)]
+struct UrnOnly {
+    #[serde(default)]
+    urn: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct ExportDeployment {
+    #[serde(default)]
+    resources: Vec<UrnOnly>,
+}
+
+/// `urn:pulumi:STACK::PROJECT::[PARENT$]TYPE::NAME` -> (stack, pkg, module, class, name).
+fn parse_urn(urn: &str) -> Option<(String, String, Vec<String>, String, String)> {
+    let rest = urn.strip_prefix("urn:pulumi:")?;
+    let mut parts = rest.splitn(4, "::");
+    let stack = parts.next()?.to_string();
+    let _project = parts.next()?;
+    let ty = parts.next()?;
+    let name = parts.next()?.to_string();
+    // Nested components: the resource's own type is the last `$` segment.
+    let ty = ty.rsplit('$').next()?;
+    let toks: Vec<&str> = ty.split(':').collect();
+    let [pkg, module, class] = toks[..] else {
+        return None;
+    };
+    if pkg == "pulumi" {
+        return None;
+    }
+    let module: Vec<String> = module
+        .split('/')
+        .next()
+        .filter(|m| !m.is_empty() && *m != "index")
+        .map(|m| vec![m.to_string()])
+        .unwrap_or_default();
+    Some((stack, pkg.to_string(), module, class.to_string(), name))
+}
+
+/// Resources a preview or stack export in the project lists, by stack.
+fn resolved(cx: &Context, dir: &str) -> Vec<(String, Decl)> {
+    let mut out = Vec::new();
+    for p in cx.files.all().iter().filter(|p| parent(p) == dir) {
+        let n = p.rsplit('/').next().unwrap_or(p);
+        if !(n.ends_with(".preview.json")
+            || n.ends_with(".stack.json")
+            || n.starts_with("stack-export"))
+        {
+            continue;
+        }
+        let Ok(src) = cx.files.read(p) else { continue };
+        let Ok(file) = serde_json::from_str::<PreviewFile>(&src) else {
+            continue;
+        };
+        let urns = file
+            .steps
+            .into_iter()
+            .filter_map(|s| s.urn.or(s.new_state.and_then(|n| n.urn)))
+            .chain(
+                file.deployment
+                    .into_iter()
+                    .flat_map(|d| d.resources)
+                    .filter_map(|r| r.urn),
+            );
+        for urn in urns {
+            let Some((stack, pkg, module, class, name)) = parse_urn(&urn) else {
+                continue;
+            };
+            out.push((
+                stack,
+                Decl {
+                    var: None,
+                    pkg,
+                    module,
+                    class,
+                    logical: name,
+                    args: String::new(),
+                    file: p.clone(),
+                    line: None,
+                },
+            ));
+        }
+    }
+    out
+}
+
 /// Whether `args` references variable `var` (`var.x`, `var,`, `var)`…).
 fn refers(args: &str, var: &str) -> bool {
     let mut from = 0;
@@ -549,6 +659,16 @@ impl Extractor for Pulumi {
                     format!("Pulumi runtime `{other}` is not read yet"),
                 ),
             }
+            // Resolved resources replace guesses: a part the program text
+            // could not name is named here.
+            let known: BTreeSet<String> = decls.iter().map(|d| d.logical.clone()).collect();
+            for (_, d) in resolved(cx, &dir) {
+                if !known.contains(&d.logical) {
+                    decls.push(d);
+                }
+            }
+            decls.sort_by(|a, b| (&a.file, a.line, &a.logical).cmp(&(&b.file, b.line, &b.logical)));
+            decls.dedup_by(|a, b| a.logical == b.logical && a.class == b.class && a.pkg == b.pkg);
             if decls.is_empty() {
                 continue;
             }
@@ -888,6 +1008,42 @@ new gcp.pubsub.Subscription("events-sub", { topic: events.name });
                     && r.detail.as_deref() == Some("api"))
         );
         assert!(!format!("{f:?}").contains(canary), "stack config leaked");
+    }
+
+    #[test]
+    fn a_preview_names_what_the_program_computes() {
+        let canary = "canary-preview-secret-31b";
+        let preview = format!(
+            r#"{{"steps":[
+              {{"op":"create","urn":"urn:pulumi:prod::shop::gcp:cloudrunv2/service:Service::relay","newState":{{"inputs":{{"env":"{canary}"}}}}}},
+              {{"op":"create","urn":"urn:pulumi:prod::shop::shop:index:Api$gcp:sql/databaseInstance:DatabaseInstance::orders-db","newState":{{"outputs":{{"password":"{canary}"}}}}}},
+              {{"op":"same","urn":"urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"}}
+            ]}}"#
+        );
+        let (_t, cx) = cx(&[
+            ("infra/Pulumi.yaml", "name: shop\nruntime: nodejs\n"),
+            (
+                "infra/Pulumi.prod.yaml",
+                "config:\n  gcp:region: europe-west1\n",
+            ),
+            (
+                "infra/index.ts",
+                "import * as gcp from \"@pulumi/gcp\";\nexport function service(name: string) {\n  return new gcp.cloudrunv2.Service(name, {});\n}\n",
+            ),
+            ("infra/prod.preview.json", &preview),
+        ]);
+        let f = Pulumi.extract(&cx).unwrap();
+        let ids: BTreeSet<&str> = f.graph.nodes.iter().map(|n| n.id.as_str()).collect();
+        assert!(ids.contains("svc:relay"), "{ids:?}");
+        assert!(
+            ids.contains("store:orders-db"),
+            "nested component types resolve: {ids:?}"
+        );
+        assert!(
+            !ids.iter().any(|i| i.contains("shop-prod")),
+            "the stack itself is no part"
+        );
+        assert!(!format!("{f:?}").contains(canary), "preview values leaked");
     }
 
     #[test]

@@ -36,3 +36,12 @@ Names come from the program text, so a resource whose name the program
 computes at run time (inside a helper, from config) is named after its
 file when that file is its own (`src/compute/portal.ts`), and otherwise
 left out rather than guessed.
+
+**Resolved resources.** When the project holds the output of `pulumi
+preview --json` (`*.preview.json`) or `pulumi stack export`
+(`*.stack.json`, `stack-export*.json`), its resource URNs name every
+resource the program really makes, computed names included
+(`urn:pulumi:prod::shop::gcp:cloudrunv2/service:Service::relay`), and
+they are read too: one part per URN the program text did not name. Only
+URNs and types are parsed; inputs, outputs and state, which hold
+secrets, are discarded as the file is read.
