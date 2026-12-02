@@ -86,8 +86,14 @@ fn merge_inner(graphs: &[(String, Graph)], set_repo: bool) -> Merged {
                 Some((have_repo, have)) => {
                     if have.stub && !n.stub {
                         let prov = std::mem::take(&mut have.provenance);
+                        let stub_attrs = std::mem::take(&mut have.attrs);
                         *have = n;
                         have.provenance.extend(prov);
+                        // What a stub learned (such as `technologies` from a
+                        // manifest scan) fills gaps the definition leaves.
+                        for (k, v) in stub_attrs {
+                            have.attrs.entry(k).or_insert(v);
+                        }
                         *have_repo = repo.clone();
                     } else {
                         if !have.stub && !n.stub && have.kind != n.kind {
@@ -97,6 +103,12 @@ fn merge_inner(graphs: &[(String, Graph)], set_repo: bool) -> Merged {
                                 kept: (have_repo.clone(), have.kind.to_string()),
                                 dropped: (repo.clone(), n.kind.to_string()),
                             });
+                        }
+                        if n.stub && !have.stub {
+                            // A later stub's facts fill the definition's gaps too.
+                            for (k, v) in &n.attrs {
+                                have.attrs.entry(k.clone()).or_insert_with(|| v.clone());
+                            }
                         }
                         if !n.stub {
                             // Later definitions fill gaps; they never overwrite.
@@ -174,6 +186,46 @@ fn merge_inner(graphs: &[(String, Graph)], set_repo: bool) -> Merged {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stub_attrs_fill_the_definitions_gaps() {
+        use rosetta_ir::{Id, Kind, Node};
+        let id = Id::parse("svc:api").unwrap();
+        let mut stub = Node::new(id.clone(), Kind::Service, "api");
+        stub.stub = true;
+        stub.attrs
+            .insert("technologies".into(), "express, pg".into());
+        stub.attrs.insert("runtime".into(), "node18".into());
+        let mut def = Node::new(id.clone(), Kind::Service, "api");
+        def.attrs.insert("runtime".into(), "node22".into());
+        let g = |n: Node| {
+            let mut g = Graph::default();
+            g.nodes.push(n);
+            g
+        };
+        for order in [
+            vec![
+                ("code".to_string(), g(stub.clone())),
+                ("compose".to_string(), g(def.clone())),
+            ],
+            vec![
+                ("compose".to_string(), g(def.clone())),
+                ("code".to_string(), g(stub.clone())),
+            ],
+        ] {
+            let m = merge_fragments(&order);
+            let n = &m.graph.nodes[0];
+            assert!(!n.stub);
+            assert_eq!(
+                n.attrs["technologies"], "express, pg",
+                "the stub's fact is kept"
+            );
+            assert_eq!(
+                n.attrs["runtime"], "node22",
+                "the definition wins where it speaks"
+            );
+        }
+    }
+
     use super::*;
     use rosetta_ir::{EdgeKind, Kind};
 

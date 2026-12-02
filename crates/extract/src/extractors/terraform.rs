@@ -29,6 +29,14 @@
 //! backend (`store:tf-state`), which it reads and writes; and vendors whose
 //! provider is in the registry (`datadog`), which it calls.
 //!
+//! **Plan JSON (E2.15).** When a root holds `terraform show -json` output
+//! (`tfplan.json`, `plan.json` or `*.tfplan.json`), it settles what the HCL
+//! cannot: a module call or resource missing from the plan (its `count` or
+//! `for_each` came to nothing) is not drawn, with an `inactive` warning, and
+//! one with several instances becomes one part per instance
+//! (`module.worker["eu"]` is `svc:worker-eu`). Only addresses are read: the
+//! plan's values, which hold secrets, are discarded as it is parsed.
+//!
 //! Resource types the registry does not know are `first_seen` warnings.
 //! Attribute values are never copied into output, apart from the region.
 
@@ -115,6 +123,123 @@ fn var_ref(e: &Expression) -> Option<&str> {
     }
 }
 
+// ── plan JSON (E2.15) ───────────────────────────────────────────────────────
+//
+// `terraform show -json PLAN > tfplan.json` resolves `count`, `for_each` and
+// module inputs exactly. Only addresses are read: the structs below name no
+// value field, so attribute values (which hold secrets) are discarded as the
+// file is parsed and never reach a part, attribute, record or warning.
+
+#[derive(serde::Deserialize)]
+struct PlanFile {
+    format_version: Option<String>,
+    planned_values: Option<PlanValues>,
+}
+
+#[derive(serde::Deserialize)]
+struct PlanValues {
+    root_module: PlanModule,
+}
+
+#[derive(serde::Deserialize, Default)]
+struct PlanModule {
+    #[serde(default)]
+    resources: Vec<PlanResource>,
+    #[serde(default)]
+    child_modules: Vec<PlanChild>,
+}
+
+#[derive(serde::Deserialize)]
+struct PlanResource {
+    address: String,
+}
+
+#[derive(serde::Deserialize)]
+struct PlanChild {
+    address: String,
+}
+
+/// What a plan says exists in one root.
+struct Plan {
+    file: String,
+    /// `module.x` or `type.name` -> instance keys (`""` for a single one).
+    instances: BTreeMap<String, Vec<String>>,
+}
+
+/// `module.workers["eu"]` -> (`module.workers`, `eu`); `aws_x.y[0]` -> (`aws_x.y`, `0`).
+fn split_address(addr: &str) -> (String, String) {
+    match addr.find('[') {
+        Some(i) if addr.ends_with(']') => (
+            addr[..i].to_string(),
+            addr[i + 1..addr.len() - 1].trim_matches('"').to_string(),
+        ),
+        _ => (addr.to_string(), String::new()),
+    }
+}
+
+/// The plan JSON in a root, if there is one.
+fn plan(cx: &Context, root: &str) -> Option<Plan> {
+    let file = cx.files.all().iter().find(|p| {
+        parent(p) == root && {
+            let n = p.rsplit('/').next().unwrap_or(p);
+            n == "tfplan.json" || n == "plan.json" || n.ends_with(".tfplan.json")
+        }
+    })?;
+    let src = cx.files.read(file).ok()?;
+    let parsed: PlanFile = serde_json::from_str(&src).ok()?;
+    parsed.format_version.as_ref()?;
+    let root_module = parsed.planned_values?.root_module;
+    let mut instances: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for r in &root_module.resources {
+        let (base, key) = split_address(&r.address);
+        instances.entry(base).or_default().push(key);
+    }
+    for c in &root_module.child_modules {
+        // Only the call itself: `module.api` or `module.api["x"]`.
+        let top = c.address.split(".module.").next().unwrap_or(&c.address);
+        let (base, key) = split_address(top);
+        let keys = instances.entry(base).or_default();
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    for v in instances.values_mut() {
+        v.sort();
+        v.dedup();
+    }
+    Some(Plan {
+        file: file.clone(),
+        instances,
+    })
+}
+
+/// Drop what the plan does not create; one part per counted instance.
+fn apply_plan(found: Vec<Found>, plan: &Plan, f: &mut crate::Fragment) -> Vec<Found> {
+    let mut out = Vec::new();
+    for p in found {
+        if p.origin.is_empty() {
+            out.push(p);
+            continue;
+        }
+        match plan.instances.get(&p.origin) {
+            None => f.warn(
+                WarningCode::Inactive,
+                &At::new(&plan.file, None),
+                format!("{} is not in the plan: not drawn", p.origin),
+            ),
+            Some(keys) if keys.len() <= 1 => out.push(p),
+            Some(keys) => {
+                for k in keys {
+                    let mut q = p.clone();
+                    q.name = format!("{}-{}", p.name, rosetta_ir::slugify(k));
+                    out.push(q);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Whether `count` is the literal 0 (or `for_each` an empty literal).
 fn disabled(body: &Body) -> bool {
     let zero = |e: &Expression| matches!(e, Expression::Number(n) if n.as_u64() == Some(0));
@@ -193,7 +318,7 @@ fn rank(k: Kind) -> u8 {
 }
 
 /// A part found in Terraform.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Found {
     name: String,
     kind: Kind,
@@ -921,6 +1046,12 @@ impl Extractor for Terraform {
 
             let rat = At::new(&w.dirs[root].files[0].rel, Some(1));
             let found = w.module(root, "", &rat, 0);
+            // A plan, when the root has one, says exactly which modules and
+            // resources exist and how many of each (E2.15).
+            let found = match plan(cx, root) {
+                Some(p) => apply_plan(found, &p, &mut f),
+                None => found,
+            };
             let mut by_origin: BTreeMap<String, Vec<(Id, Kind)>> = BTreeMap::new();
             for p in &found {
                 if let Some(id) = Id::from_name(p.kind.family(), &p.name) {
@@ -1158,6 +1289,53 @@ resource "aws_frobnicator" "x" {}
                 .any(|w| w.code == WarningCode::Inactive && w.message.contains("search"))
         );
         assert!(!format!("{f:?}").contains("canary-value"));
+    }
+
+    #[test]
+    fn a_plan_resolves_instances_and_never_leaks_values() {
+        let canary = "canary-plan-secret-9f3e";
+        let plan = format!(
+            r#"{{"format_version":"1.2","planned_values":{{"root_module":{{
+              "resources":[{{"address":"aws_s3_bucket.uploads","type":"aws_s3_bucket","name":"uploads","values":{{"bucket":"u","tags":{{"token":"{canary}"}}}}}}],
+              "child_modules":[
+                {{"address":"module.db","resources":[{{"address":"module.db.aws_db_instance.this","values":{{"password":"{canary}"}}}}]}},
+                {{"address":"module.worker[\"eu\"]","resources":[{{"address":"module.worker[\"eu\"].aws_lambda_function.this","values":{{"environment":[{{"variables":{{"API_KEY":"{canary}"}}}}]}}}}]}},
+                {{"address":"module.worker[\"us\"]","resources":[]}}
+              ]}}}},
+              "variables":{{"db_password":{{"value":"{canary}"}}}}}}"#
+        );
+        let (_t, cx) = cx(&[
+            (
+                "infra/prod/main.tf",
+                "terraform {\n  backend \"s3\" { bucket = \"s\" }\n}\nvariable \"regions\" {}\nvariable \"search_on\" {}\nmodule \"db\" { source = \"../modules/rds\" }\nmodule \"worker\" {\n  source   = \"../modules/fn\"\n  for_each = var.regions\n}\nmodule \"search\" {\n  source = \"../modules/rds\"\n  count  = var.search_on ? 1 : 0\n}\nresource \"aws_s3_bucket\" \"uploads\" { bucket = \"u\" }\n",
+            ),
+            ("infra/prod/tfplan.json", &plan),
+            (
+                "infra/modules/rds/main.tf",
+                "resource \"aws_db_instance\" \"this\" {}\n",
+            ),
+            (
+                "infra/modules/fn/main.tf",
+                "resource \"aws_lambda_function\" \"this\" {\n  function_name = \"worker\"\n}\n",
+            ),
+        ]);
+        let f = Terraform.extract(&cx).unwrap();
+        let ids: BTreeSet<&str> = f.graph.nodes.iter().map(|n| n.id.as_str()).collect();
+        assert!(ids.contains("store:db"), "{ids:?}");
+        assert!(
+            ids.contains("svc:worker-eu") && ids.contains("svc:worker-us"),
+            "one part per instance: {ids:?}"
+        );
+        assert!(
+            !ids.iter().any(|i| i.contains("search")),
+            "zero instances in the plan: {ids:?}"
+        );
+        assert!(
+            f.warnings
+                .iter()
+                .any(|w| w.message.contains("module.search is not in the plan"))
+        );
+        assert!(!format!("{f:?}").contains(canary), "a plan value leaked");
     }
 
     #[test]

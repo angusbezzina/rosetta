@@ -140,3 +140,49 @@ fn deprecated_and_local_only_parts_are_not_drawn() {
         ["store:postgres"]
     );
 }
+
+/// rosetta-8be.4.8: without compose to bridge them, the ECS service a CI
+/// job deploys still joins the code that job builds (`deploy-build`).
+#[test]
+fn a_deploy_job_joins_the_service_to_the_code_it_builds() {
+    fn copy(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap() {
+            let e = e.unwrap();
+            let p = e.path();
+            if p.is_dir() {
+                copy(&p, &to.join(e.file_name()));
+            } else {
+                std::fs::copy(&p, to.join(e.file_name())).unwrap();
+            }
+        }
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path().join("parcelbeam");
+    copy(&common::fixtures().join("terraform-heavy/repo"), &repo);
+    std::fs::remove_file(repo.join("docker-compose.yml")).unwrap();
+    std::fs::write(
+        repo.join("services/api/fly.toml"),
+        "app = \"parcelbeam-api\"\n",
+    )
+    .unwrap();
+    let x = rosetta_extract::extract_repo(&repo, None, &[]).unwrap();
+    let api = x
+        .graph
+        .nodes
+        .iter()
+        .find(|n| n.id.as_str() == "svc:api")
+        .unwrap();
+    assert!(
+        api.aliases
+            .iter()
+            .any(|a| a.as_str() == "svc:parcelbeam-api"),
+        "{:?}",
+        api.aliases
+    );
+    assert_eq!(api.path.as_deref(), Some("services/api"));
+    assert!(
+        x.records.iter().any(|r| r.name == "deploy-build"),
+        "the join is recorded"
+    );
+}

@@ -12,6 +12,7 @@ pub mod importers;
 pub mod kubernetes;
 pub mod manifests;
 pub mod platform;
+pub mod pulumi;
 pub mod terraform;
 
 use crate::Extractor;
@@ -21,6 +22,7 @@ use crate::Extractor;
 pub fn all() -> Vec<Box<dyn Extractor>> {
     vec![
         Box::new(terraform::Terraform),
+        Box::new(pulumi::Pulumi),
         Box::new(kubernetes::Kubernetes),
         Box::new(compose::Compose),
         Box::new(platform::Platform),

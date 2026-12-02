@@ -264,7 +264,8 @@
      "k8s_kind": "Deployment",
      "namespace": "larder",
      "ports": "9090",
-     "replicas": "2"
+     "replicas": "2",
+     "technologies": "Redis,gRPC"
     }
    },
    {
@@ -327,7 +328,8 @@
      "namespace": "larder",
      "ports": "9090",
      "replicas": "2",
-     "secret_keys": "DATABASE_URL"
+     "secret_keys": "DATABASE_URL",
+     "technologies": "PostgreSQL,gRPC"
     }
    },
    {
@@ -391,7 +393,8 @@
      "namespace": "larder",
      "ports": "9090",
      "replicas": "2",
-     "secret_keys": "DATABASE_URL"
+     "secret_keys": "DATABASE_URL",
+     "technologies": "NATS,PostgreSQL,gRPC"
     }
    },
    {
@@ -461,7 +464,8 @@
      "namespace": "larder",
      "ports": "8080",
      "replicas": "2",
-     "secret_keys": "SESSION_SECRET"
+     "secret_keys": "SESSION_SECRET",
+     "technologies": "Redis,gRPC"
     }
    },
    {
@@ -519,7 +523,8 @@
      "k8s_kind": "Deployment",
      "namespace": "larder",
      "replicas": "1",
-     "secret_keys": "DATABASE_URL"
+     "secret_keys": "DATABASE_URL",
+     "technologies": "NATS,PostgreSQL"
     }
    },
    {
@@ -599,7 +604,8 @@
      "namespace": "larder",
      "ports": "9090,8080",
      "replicas": "2",
-     "secret_keys": "STRIPE_SECRET_KEY,STRIPE_WEBHOOK_SECRET"
+     "secret_keys": "STRIPE_SECRET_KEY,STRIPE_WEBHOOK_SECRET",
+     "technologies": "gRPC"
     }
    }
   ],

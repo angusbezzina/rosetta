@@ -14,6 +14,7 @@
 //! |---|---|---|
 //! | `same-source-dir` | parts in one repo with the same code `path` | 95 |
 //! | `image-build` | a workload's `image` and the directory a build record builds it from | 90 |
+//! | `deploy-build` | a part a CI job deploys and the code in the one directory that job builds | 85 |
 //! | `catalog-name` / `catalog-only` | a Backstage entry and the one same-kind part in its repo, by name or because it is the only one | 85 / 65 |
 //! | `deploy-name` | a pathless deployed runtime and the code unit with its name | 70 |
 //! | `local-stand-in` | a local-only compose store and the one deployed store of its kind and technology | 75 |
@@ -101,6 +102,7 @@ pub fn link_with(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) -> L
     clear_false_local(g);
     join_same_path(g, records, dec);
     join_image_builds(g, records, dec);
+    join_deploy_builds(g, records, dec);
     join_catalog(g, records, dec);
     join_deploy_names(g, records, dec);
     join_local_stand_ins(g, records, dec);
@@ -494,11 +496,48 @@ fn join_same_path(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
     }
 }
 
+/// A CI job builds a directory and deploys a part: the code there is it.
+fn join_deploy_builds(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
+    let pairs: Vec<(Id, String, Option<String>)> = records
+        .iter()
+        .filter(|r| r.kind == RecordKind::Build)
+        .filter_map(|r| Some((r.part.clone()?, r.detail.clone()?, r.evidence.repo.clone())))
+        .collect();
+    for (deployed, dir, repo) in pairs {
+        let Some(d) = g
+            .nodes
+            .iter()
+            .find(|n| n.id == deployed || n.aliases.contains(&deployed))
+        else {
+            continue;
+        };
+        let deployed = d.id.clone();
+        if d.path.as_deref() == Some(dir.as_str()) {
+            continue;
+        }
+        let target = g
+            .nodes
+            .iter()
+            .find(|n| {
+                n.id != deployed
+                    && !n.stub
+                    && n.id.family() == Family::Svc
+                    && n.path.as_deref() == Some(dir.as_str())
+                    && (repo.is_none() || n.repo == repo)
+            })
+            .map(|n| n.id.clone());
+        if let Some(t) = target {
+            join(g, records, &deployed, &t, "deploy-build", 85, false, dec);
+        }
+    }
+}
+
 /// A workload's image is built from a directory: the part there is it.
 fn join_image_builds(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
     let builds: Vec<(String, String, Option<String>)> = records
         .iter()
-        .filter(|r| r.kind == RecordKind::Build)
+        // Builds tied to a deployed part are `deploy-build`'s.
+        .filter(|r| r.kind == RecordKind::Build && r.part.is_none())
         .map(|r| {
             (
                 r.name.clone(),
