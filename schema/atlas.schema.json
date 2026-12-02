@@ -209,6 +209,14 @@
     "Outputs": {
       "type": "object",
       "properties": {
+        "glossary": {
+          "description": "Write the published glossary here (`GLOSSARY.md`).",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "mermaid": {
           "description": "Write the map as Mermaid to this path (relative to the repo root).",
           "type": [

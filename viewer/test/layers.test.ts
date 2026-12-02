@@ -145,3 +145,30 @@ test("the checkout tour plays on the small-product fixture", async () => {
   bar.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   assert.equal(store.get().tour, null);
 });
+
+test("every published term is navigable, and parts show their vocabulary", async () => {
+  installDom();
+  const b = fixture();
+  b.terms = [
+    { term: "larder", definition: "The grocery app.", refs: ["svc:frontend", "svc:cart"], status: "accepted", avoid: ["pantry"] },
+    { term: "basket", definition: "What a shopper buys.", refs: [], status: "accepted" },
+    { term: "draft", definition: "Maybe.", refs: ["svc:cart"], status: "proposed" },
+  ];
+  const { store } = mount(document.getElementById("app")!, b, { remember: false });
+  await tick();
+  const menu = [...document.querySelectorAll("details.menu")].find((d) => d.textContent?.startsWith("Glossary"))!;
+  const terms = [...menu.querySelectorAll("dt")].map((d) => d.textContent);
+  assert.deepEqual(terms, ["larder"], "only accepted, defined, anchored terms are published");
+  const refs = [...menu.querySelectorAll<HTMLButtonElement>("button[data-ref]")];
+  assert.equal(refs.length, 2);
+  for (const r of refs) {
+    r.click();
+    assert.equal(store.get().sel, r.dataset.ref, "term to part");
+    assert.ok(document.querySelector(`.part.selected[data-id="${r.dataset.ref}"]`));
+  }
+  // Part to its vocabulary, proposed terms marked.
+  const voc = document.querySelector("#panel .vocabulary")!.textContent ?? "";
+  assert.match(voc, /larder/);
+  assert.match(voc, /draft/);
+  assert.match(voc, /Not: pantry/);
+});

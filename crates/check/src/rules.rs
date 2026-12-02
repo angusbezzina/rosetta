@@ -14,6 +14,8 @@
 //! | `stale` | warn | a reason is older than `check.stale_after_days`, or its part changed materially since review (E4.8) |
 //! | `proposed` | warn | agent-written content still awaits review (D7) |
 //! | `agent-approved` | error | agent-written content is `accepted` without a human `approved_by` (D7) |
+//! | `glossary` | error | a part's name or curated copy (whys, decisions, hosting reasons, tours, definitions, agent output included) uses a word the glossary says to `avoid` (E10.5) |
+//! | `unanchored` | warn | an accepted term names no part (`refs`), so GLOSSARY.md leaves it out (E10.3) |
 //!
 //! Severities are set per rule in `atlas.toml` (`[check.severity]`, each
 //! `error`, `warn` or `off`). `new-external` and `hosting-moved` compare
@@ -64,7 +66,7 @@ const DEPLOYERS: &[&str] = &["terraform", "compose", "kubernetes", "platform"];
 
 pub fn default_severity(rule: &str) -> Severity {
     match rule {
-        "shape" | "stale" | "proposed" => Severity::Warn,
+        "shape" | "stale" | "proposed" | "unanchored" => Severity::Warn,
         _ => Severity::Error,
     }
 }
@@ -489,7 +491,153 @@ pub fn check(input: &Input) -> Vec<Finding> {
     }
 
     stale_and_proposed(&mut out, overlay, input);
+    glossary(&mut out, overlay, g);
     finish(out)
+}
+
+/// Whether `text` uses `word` as a whole word (case-insensitive).
+pub fn uses_word(text: &str, word: &str) -> bool {
+    let t = text.to_lowercase();
+    let w = word.to_lowercase();
+    if w.is_empty() {
+        return false;
+    }
+    let mut from = 0;
+    while let Some(i) = t[from..].find(&w) {
+        let at = from + i;
+        let before = t[..at].chars().next_back();
+        let after = t[at + w.len()..].chars().next();
+        let wordy = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric());
+        if !wordy(before) && !wordy(after) {
+            return true;
+        }
+        from = at + w.len();
+    }
+    false
+}
+
+/// The glossary's rules (E10.5): words it says to avoid must not appear
+/// in names or curated copy (agent output included); accepted terms need an
+/// anchor to be published. Dangling anchors are the `dangling` rule.
+fn glossary(out: &mut Out, overlay: &Overlay, g: &Graph) {
+    let Some(gl) = &overlay.glossary else {
+        return;
+    };
+    let avoid: Vec<(String, String)> = gl
+        .value
+        .terms
+        .iter()
+        .flat_map(|t| {
+            t.avoid
+                .iter()
+                .map(|a| (a.clone(), t.term.get_ref().clone()))
+        })
+        .collect();
+    for t in &gl.value.terms {
+        if t.status == Status::Accepted && t.refs.is_empty() {
+            out.push(
+                "unanchored",
+                Diagnostic::at(
+                    &gl.path,
+                    &gl.source,
+                    Some(t.term.span()),
+                    format!(
+                        "`{}` names no part (`refs`), so GLOSSARY.md leaves it out",
+                        t.term.get_ref()
+                    ),
+                ),
+            );
+        }
+    }
+    if avoid.is_empty() {
+        return;
+    }
+    let say = |word: &str, term: &str, what: &str| {
+        format!("{what} says `{word}`; the glossary says `{term}`")
+    };
+    for n in &g.nodes {
+        for (word, term) in &avoid {
+            if uses_word(&n.name, word) {
+                out.push(
+                    "glossary",
+                    evidence_at(
+                        out_dir(overlay),
+                        n,
+                        say(word, term, &format!("part `{}`'s name", n.id)),
+                    ),
+                );
+            }
+        }
+    }
+    for d in &overlay.domains {
+        let at = |span: std::ops::Range<usize>, msg: String| {
+            Diagnostic::at(&d.path, &d.source, Some(span), msg)
+        };
+        let mut copy: Vec<(std::ops::Range<usize>, String, bool)> = Vec::new();
+        copy.push((d.value.id.span(), d.value.name.clone(), false));
+        for w in &d.value.whys {
+            copy.push((w.target.span(), w.text.clone(), w.author == Author::Agent));
+        }
+        for dec in &d.value.decisions {
+            copy.push((
+                dec.id.span(),
+                format!("{} {}", dec.title, dec.text),
+                dec.author == Author::Agent,
+            ));
+        }
+        for h in &d.value.hosting {
+            copy.push((h.target.span(), h.reason.clone(), h.author == Author::Agent));
+        }
+        for (span, text, agent) in copy {
+            for (word, term) in &avoid {
+                if uses_word(&text, word) {
+                    let what = if agent { "agent-written copy" } else { "copy" };
+                    out.push("glossary", at(span.clone(), say(word, term, what)));
+                }
+            }
+        }
+    }
+    for t in &overlay.tours {
+        for s in &t.value.steps {
+            for (word, term) in &avoid {
+                let text = format!("{} {}", s.title.as_deref().unwrap_or_default(), s.text);
+                if uses_word(&text, word) {
+                    out.push(
+                        "glossary",
+                        Diagnostic::at(
+                            &t.path,
+                            &t.source,
+                            Some(s.target.span()),
+                            say(word, term, "a tour step"),
+                        ),
+                    );
+                }
+            }
+        }
+    }
+    for t in &gl.value.terms {
+        for (word, term) in &avoid {
+            if term != t.term.get_ref() && uses_word(&t.definition, word) {
+                out.push(
+                    "glossary",
+                    Diagnostic::at(
+                        &gl.path,
+                        &gl.source,
+                        Some(t.term.span()),
+                        say(
+                            word,
+                            term,
+                            &format!("the definition of `{}`", t.term.get_ref()),
+                        ),
+                    ),
+                );
+            }
+        }
+    }
+}
+
+fn out_dir(o: &Overlay) -> &Path {
+    o.atlas.path.parent().unwrap_or(Path::new(".rosetta"))
 }
 
 fn finish(mut out: Out) -> Vec<Finding> {

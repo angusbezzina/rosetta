@@ -539,6 +539,27 @@ dialog.queue {
   margin: 0.1rem 0 0.5rem 1.4rem;
 }
 
+.glossary-menu {
+  min-width: 22rem;
+}
+
+.glossary-menu dt {
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+
+.glossary-menu dd {
+  margin: 0.1rem 0 0;
+}
+
+.term-refs {
+  display: block;
+}
+
+.term-refs .link {
+  margin-right: 0.6rem;
+}
+
 .menu-item {
   display: block;
   width: 100%;

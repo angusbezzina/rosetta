@@ -1,0 +1,9 @@
+id = "books"
+name = "Books"
+members = ["store:ledger-db", "svc:tally-api"]
+
+[[why]]
+target = "store:ledger-db"
+text = "The ledger is append-only; Postgres gives us that with a trigger."
+by = "owner"
+date = 2026-12-01

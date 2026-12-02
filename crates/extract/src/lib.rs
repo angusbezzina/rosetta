@@ -21,6 +21,7 @@ pub mod incremental;
 pub mod record;
 pub mod registry;
 pub mod unit;
+pub mod vocab;
 
 pub use files::RepoFiles;
 pub use fragment::{At, Fragment, Warning, WarningCode, env_id, line_at, line_of};

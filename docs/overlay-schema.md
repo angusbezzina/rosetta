@@ -71,6 +71,7 @@ kinds = ["reads", "writes"]     # default: calls, publishes, consumes, reads, wr
 [outputs]                       # files `rosetta atlas build` writes and `check` compares
 mermaid = "docs/atlas.mmd"
 tours = "docs/tours"            # one Markdown file per tour (docs/layers.md)
+glossary = "GLOSSARY.md"        # the published glossary (docs/glossary.md)
 
 [layout]                        # where things go on the map (docs/layout.md)
 order = ["checkout", "catalog"] # district order when laid out afresh; others follow by id

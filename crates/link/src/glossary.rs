@@ -23,9 +23,26 @@
 //! are the most project-specific words there are). Two-word names whose
 //! words both survive (`meal_plans` -> "meal plan") are candidates too.
 //!
-//! Candidates are ranked by how many kinds of source use them, then how
-//! often, and capped; terms already in the glossary (or its aliases) are
-//! never suggested.
+//! E10 adds the product's text ([`TextName`], mined by
+//! `rosetta_extract::vocab`): declarations in code, doc headings, bold terms
+//! and definitions ("A *ledger* is…"), commit subjects, issue titles and
+//! overlay names. And it scores specificity ([`rank`]):
+//!
+//! - **Excluded outright** (single words): general software and business
+//!   vocabulary, the words of frameworks the product declares (`data/packs.toml`:
+//!   a Next.js app's "page" and "middleware" are Next's words, not its own),
+//!   and the registry's vendor names. A two-word term goes only when both
+//!   words do, or it is a framework phrase ("server action").
+//! - **Log-odds** of the term's share of the product's text against its
+//!   share of an embedded background vocabulary (`data/background.txt`,
+//!   common English and general software words by rank): a word used far
+//!   more here than in general use scores high; a coined word scores
+//!   highest. Only terms used more here than in general are offered.
+//! - **Spread** (how many files) and **kinds of source** raise the rank; a
+//!   term that names a part, or is defined in the docs, more so. They rank;
+//!   they never gate.
+//!
+//! Terms already in the glossary (or its aliases) are never suggested.
 
 use rosetta_ir::{Evidence, Family, Graph, Id, Record, RecordKind};
 use std::collections::{BTreeMap, BTreeSet};
@@ -33,16 +50,113 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The most candidates offered at once.
 pub const MAX_CANDIDATES: usize = 20;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct TermCandidate {
     /// As it would be written in the glossary: `meal plan`.
     pub term: String,
     /// Parts it names or lives in.
     pub refs: Vec<Id>,
-    /// Kinds of source it was seen in (`part`, `route`...).
+    /// Kinds of source it was seen in (`part`, `route`, `heading`...).
     pub seen_in: Vec<&'static str>,
     pub occurrences: usize,
+    /// Distinct files it appears in.
+    pub files: usize,
+    /// Specificity: log-odds against the background, plus spread.
+    pub score: f64,
     pub evidence: Option<Evidence>,
+    /// Up to five places it appears, one per file.
+    pub sources: Vec<Evidence>,
+    /// A sentence from the docs that defines it, when there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub definition: Option<String>,
+}
+
+/// A name or phrase from the product's text, with where it was found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextName {
+    pub text: String,
+    /// `identifier`, `heading`, `emphasis`, `definition`, `commit`, `issue` or `overlay`.
+    pub kind: &'static str,
+    pub evidence: Evidence,
+    /// For `definition`: the defining sentence.
+    pub definition: Option<String>,
+}
+
+/// Everything beyond the graph that glossary mining uses.
+#[derive(Debug, Clone, Default)]
+pub struct Vocab {
+    pub names: Vec<TextName>,
+    /// Declared dependency names (for framework packs).
+    pub deps: BTreeSet<String>,
+    /// Extra general words: the registry's vendor names.
+    pub general: BTreeSet<String>,
+}
+
+/// The background vocabulary: word -> rank (0 = most common).
+fn background() -> &'static BTreeMap<String, usize> {
+    static B: std::sync::OnceLock<BTreeMap<String, usize>> = std::sync::OnceLock::new();
+    B.get_or_init(|| {
+        let mut m = BTreeMap::new();
+        for line in include_str!("../data/background.txt").lines() {
+            if line.starts_with('#') {
+                continue;
+            }
+            for w in line.split_whitespace() {
+                let n = m.len();
+                m.entry(w.to_string()).or_insert(n);
+            }
+        }
+        m
+    })
+}
+
+/// Where the software-and-business part of the background starts.
+fn software_from() -> usize {
+    background().get("data").copied().unwrap_or(usize::MAX)
+}
+
+#[derive(serde::Deserialize)]
+struct Pack {
+    deps: Vec<String>,
+    words: Vec<String>,
+}
+
+/// Words of the frameworks among `deps`.
+pub fn pack_words(deps: &BTreeSet<String>) -> BTreeSet<String> {
+    static P: std::sync::OnceLock<BTreeMap<String, Pack>> = std::sync::OnceLock::new();
+    let packs = P.get_or_init(|| {
+        toml::from_str(include_str!("../data/packs.toml")).expect("packs.toml parses")
+    });
+    packs
+        .values()
+        .filter(|p| p.deps.iter().any(|d| deps.contains(d)))
+        .flat_map(|p| p.words.iter().cloned())
+        .collect()
+}
+
+/// Probability of a word in general use: Zipf by background rank, and
+/// rarer than anything listed for a word the background does not know.
+fn p_background(w: &str) -> f64 {
+    let b = background();
+    let n = b.len() as f64;
+    let h = (n + 20.0).ln();
+    match bg_rank(w) {
+        Some(r) => 1.0 / ((r as f64 + 20.0) * h),
+        None => 0.2 / ((n + 20.0) * h),
+    }
+}
+
+/// A word's background rank, trying simple stems (`placed` -> `place`).
+fn bg_rank(w: &str) -> Option<usize> {
+    let b = background();
+    let mut forms = vec![w.to_string()];
+    for suf in ["ing", "ed", "es", "s", "d", "er", "ers"] {
+        if let Some(stem) = w.strip_suffix(suf).filter(|s| s.len() >= 3) {
+            forms.push(stem.to_string());
+            forms.push(format!("{stem}e"));
+        }
+    }
+    forms.iter().filter_map(|f| b.get(f).copied()).min()
 }
 
 /// Software and business words every product uses: never glossary terms.
@@ -489,20 +603,55 @@ struct Seen {
     refs: BTreeSet<Id>,
     count: usize,
     evidence: Option<Evidence>,
+    files: BTreeMap<String, Evidence>,
+    definition: Option<String>,
 }
 
-/// Rank the glossary candidates in a graph and its records. `general`
-/// holds extra words to treat as general vocabulary (registry names);
-/// `known` the terms and aliases the glossary already has, lowercased.
+/// Rank the glossary candidates in a graph and its records, capped for
+/// the triage queue. `general` holds extra words to treat as general
+/// vocabulary (registry names); `known` the terms and aliases the glossary
+/// already has, lowercased.
 pub fn candidates(
     g: &Graph,
     records: &[Record],
     general: &BTreeSet<String>,
     known: &BTreeSet<String>,
 ) -> Vec<TermCandidate> {
-    let stop: BTreeSet<&str> = GENERAL.iter().copied().collect();
+    let v = Vocab {
+        general: general.clone(),
+        ..Default::default()
+    };
+    let mut out = rank(g, records, &v, known);
+    out.truncate(MAX_CANDIDATES);
+    out
+}
+
+/// Every glossary candidate, best first (E10.1, E10.2).
+pub fn rank(
+    g: &Graph,
+    records: &[Record],
+    vocab: &Vocab,
+    known: &BTreeSet<String>,
+) -> Vec<TermCandidate> {
+    let general = &vocab.general;
+    let packs = pack_words(&vocab.deps);
+    let software = software_from();
+    let bg = background();
+    let mut stop: BTreeSet<&str> = GENERAL.iter().copied().collect();
+    stop.extend(
+        packs
+            .iter()
+            .filter(|w| !w.contains(' '))
+            .map(String::as_str),
+    );
+    stop.extend(
+        bg.iter()
+            .filter(|(_, r)| **r >= software)
+            .map(|(w, _)| w.as_str()),
+    );
     let keep = |w: &str| {
-        w.len() >= 3
+        bg_rank(w).is_none_or(|r| r < software)
+            && w.len() >= 3
             && !w.chars().all(|c| c.is_ascii_digit())
             && !(w.starts_with('v') && w[1..].chars().all(|c| c.is_ascii_digit()))
             && !w.starts_with("h-")
@@ -510,19 +659,34 @@ pub fn candidates(
             && !general.contains(w)
     };
     let mut seen: BTreeMap<String, Seen> = BTreeMap::new();
-    let mut note = |name: &str, kind: &'static str, part: Option<&Id>, ev: Option<&Evidence>| {
+    let mut note = |name: &str,
+                    kind: &'static str,
+                    part: Option<&Id>,
+                    ev: Option<&Evidence>,
+                    def: Option<&str>| {
         // Singular, unless the plural is itself a known word (`postgres`).
         let ws: Vec<String> = words(name)
             .iter()
             .map(|w| {
-                if stop.contains(w.as_str()) || general.contains(w) {
+                // Vendor names keep their spelling (`postgres`).
+                if general.contains(w) {
                     w.clone()
                 } else {
                     singular(w)
                 }
             })
             .collect();
-        let kept: Vec<&String> = ws.iter().filter(|w| keep(w)).collect();
+        // From prose (headings, commit subjects, titles) a known English
+        // word is not a term on its own; a word the background does not
+        // know may be. Names (parts, data, routes, code) carry any word.
+        let prose = matches!(
+            kind,
+            "heading" | "commit" | "issue" | "decision" | "overlay" | "emphasis"
+        );
+        let kept: Vec<&String> = ws
+            .iter()
+            .filter(|w| keep(w) && (!prose || bg_rank(w).is_none()))
+            .collect();
         let mut terms: Vec<String> = kept.iter().map(|w| w.to_string()).collect();
         // A short name of two words, at least one of them the product's
         // own, is a term of its own ("meal plan", "weekly digest").
@@ -538,6 +702,14 @@ pub fn candidates(
                 terms.push(format!("{} {}", pair[0], pair[1]));
             }
         }
+        // A definition defines the whole phrase it names.
+        if kind == "definition" && ws.len() <= 3 {
+            let phrase: Vec<String> = ws.iter().map(|w| singular(w)).collect();
+            let p = phrase.join(" ");
+            if !terms.contains(&p) && phrase.iter().any(|w| keep(w)) {
+                terms.push(p);
+            }
+        }
         for t in terms {
             let s = seen.entry(t).or_default();
             s.kinds.insert(kind);
@@ -545,8 +717,16 @@ pub fn candidates(
             if let Some(p) = part {
                 s.refs.insert(p.clone());
             }
-            if s.evidence.is_none() {
-                s.evidence = ev.cloned();
+            if let Some(e) = ev {
+                if s.evidence.is_none() {
+                    s.evidence = Some(e.clone());
+                }
+                s.files.entry(e.file.clone()).or_insert_with(|| e.clone());
+            }
+            if s.definition.is_none()
+                && let Some(d) = def
+            {
+                s.definition = Some(d.to_string());
             }
         }
     };
@@ -556,18 +736,18 @@ pub fn candidates(
         }
         let ev = n.provenance.iter().flat_map(|p| p.evidence.iter()).next();
         if !n.id.is_content_hash() {
-            note(n.id.slug(), "part", Some(&n.id), ev);
+            note(n.id.slug(), "part", Some(&n.id), ev, None);
         }
         if n.name != n.id.slug() {
-            note(&n.name, "part", Some(&n.id), ev);
+            note(&n.name, "part", Some(&n.id), ev, None);
         }
         for a in n.aliases.iter().filter(|a| !a.is_content_hash()) {
-            note(a.slug(), "part", Some(&n.id), ev);
+            note(a.slug(), "part", Some(&n.id), ev, None);
         }
         // Tables, buckets and the like; `type.name` resource addresses are
         // plumbing, not the product's data.
         for m in n.members.iter().filter(|m| !m.contains('.')) {
-            note(m, "data", Some(&n.id), ev);
+            note(m, "data", Some(&n.id), ev, None);
         }
     }
     for r in records {
@@ -588,42 +768,117 @@ pub fn candidates(
                 } else {
                     "route"
                 };
-                note(&cleaned, kind, part, Some(&r.evidence));
+                note(&cleaned, kind, part, Some(&r.evidence), None);
             }
             RecordKind::Access => {
                 if let Some(v) = &r.via
                     && v.contains('.')
                 {
-                    note(v, "event", part, Some(&r.evidence));
+                    note(v, "event", part, Some(&r.evidence), None);
                 }
             }
-            RecordKind::Domain => note(&r.name, "system", part, Some(&r.evidence)),
+            RecordKind::Domain => note(&r.name, "system", part, Some(&r.evidence), None),
             RecordKind::Decision => {
                 if let Some(t) = &r.detail {
-                    note(t, "decision", part, Some(&r.evidence));
+                    note(t, "decision", part, Some(&r.evidence), None);
                 }
             }
             _ => {}
         }
     }
+    for n in &vocab.names {
+        note(
+            &n.text,
+            n.kind,
+            None,
+            Some(&n.evidence),
+            n.definition.as_deref(),
+        );
+    }
+    // Log-odds of each term's share here against its share in general use.
+    let total: f64 = seen.values().map(|s| s.count as f64).sum::<f64>().max(1.0);
+    let distinct = seen.len().max(1) as f64;
+    // Kinds that say a word is the product's own even when seen once. A
+    // lone heading or bold word is not enough: docs bold all sorts.
+    let strong = |k: &BTreeSet<&str>| {
+        ["part", "system", "definition", "decision"]
+            .iter()
+            .any(|x| k.contains(x))
+    };
     let mut out: Vec<TermCandidate> = seen
         .into_iter()
         .filter(|(t, _)| !known.contains(t))
-        .filter(|(_, s)| {
-            s.kinds.len() >= 2
-                || s.kinds.contains("system")
-                || s.kinds.contains("part")
-                || s.count >= 3
-        })
-        .map(|(term, s)| TermCandidate {
-            term,
-            refs: s.refs.into_iter().collect(),
-            seen_in: s.kinds.into_iter().collect(),
-            occurrences: s.count,
-            evidence: s.evidence,
+        .filter(|(t, _)| !packs.contains(t))
+        .filter_map(|(term, s)| {
+            let ws: Vec<&str> = term.split(' ').collect();
+            let p_bg = ws.iter().map(|w| p_background(w).ln()).sum::<f64>() / ws.len() as f64;
+            let p_here = ((s.count as f64 + 0.5) / (total + 0.5 * distinct)).ln();
+            let odds = p_here - p_bg;
+            // Used more here than in general, and seen enough to be more
+            // than a stray identifier.
+            if odds <= 0.0 || !(strong(&s.kinds) || s.count >= 2) {
+                return None;
+            }
+            let named = s.kinds.contains("part") || s.kinds.contains("system");
+            let score = odds
+                + 0.6 * (1.0 + s.files.len() as f64).ln()
+                + 0.4 * (s.kinds.len() as f64 - 1.0)
+                + if named { 1.5 } else { 0.0 }
+                + if s.kinds.contains("definition") {
+                    1.0
+                } else {
+                    0.0
+                };
+            Some(TermCandidate {
+                term,
+                refs: s.refs.into_iter().collect(),
+                seen_in: s.kinds.into_iter().collect(),
+                occurrences: s.count,
+                files: s.files.len(),
+                score: (score * 1000.0).round() / 1000.0,
+                evidence: s.evidence,
+                sources: s.files.into_values().take(5).collect(),
+                definition: s.definition,
+            })
         })
         .collect();
-    // Drop single words that only appear inside a kept two-word term.
+    // Drop a two-word term whose only project word is a candidate already
+    // ("larder frontend" adds nothing to "larder").
+    let singles: BTreeSet<String> = out
+        .iter()
+        .filter(|c| !c.term.contains(' '))
+        .map(|c| c.term.clone())
+        .collect();
+    // Names the product coined: unknown words it names parts or systems with.
+    let named: BTreeSet<String> = out
+        .iter()
+        .filter(|c| {
+            !c.term.contains(' ') && (c.seen_in.contains(&"part") || c.seen_in.contains(&"system"))
+        })
+        .map(|c| c.term.clone())
+        .collect();
+    // Platform words say where something runs, not what it is.
+    const PLATFORM: &[&str] = &[
+        "web", "api", "app", "frontend", "backend", "server", "service", "client", "worker", "db",
+        "ui", "admin", "portal", "site", "cli", "sdk", "lib", "core", "svc", "gateway", "proxy",
+        "job", "cron", "function", "lambda", "bucket", "queue", "table", "topic", "store", "cache",
+        "database", "mobile", "desktop", "ios", "android", "edge", "infra",
+    ];
+    out.retain(|c| {
+        let Some((a, b)) = c.term.split_once(' ') else {
+            return true;
+        };
+        let own: Vec<&str> = [a, b].into_iter().filter(|w| keep(w)).collect();
+        let other = if own.first() == Some(&a) { b } else { a };
+        // A coined name plus a generic word ("inkwell send") says no more
+        // than the name; a known word sharpened by another ("meal plan") does.
+        let coined = own.len() == 1 && named.contains(own[0]) && bg_rank(own[0]).is_none();
+        !(own.len() == 1
+            && singles.contains(own[0])
+            && (PLATFORM.contains(&other)
+                || (coined && stop.contains(other) || coined && bg_rank(other).is_some())))
+    });
+    // Then drop single words that only appear inside a kept two-word term.
     let pairs: Vec<(String, usize)> = out
         .iter()
         .filter(|c| c.term.contains(' '))
@@ -635,28 +890,7 @@ pub fn candidates(
                 .iter()
                 .any(|(p, n)| p.split(' ').any(|w| w == c.term) && *n >= c.occurrences)
     });
-    // Drop a two-word term whose only project word is a candidate already
-    // ("larder frontend" adds nothing to "larder").
-    let singles: BTreeSet<String> = out
-        .iter()
-        .filter(|c| !c.term.contains(' '))
-        .map(|c| c.term.clone())
-        .collect();
-    out.retain(|c| {
-        let Some((a, b)) = c.term.split_once(' ') else {
-            return true;
-        };
-        let own: Vec<&str> = [a, b].into_iter().filter(|w| keep(w)).collect();
-        !(own.len() == 1 && singles.contains(own[0]))
-    });
-    out.sort_by(|a, b| {
-        b.seen_in
-            .len()
-            .cmp(&a.seen_in.len())
-            .then(b.occurrences.cmp(&a.occurrences))
-            .then(a.term.cmp(&b.term))
-    });
-    out.truncate(MAX_CANDIDATES);
+    out.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.term.cmp(&b.term)));
     out
 }
 
@@ -735,9 +969,9 @@ mod tests {
         assert_eq!(
             got,
             [
+                r#"parcelbeam ["part"]"#,
                 r#"shipment ["data", "route"]"#,
                 r#"meal plan ["data", "route"]"#,
-                r#"parcelbeam ["part"]"#,
             ]
         );
         let known: BTreeSet<String> = ["shipment".to_string()].into();

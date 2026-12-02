@@ -72,6 +72,21 @@ pub fn questions(
     orphans: &[Orphan],
     general: &BTreeSet<String>,
 ) -> Vec<Question> {
+    let vocab = glossary::Vocab {
+        general: general.clone(),
+        ..Default::default()
+    };
+    questions_with(g, records, overlay, orphans, &vocab)
+}
+
+/// [`questions`], with the product's text for glossary candidates (E10).
+pub fn questions_with(
+    g: &Graph,
+    records: &[Record],
+    overlay: Option<&Overlay>,
+    orphans: &[Orphan],
+    vocab: &glossary::Vocab,
+) -> Vec<Question> {
     let decided = overlay.map(|o| o.decisions()).unwrap_or_default();
     let mut out: Vec<Question> = Vec::new();
 
@@ -166,7 +181,9 @@ pub fn questions(
         seen_in,
         evidence,
         ..
-    } in glossary::candidates(g, records, general, &known)
+    } in glossary::rank(g, records, vocab, &known)
+        .into_iter()
+        .take(glossary::MAX_CANDIDATES)
     {
         out.push(Question {
             key: format!("term:{}", slugify(&term)),
