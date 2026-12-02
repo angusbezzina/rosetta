@@ -18,7 +18,7 @@ export function installDom(hash = ""): JSDOM {
   // axe probes canvas for icon ligatures; jsdom has none.
   dom.window.HTMLCanvasElement.prototype.getContext = (() => null) as never;
   const g = globalThis as Record<string, unknown>;
-  for (const k of ["window", "document", "location", "history", "localStorage", "Node", "HTMLElement", "SVGElement", "Element", "KeyboardEvent", "MouseEvent", "Event"]) {
+  for (const k of ["window", "document", "location", "history", "localStorage", "Node", "HTMLElement", "SVGElement", "Element", "KeyboardEvent", "MouseEvent", "Event", "FormData", "HashChangeEvent", "requestAnimationFrame"]) {
     g[k] = (dom.window as unknown as Record<string, unknown>)[k];
   }
   return dom;

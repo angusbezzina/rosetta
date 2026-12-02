@@ -93,7 +93,7 @@ export function rows(model: Model, layout: Layout): Row[] {
 
 export class OutlineView {
   readonly el: HTMLElement;
-  private readonly model: Model;
+  private model: Model;
   private readonly store: Store;
   private readonly body: HTMLTableSectionElement;
   private rows: Row[] = [];
@@ -130,6 +130,13 @@ export class OutlineView {
     table.addEventListener("keydown", (ev) => this.key(ev));
     this.build(store.get());
     this.update(store.get(), null);
+  }
+
+  /** A live update: new rows, same open groups and focus. */
+  reload(model: Model, st: State): void {
+    this.model = model;
+    this.build(st);
+    this.update(st, null);
   }
 
   private build(st: State): void {

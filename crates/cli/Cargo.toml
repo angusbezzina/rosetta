@@ -19,6 +19,7 @@ rosetta-overlay.workspace = true
 rosetta-render.workspace = true
 rosetta-layout.workspace = true
 rosetta-serve.workspace = true
+tokio.workspace = true
 rosetta-check.workspace = true
 serde.workspace = true
 serde_json.workspace = true

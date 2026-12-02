@@ -73,7 +73,7 @@ function reducedMotion(): boolean {
 
 export class CityView implements ViewHandle {
   readonly el: HTMLElement;
-  private readonly model: Model;
+  private model: Model;
   private readonly store: Store;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly camera: THREE.PerspectiveCamera;
@@ -332,6 +332,14 @@ export class CityView implements ViewHandle {
   private fit(): void {
     const b = this.model.layout(this.store.get().proj).bounds;
     void this.controls.fitToBox(new THREE.Box3(new THREE.Vector3(b.x, 0, b.y), new THREE.Vector3(b.x + b.w, 3, b.y + b.h)), !reducedMotion());
+  }
+
+  /** A live update: rebuild on the new model, buildings slide into place. */
+  reload(model: Model, st: State): void {
+    const from = new Map(this.byId);
+    this.model = model;
+    this.build(st);
+    if (!reducedMotion()) this.morph = { from, to: this.byId, start: performance.now() };
   }
 
   /** Morph between projections: every building keeps its shape and moves. */

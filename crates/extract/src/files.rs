@@ -91,12 +91,17 @@ pub fn is_secret_path(rel: &str) -> bool {
         || name.ends_with(".secrets.yml")
 }
 
+/// Files an extractor read, recorded for incremental extraction.
+pub type Reads = std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>;
+
 /// The files of one repo, sorted, `/`-separated and relative to the root.
 #[derive(Debug, Clone, Default)]
 pub struct RepoFiles {
     root: PathBuf,
-    paths: Vec<String>,
+    paths: std::sync::Arc<Vec<String>>,
     ignore: Vec<String>,
+    /// When set, every path asked for is recorded here.
+    reads: Option<Reads>,
 }
 
 impl RepoFiles {
@@ -136,9 +141,18 @@ impl RepoFiles {
         paths.sort();
         Ok(RepoFiles {
             root: root.to_path_buf(),
-            paths,
+            paths: std::sync::Arc::new(paths),
             ignore: ignore.to_vec(),
+            reads: None,
         })
+    }
+
+    /// A copy that records every file read through it.
+    pub fn recording(&self) -> (RepoFiles, Reads) {
+        let reads = Reads::default();
+        let mut f = self.clone();
+        f.reads = Some(reads.clone());
+        (f, reads)
     }
 
     pub fn root(&self) -> &Path {
@@ -180,6 +194,11 @@ impl RepoFiles {
 
     /// Read a file, unless it holds secrets, is ignored or is too large.
     pub fn read(&self, rel: &str) -> Result<String, ReadError> {
+        if let Some(r) = &self.reads
+            && let Ok(mut set) = r.lock()
+        {
+            set.insert(rel.to_string());
+        }
         if is_secret_path(rel) {
             return Err(ReadError::Secret(rel.to_string()));
         }

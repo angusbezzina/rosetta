@@ -394,6 +394,95 @@ svg.map .part {
   transition: opacity 160ms ease;
 }
 
+svg.map .part.moving {
+  transition: transform 450ms ease, opacity 160ms ease;
+}
+
+svg.map .part.appear {
+  animation: appear 600ms ease;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.edits {
+  margin: 1rem 0;
+  border-top: 1px solid var(--region);
+  padding-top: 0.6rem;
+}
+
+.edits summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+form.edit {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.7rem 0;
+}
+
+form.edit .field {
+  display: grid;
+  gap: 0.15rem;
+  color: var(--muted);
+}
+
+form.edit textarea,
+form.edit input {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--region-stroke);
+  border-radius: 6px;
+  padding: 0.3rem 0.45rem;
+}
+
+form.edit button {
+  justify-self: start;
+}
+
+dialog.queue {
+  max-width: 40rem;
+  width: 90vw;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--region-stroke);
+  border-radius: 10px;
+}
+
+.queue-list {
+  list-style: none;
+  padding: 0;
+}
+
+.queue-item {
+  border-top: 1px solid var(--region);
+  padding: 0.6rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.queue-item p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.icon-btn.has-items {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+:root.offline .bar::after {
+  content: "offline: reconnecting";
+  color: var(--muted);
+}
+
 .part.selected .card {
   stroke: var(--accent);
   stroke-width: 0.11;
