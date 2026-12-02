@@ -18,3 +18,10 @@ for f in environments small-product; do
   cargo run --quiet -p rosetta-cli -- atlas bundle "fixtures/$f/repo" \
     | python3 -m json.tool --indent 1 > "viewer/test/$f.bundle.json"
 done
+# ATLAS.md for every fixture: the viewer's tests parse its Mermaid diagrams
+# (E11.2: they must render on GitHub).
+mkdir -p viewer/test/atlas
+for d in fixtures/*/repo fixtures/*/repos/*; do
+  name=$(echo "$d" | sed -e 's#^fixtures/##' -e 's#/repos\{0,1\}/\{0,1\}#-#' -e 's#-$##' -e 's#/#-#g')
+  cargo run --quiet -p rosetta-cli -- atlas doc "$d" > "viewer/test/atlas/$name.md"
+done

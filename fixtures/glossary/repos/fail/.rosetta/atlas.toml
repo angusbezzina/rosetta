@@ -2,4 +2,5 @@
 name = "Tally"
 
 [outputs]
+atlas = "ATLAS.md"
 glossary = "GLOSSARY.md"

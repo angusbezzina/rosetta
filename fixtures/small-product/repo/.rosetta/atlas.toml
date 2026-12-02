@@ -3,4 +3,5 @@ name = "Mealplot"
 description = "Weekly meal plans by subscription."
 
 [outputs]
+atlas = "ATLAS.md"
 tours = "docs/tours"

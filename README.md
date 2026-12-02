@@ -29,6 +29,9 @@ cargo test --workspace
 | `rosetta atlas serve [repo] [--open]` | The viewer on localhost, live as you save; edits become proposals in `.rosetta/` |
 | `rosetta atlas export [repo] [--format html\|svg\|png] [--redact]` | The 2D Map as one offline HTML file (Map + Outline), or an image |
 | `rosetta atlas bundle [repo]` | Everything the viewer draws, as JSON |
+| `rosetta atlas query <question> [--root repo]` | Ask the map: hosting, flow, blast, externals, owns, part… (JSON) |
+| `rosetta atlas doc [repo]` | ATLAS.md: the map as a document with Mermaid diagrams |
+| `rosetta mcp [repo]` | The map for agents over MCP; writes are proposals only |
 | `rosetta glossary candidates [repo]` | Project-specific terms worth a glossary entry, with where each was found |
 | `rosetta atlas diff [BASE..HEAD]` | What a change does to the map |
 | `rosetta atlas why PART "TEXT"` | Record why a part exists (agents: as proposed) |
@@ -64,6 +67,7 @@ cargo test --workspace
 - `docs/serve.md`: live serve: watcher, incremental extraction, patches, write-back, the review queue
 - `docs/layers.md`: layers (hosting, ownership, why coverage, checks, glossary, data flow), environments, tours
 - `docs/glossary.md`: the glossary: candidates, specificity scoring, publishing rules, GLOSSARY.md, enforcement
+- `docs/agents.md`: ATLAS.md, `rosetta atlas query`, the MCP server
 - `docs/truth-format.md`: ground truths for scoring extractors
 - `fixtures/`: four public fixtures with hand-written ground truths
 

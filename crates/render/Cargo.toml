@@ -10,6 +10,7 @@ rust-version.workspace = true
 [dependencies]
 rosetta-ir.workspace = true
 rosetta-layout.workspace = true
+rosetta-serve.workspace = true
 resvg = { version = "0.50", default-features = false, features = ["text", "system-fonts"] }
 
 [lints]

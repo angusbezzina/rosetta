@@ -19,6 +19,7 @@
     "esbuild": "^0.25.12",
     "jsdom": "^26.1.0",
     "json-schema-to-typescript": "^15.0.4",
+    "mermaid": "^11.17.2",
     "typescript": "^5.9.3"
   },
   "dependencies": {

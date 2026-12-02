@@ -8,7 +8,7 @@ use rosetta_ir::{Diagnostic, Graph};
 use rosetta_layout::Layouts;
 use rosetta_overlay::Overlay;
 use rosetta_overlay::relink::Reviewed;
-use rosetta_overlay::schema::{Author, DecisionState, Status, ViewMode};
+pub use rosetta_overlay::schema::{Author, DecisionState, Status, ViewMode};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

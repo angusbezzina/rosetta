@@ -22,6 +22,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Serve the map to agents over the Model Context Protocol (stdio).
+    /// Read tools answer questions; write tools only create proposals.
+    Mcp {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
     /// Project-specific vocabulary (E10).
     Glossary {
         #[command(subcommand)]
@@ -183,6 +189,19 @@ enum AtlasCmd {
         #[arg(long)]
         open: bool,
     },
+    /// Ask the map a question; answers are JSON. Questions: part, hosting,
+    /// callers, calls, blast, owner, owns, flow, externals, search, tours.
+    Query {
+        #[command(subcommand)]
+        question: QueryCmd,
+        #[arg(long, global = true, default_value = ".")]
+        root: PathBuf,
+    },
+    /// Print ATLAS.md: the map as a document, with Mermaid diagrams.
+    Doc {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+    },
     /// Print the viewer's bundle (graph, layouts, reasons, glossary) as JSON.
     Bundle {
         #[arg(default_value = ".")]
@@ -271,6 +290,41 @@ enum AtlasCmd {
         #[arg(long, default_value = ".")]
         root: PathBuf,
     },
+}
+
+#[derive(Subcommand)]
+enum QueryCmd {
+    /// What a part is: kind, domain, owners, hosting, reasons, connections.
+    Part { part: String },
+    /// Where a part is hosted, and why.
+    Hosting { part: String },
+    /// What calls a part.
+    Callers { part: String },
+    /// What a part calls.
+    Calls { part: String },
+    /// What breaks if a part fails (or, with --down, what it depends on).
+    Blast {
+        part: String,
+        #[arg(long)]
+        down: bool,
+        #[arg(long, default_value_t = 3)]
+        hops: usize,
+    },
+    /// Who owns a part.
+    Owner { part: String },
+    /// What a team owns.
+    Owns { team: String },
+    /// What happens at a step: the tour about it, else what a part sets off.
+    Flow { subject: String },
+    /// External services; --data: those receiving data from parts that hold it.
+    Externals {
+        #[arg(long)]
+        data: bool,
+    },
+    /// Parts matching a name, ID or alias.
+    Search { text: String },
+    /// The guided tours.
+    Tours,
 }
 
 #[derive(Subcommand)]
@@ -778,6 +832,12 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 ExitCode::from(1)
             })
         }
+        Command::Mcp { root } => {
+            let m = rosetta_serve::mcp::Mcp::open(&root, &today())
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            m.run()?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Glossary { command } => match command {
             GlossaryCmd::Candidates {
                 root,
@@ -888,6 +948,34 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Atlas { command } => match command {
             AtlasCmd::Build { root, check } => atlas::build(&root, check),
             AtlasCmd::Bundle { root } => atlas::bundle_cmd(&root),
+            AtlasCmd::Doc { root } => atlas::doc_cmd(&root),
+            AtlasCmd::Query { question, root } => {
+                use rosetta_serve::query::Ask;
+                let ask = match question {
+                    QueryCmd::Part { part } => Ask::Part(part),
+                    QueryCmd::Hosting { part } => Ask::Hosting(part),
+                    QueryCmd::Callers { part } => Ask::Callers(part),
+                    QueryCmd::Calls { part } => Ask::Calls(part),
+                    QueryCmd::Blast { part, down, hops } => Ask::Blast { part, down, hops },
+                    QueryCmd::Owner { part } => Ask::Owner(part),
+                    QueryCmd::Owns { team } => Ask::Owns(team),
+                    QueryCmd::Flow { subject } => Ask::Flow(subject),
+                    QueryCmd::Externals { data } => Ask::Externals { data },
+                    QueryCmd::Search { text } => Ask::Search(text),
+                    QueryCmd::Tours => Ask::Tours,
+                };
+                let b = atlas::make_bundle(&root, false, false)?;
+                match rosetta_serve::query::Atlas::new(&b).answer(&ask) {
+                    Ok(v) => {
+                        println!("{}", serde_json::to_string_pretty(&v)?);
+                        Ok(ExitCode::SUCCESS)
+                    }
+                    Err(e) => {
+                        eprintln!("{e}");
+                        Ok(ExitCode::from(1))
+                    }
+                }
+            }
             AtlasCmd::Serve {
                 root,
                 port,
