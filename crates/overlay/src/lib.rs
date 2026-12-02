@@ -245,6 +245,25 @@ fn validate_atlas(a: &Loaded<AtlasFile>, diags: &mut Vec<Diagnostic>) {
             ));
         }
     }
+    let l = &a.value.layout;
+    for o in &l.order {
+        if rosetta_ir::slugify(o.get_ref()) != *o.get_ref() {
+            diags.push(a.diag(
+                Some(o.span()),
+                format!("`{}` is not a domain id", o.get_ref()),
+            ));
+        }
+    }
+    let mut pinned = BTreeSet::new();
+    for p in &l.pins {
+        check_id(a, &p.part, diags);
+        if !pinned.insert(p.part.get_ref().as_str()) {
+            diags.push(a.diag(
+                Some(p.part.span()),
+                format!("`{}` is pinned twice", p.part.get_ref()),
+            ));
+        }
+    }
     let mut ids = BTreeSet::new();
     for b in &a.value.boundaries {
         check_slug(a, &b.id, "boundary id", diags);
@@ -454,6 +473,9 @@ impl Overlay {
         let a = &self.atlas;
         for h in &a.value.view.hidden {
             push(&a.path, &a.source, h);
+        }
+        for p in &a.value.layout.pins {
+            push(&a.path, &a.source, &p.part);
         }
         for b in &a.value.boundaries {
             for s in std::iter::once(&b.from)

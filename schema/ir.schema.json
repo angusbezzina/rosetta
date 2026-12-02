@@ -122,6 +122,13 @@
       "description": "Where parts run: a provider, account or region, and stage.",
       "type": "object",
       "properties": {
+        "account": {
+          "description": "Account, project or subscription within the provider.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "description": "An `env:` ID, such as `env:gcp-staging`.",
           "$ref": "#/$defs/Id"

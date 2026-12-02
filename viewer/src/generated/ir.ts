@@ -98,6 +98,10 @@ export interface Evidence {
  */
 export interface Environment {
   /**
+   * Account, project or subscription within the provider.
+   */
+  account?: string | null;
+  /**
    * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
    */
   id: string;

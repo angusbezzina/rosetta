@@ -70,6 +70,13 @@ kinds = ["reads", "writes"]     # default: calls, publishes, consumes, reads, wr
 
 [outputs]                       # files `rosetta atlas build` writes and `check` compares
 mermaid = "docs/atlas.mmd"
+
+[layout]                        # where things go on the map (docs/layout.md)
+order = ["checkout", "catalog"] # district order when laid out afresh; others follow by id
+
+[[layout.pin]]                  # a part pinned to a lot in its district
+part = "svc:checkout-api"
+at = [0, 0]                     # [column, row] from the district's north-west corner
 ```
 
 ## `domains/<id>.toml`
@@ -163,6 +170,12 @@ A key may be answered once. An `alias` answer needs a `value`.
 Written by `rosetta atlas build`; never edited by hand (a hand edit breaks
 its digest and fails the check). The committed shape of the map: see
 [atlas-lock.md](atlas-lock.md) and [governance.md](governance.md).
+
+## `layout.lock`
+
+Written by `rosetta atlas build`; never edited by hand. Where every
+district and part sits on the map, so the map stays put from build to
+build: see [layout.md](layout.md). Delete it to lay the map out afresh.
 
 ## `parts.lock.toml`
 

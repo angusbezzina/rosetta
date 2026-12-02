@@ -17,6 +17,7 @@ rosetta-extract.workspace = true
 rosetta-link.workspace = true
 rosetta-overlay.workspace = true
 rosetta-render.workspace = true
+rosetta-layout.workspace = true
 rosetta-check.workspace = true
 serde.workspace = true
 serde_json.workspace = true

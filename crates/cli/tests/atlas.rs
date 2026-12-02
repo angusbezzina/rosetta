@@ -612,3 +612,82 @@ fn drifted_fixture_reports_drift() {
     let md = stdout(&o);
     assert!(md.contains("`unmapped`") && md.contains("`shape`"), "{md}");
 }
+
+// ── Layout (E5) ─────────────────────────────────────────────────────────────
+
+#[test]
+fn layout_lock_keeps_parts_in_place_and_is_checked() {
+    let t = product();
+    let d = dir(&t);
+    let lock = std::fs::read_to_string(d.join(".rosetta/layout.lock")).unwrap();
+    assert!(lock.contains("\"svc:shop-api\" = ["), "{lock}");
+
+    // A new service: every existing line of the lock stays as it was.
+    write(
+        &d,
+        "worker/package.json",
+        r#"{"name":"shop-worker","version":"1.0.0"}"#,
+    );
+    write(&d, "worker/Dockerfile", "FROM node:22\n");
+    let o = rosetta(&d, &["atlas", "build"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let after = std::fs::read_to_string(d.join(".rosetta/layout.lock")).unwrap();
+    for line in lock.lines().filter(|l| l.starts_with("\"svc:shop-api\"")) {
+        assert!(after.contains(line), "{line} moved:\n{after}");
+    }
+    let (ok, err) = check(&d, &[]);
+    assert!(ok, "{err}");
+
+    // A hand edit is caught.
+    let edited = after.replacen("\"svc:shop-api\" = [", "\"svc:shop-api\" = [9", 1);
+    std::fs::write(d.join(".rosetta/layout.lock"), edited).unwrap();
+    let (ok, err) = check(&d, &[]);
+    assert!(
+        !ok && err.contains("layout.lock: error[generated]"),
+        "{err}"
+    );
+
+    // Pins come from atlas.toml.
+    std::fs::write(d.join(".rosetta/layout.lock"), &after).unwrap();
+    append(
+        &d,
+        ".rosetta/atlas.toml",
+        "\n[[layout.pin]]\npart = \"svc:shop-api\"\nat = [0, 2]\n",
+    );
+    let o = rosetta(&d, &["atlas", "layout", "--projection", "logical"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let l: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    let api = l["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "svc:shop-api")
+        .unwrap();
+    assert_eq!(api["pinned"], true, "{api}");
+    let district = l["regions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == api["region"])
+        .unwrap();
+    assert_eq!(
+        api["rect"]["y"].as_i64().unwrap() - district["rect"]["y"].as_i64().unwrap(),
+        2
+    );
+}
+
+#[test]
+fn layout_command_prints_both_projections() {
+    let t = product();
+    let d = dir(&t);
+    let o = rosetta(&d, &["atlas", "layout"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let l: serde_json::Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(l["logical"]["projection"], "logical");
+    assert_eq!(l["deployment"]["projection"], "deployment");
+    let regions = l["deployment"]["regions"].as_array().unwrap();
+    assert!(
+        regions.iter().any(|r| r["id"] == "region:fly/~any/iad"),
+        "{regions:?}"
+    );
+}

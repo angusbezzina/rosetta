@@ -75,6 +75,8 @@ pub struct EnvShape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage: Option<String>,
@@ -186,6 +188,7 @@ impl Shape {
                     e.id.to_string(),
                     EnvShape {
                         provider: e.provider.clone(),
+                        account: e.account.clone(),
                         region: e.region.clone(),
                         stage: e.stage.clone(),
                     },
@@ -326,6 +329,7 @@ fn inline<T: Serialize>(v: &T) -> String {
         "stub",
         "confidence",
         "provider",
+        "account",
         "region",
         "stage",
     ];

@@ -48,9 +48,61 @@ fn extract(root: &Path) -> Result<Graph> {
     Ok(rosetta_extract::extract_repo(root, None, &[])?.graph)
 }
 
+/// Committed map positions, next to `atlas.lock`.
+pub const LAYOUT_LOCK: &str = "layout.lock";
+
+/// What the overlay says about layout: district order, pins, hidden parts.
+pub fn layout_options(overlay: Option<&Overlay>) -> rosetta_layout::Options {
+    let Some(o) = overlay else {
+        return Default::default();
+    };
+    let a = &o.atlas.value;
+    rosetta_layout::Options {
+        order: a.layout.order.iter().map(|s| s.get_ref().clone()).collect(),
+        pins: a
+            .layout
+            .pins
+            .iter()
+            .filter_map(|p| {
+                Some(rosetta_layout::Pin {
+                    part: rosetta_ir::Id::parse(p.part.get_ref()).ok()?,
+                    at: (i32::try_from(p.at[0]).ok()?, i32::try_from(p.at[1]).ok()?),
+                })
+            })
+            .collect(),
+        hidden: a
+            .view
+            .hidden
+            .iter()
+            .filter_map(|h| rosetta_ir::Id::parse(h.get_ref()).ok())
+            .collect(),
+    }
+}
+
+/// The committed layout lock, if there is a readable one.
+pub fn read_layout_lock(root: &Path) -> Option<rosetta_layout::LayoutLock> {
+    let path = overlay_dir(root).join(LAYOUT_LOCK);
+    let src = std::fs::read_to_string(&path).ok()?;
+    match rosetta_layout::LayoutLock::parse(&src) {
+        Ok(l) => Some(l),
+        Err(e) => {
+            eprintln!("{}: {e}; laying the map out afresh", path.display());
+            None
+        }
+    }
+}
+
 /// Generated outputs besides the lock, with their expected content.
 fn outputs(root: &Path, overlay: Option<&Overlay>, g: &Graph) -> Vec<Generated> {
     let mut out = Vec::new();
+    if overlay.is_some() {
+        let o = layout_options(overlay);
+        let l = rosetta_layout::logical(g, &o, read_layout_lock(root).as_ref());
+        out.push(Generated {
+            path: overlay_dir(root).join(LAYOUT_LOCK),
+            expected: rosetta_layout::LayoutLock::of(&l).to_toml(),
+        });
+    }
     if let Some(p) = overlay.and_then(|o| o.atlas.value.outputs.mermaid.as_deref()) {
         out.push(Generated {
             path: root.join(p),
@@ -180,6 +232,15 @@ pub fn build(root: &Path, check_only: bool) -> Result<ExitCode> {
         overlay
     };
     let shape = Shape::of(&g);
+    for w in &rosetta_layout::logical(
+        &g,
+        &layout_options(Some(&overlay)),
+        read_layout_lock(root).as_ref(),
+    )
+    .warnings
+    {
+        eprintln!("layout: {w}");
+    }
     let mut files = vec![Generated {
         path: dir.join(LOCK_FILE),
         expected: shape.to_lock(),
@@ -264,7 +325,12 @@ pub fn check_cmd(
         }
         None => None,
     };
-    let outs = outputs(root, loaded.as_ref().and_then(|r| r.as_ref().ok()), &g);
+    let mut outs = outputs(root, loaded.as_ref().and_then(|r| r.as_ref().ok()), &g);
+    // While the shape itself is out of date the shape rules already say
+    // "rebuild"; the layout lock follows the shape, so say it once.
+    if lock.as_deref() != Some(Shape::of(&g).to_lock().as_str()) {
+        outs.retain(|o| !o.path.ends_with(LAYOUT_LOCK));
+    }
     let reviewed = rosetta_overlay::relink::read_reviewed(&dir);
     let today = crate::today();
     let findings = rules::check(&Input {
@@ -604,6 +670,37 @@ pub fn init_cmd(
         guide.display()
     );
     Ok(code)
+}
+
+// ── rosetta atlas layout ────────────────────────────────────────────────────
+
+/// Print the map's coordinates as JSON: both projections, or one.
+pub fn layout_cmd(
+    root: &Path,
+    projection: Option<rosetta_layout::Projection>,
+    fresh: bool,
+) -> Result<ExitCode> {
+    let overlay = match load_overlay(root) {
+        Some(Err(diags)) => return Ok(crate::report(&diags)),
+        Some(Ok(o)) => Some(o),
+        None => None,
+    };
+    let g = extract(root)?;
+    let o = layout_options(overlay.as_ref());
+    let lock = if fresh { None } else { read_layout_lock(root) };
+    let logical = || rosetta_layout::logical(&g, &o, lock.as_ref());
+    let json = match projection {
+        None => serde_json::to_string(&rosetta_layout::Layouts {
+            logical: logical(),
+            deployment: rosetta_layout::deployment(&g, &o),
+        })?,
+        Some(rosetta_layout::Projection::Logical) => logical().to_json(),
+        Some(rosetta_layout::Projection::Deployment) => {
+            rosetta_layout::deployment(&g, &o).to_json()
+        }
+    };
+    println!("{json}");
+    Ok(ExitCode::SUCCESS)
 }
 
 #[cfg(test)]

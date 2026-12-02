@@ -39,6 +39,32 @@ pub struct AtlasFile {
     /// Files `rosetta atlas build` writes besides `atlas.lock`.
     #[serde(default)]
     pub outputs: Outputs,
+    /// Where things go on the map (see `docs/layout.md`).
+    #[serde(default)]
+    pub layout: LayoutPrefs,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LayoutPrefs {
+    /// District order when the map is laid out afresh, by domain id.
+    /// Unlisted domains follow by id. A committed `layout.lock` wins.
+    #[serde(default)]
+    #[schemars(with = "Vec<String>")]
+    pub order: Vec<S<String>>,
+    /// Parts pinned to a lot in their district.
+    #[serde(default, rename = "pin")]
+    pub pins: Vec<LayoutPin>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LayoutPin {
+    /// The part's ID.
+    #[schemars(with = "String")]
+    pub part: S<String>,
+    /// `[column, row]` from the district's north-west corner, in lots.
+    pub at: [u32; 2],
 }
 
 fn one() -> u32 {

@@ -164,6 +164,17 @@ enum AtlasCmd {
         #[arg(long)]
         check: bool,
     },
+    /// Print the map's coordinates (both projections) as JSON.
+    Layout {
+        #[arg(default_value = ".")]
+        root: PathBuf,
+        /// Only this projection.
+        #[arg(long, value_enum)]
+        projection: Option<ProjectionArg>,
+        /// Ignore `.rosetta/layout.lock` and lay the map out afresh.
+        #[arg(long)]
+        fresh: bool,
+    },
     /// What a change does to the map: `BASE..HEAD`, or `BASE` against the
     /// working tree (default `HEAD`).
     Diff {
@@ -263,12 +274,19 @@ enum TruthCommand {
 #[derive(Clone, Copy, ValueEnum)]
 enum SchemaKind {
     Ir,
+    Layout,
     Truth,
     Atlas,
     Domain,
     Tour,
     Glossary,
     Triage,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum ProjectionArg {
+    Logical,
+    Deployment,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -436,6 +454,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             let schemas = rosetta_overlay::json_schemas();
             let out = match which {
                 SchemaKind::Ir => rosetta_ir::json_schema(),
+                SchemaKind::Layout => rosetta_layout::json_schema(),
                 SchemaKind::Truth => rosetta_check::truth_json_schema(),
                 SchemaKind::Atlas => schemas[0].1.clone(),
                 SchemaKind::Domain => schemas[1].1.clone(),
@@ -727,6 +746,18 @@ fn run(cli: Cli) -> Result<ExitCode> {
         } => atlas::init_cmd(&root, owner, product, no_github),
         Command::Atlas { command } => match command {
             AtlasCmd::Build { root, check } => atlas::build(&root, check),
+            AtlasCmd::Layout {
+                root,
+                projection,
+                fresh,
+            } => atlas::layout_cmd(
+                &root,
+                projection.map(|p| match p {
+                    ProjectionArg::Logical => rosetta_layout::Projection::Logical,
+                    ProjectionArg::Deployment => rosetta_layout::Projection::Deployment,
+                }),
+                fresh,
+            ),
             AtlasCmd::Diff {
                 range,
                 root,

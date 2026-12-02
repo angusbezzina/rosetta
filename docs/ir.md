@@ -13,7 +13,7 @@ renderers and the viewer. It lives in `crates/ir`; its JSON Schema is
   "schema": 2,
   "nodes": [ { "id": "svc:portal", "kind": "service", "name": "Portal", "provenance": [ ... ] } ],
   "edges": [ { "from": "ext:stripe", "to": "svc:portal", "kind": "calls", "label": "webhook" } ],
-  "environments": [ { "id": "env:gcp-staging", "name": "GCP staging", "provider": "gcp", "stage": "staging" } ]
+  "environments": [ { "id": "env:gcp-staging", "name": "GCP staging", "provider": "gcp", "account": "acme-staging", "region": "europe-west1", "stage": "staging" } ]
 }
 ```
 

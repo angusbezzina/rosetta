@@ -43,7 +43,8 @@ rosetta atlas build [ROOT] [--check]
 ```
 
 Extracts ROOT, follows renamed parts in the overlay (`relink`), and writes
-`.rosetta/atlas.lock`, `.rosetta/parts.lock.toml` and any `[outputs]`
+`.rosetta/atlas.lock`, `.rosetta/parts.lock.toml`, `.rosetta/layout.lock`
+(where everything sits on the map: [layout.md](layout.md)) and any `[outputs]`
 (`mermaid = "docs/atlas.mmd"`). It prints the shape's digest. With
 `--check` it writes nothing and exits 1 if anything would change: CI
 regenerates and compares (E4.1). Every fixture is extracted repeatedly,

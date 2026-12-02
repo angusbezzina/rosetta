@@ -68,6 +68,7 @@ fn sample() -> Graph {
             id: id("env:gcp-staging"),
             name: "GCP staging".into(),
             provider: Some("gcp".into()),
+            account: Some("acme-staging".into()),
             region: Some("europe-west1".into()),
             stage: Some("staging".into()),
             provenance: vec![],

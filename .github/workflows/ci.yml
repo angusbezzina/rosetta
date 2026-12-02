@@ -69,6 +69,9 @@ jobs:
       - run: cargo build --release --locked --target ${{ matrix.target }} -p rosetta-cli
       - name: Smoke test
         run: ./target/${{ matrix.target }}/release/rosetta --version
+      - name: Layout performance budget (100k parts < 1s)
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo test --release --locked --target ${{ matrix.target }} -p rosetta-layout --test perf -- --ignored --nocapture
       - uses: actions/upload-artifact@v4
         with:
           name: rosetta-${{ matrix.target }}
