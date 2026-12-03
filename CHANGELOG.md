@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 (unreleased)
+## v0.1.0 (2026-12-02)
 
 The first release of Rosetta Atlas: a living, system-first map of how a
 product works.
