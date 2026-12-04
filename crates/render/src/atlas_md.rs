@@ -122,13 +122,18 @@ impl<'a> Doc<'a> {
             .iter()
             .map(|e| (e.id.as_str(), e))
             .collect();
-        let mut out: Vec<String> = self
+        // Where it runs first, then where it is released.
+        let mut on: Vec<&&rosetta_ir::Environment> = self
             .b
             .graph
             .edges
             .iter()
             .filter(|e| e.kind == EdgeKind::RunsOn && e.from.as_str() == id)
             .filter_map(|e| envs.get(e.to.as_str()))
+            .collect();
+        on.sort_by_key(|e| (e.is_channel(), e.name.as_str(), e.region.as_deref()));
+        let mut out: Vec<String> = on
+            .into_iter()
             .map(|e| {
                 [Some(e.name.as_str()), e.region.as_deref()]
                     .into_iter()
@@ -137,7 +142,6 @@ impl<'a> Doc<'a> {
                     .join(", ")
             })
             .collect();
-        out.sort();
         out.dedup();
         out
     }

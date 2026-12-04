@@ -166,6 +166,7 @@ impl Fragment {
                     account: None,
                     region: None,
                     stage: None,
+                    axis: None,
                     provenance: Vec::new(),
                 });
                 self.graph.environments.len() - 1

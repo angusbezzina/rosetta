@@ -189,7 +189,7 @@ impl<'a> Atlas<'a> {
             .filter(|e| e.kind == EdgeKind::RunsOn)
             .filter_map(|e| envs.get(e.to.as_str()))
             .map(|e| {
-                json!({"env": e.id, "name": e.name, "provider": e.provider, "account": e.account, "region": e.region, "stage": e.stage})
+                json!({"env": e.id, "name": e.name, "provider": e.provider, "account": e.account, "region": e.region, "stage": e.stage, "axis": e.axis})
             })
             .collect()
     }
@@ -358,8 +358,13 @@ impl<'a> Atlas<'a> {
                     format!("No environment is recorded for {}.", n.name)
                 } else {
                     format!(
-                        "{} runs on {}.",
+                        "{} {} {}.",
                         n.name,
+                        if hosts.iter().all(|h| h["axis"] == "channel") {
+                            "is released on"
+                        } else {
+                            "runs on"
+                        },
                         hosts
                             .iter()
                             .map(|h| h["name"].as_str().unwrap_or("?").to_string())

@@ -93,7 +93,7 @@ export const INFO_LAYERS: readonly InfoLayer[] = [
     legend: (m) => [...providers(m).map((p) => ({ colour: categoryColour(p, providers(m)), text: p })), { text: "Untinted: no hosting found" }],
     mark: (m, id) => {
       const p = providerOf(m, id);
-      return p ? { tint: categoryColour(p, providers(m)), title: `runs on ${p}` } : null;
+      return p ? { tint: categoryColour(p, providers(m)), title: `runs on or released through ${p}` } : null;
     },
     text: (m, id) => m.hosts(id).map((e) => [e.provider, e.stage, e.region].filter(Boolean).join(" ")).join(", "),
   },

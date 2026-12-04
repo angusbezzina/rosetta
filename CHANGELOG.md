@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.1.1 (2026-12-04)
+
+- **Products nothing hosts are mapped.** A CLI, a GitHub Action, a web,
+  desktop or mobile app, a browser extension, a published library, a data
+  pipeline or a set of notebooks is a part even when no infrastructure
+  deploys it. Before, such a repo produced an empty map.
+- **Release channels.** GitHub Releases, crates.io, npm, PyPI, Homebrew,
+  app stores and others appear as where a part is released, read from CI
+  release steps.
+- A web app built into another part (Vite `outDir`) is drawn as served by it.
+- `rosetta check` warns when the map is empty (`empty` rule), and
+  `rosetta init` says so.
+
 ## v0.1.0 (2026-12-02)
 
 The first release of Rosetta Atlas: a living, system-first map of how a

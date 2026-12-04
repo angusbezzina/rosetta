@@ -18,6 +18,7 @@
 | `agent-approved` | error | agent-written content is `accepted` without a human `approved_by` (D7) |
 | `glossary` | error | a part's name or curated copy (whys, decisions, hosting reasons, tours, definitions, agent output included) uses a word the glossary says to `avoid` (E10.5) |
 | `unanchored` | warn | an accepted term names no part (`refs`), so GLOSSARY.md leaves it out (E10.3) |
+| `empty` | warn | the map has no parts of the product on it: nothing hosted, released or with an entry point (E14.4) |
 
 Severities are set per rule in `atlas.toml` (`[check.severity]`, each
 `error`, `warn` or `off`). `new-external` and `hosting-moved` compare

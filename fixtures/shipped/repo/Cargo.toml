@@ -1,0 +1,8 @@
+[package]
+name = "burnish"
+version = "0.3.0"
+edition = "2021"
+description = "Lints a repository's changelog and release notes"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }

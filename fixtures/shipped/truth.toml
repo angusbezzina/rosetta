@@ -1,0 +1,77 @@
+# Ground truth for the shipped fixture (Burnish).
+# Nothing here is hosted: every part is released, published or run by the
+# person who installed it. Level: one part per thing people install or run.
+
+[meta]
+repo = "fixtures/shipped"
+grouping = "one part per installable or runnable unit; the GitHub Action is the CLI run in CI, so it folds into the CLI"
+
+# ── Actors ─────────────────────────────────────────────────────────────────
+[[node]]
+id = "user"
+kind = "actor"
+conf = "seen"
+note = "a developer running the CLI, the dashboard or the mobile app"
+
+# ── Parts ──────────────────────────────────────────────────────────────────
+[[node]]
+id = "burnish"
+kind = "entry"
+path = ""
+conf = "seen"
+note = "Rust CLI (clap); released as binaries on GitHub Releases and to crates.io; action.yml wraps it as a GitHub Action"
+aliases = ["cli", "burnish-cli"]
+
+[[node]]
+id = "burnish-dashboard"
+kind = "frontend"
+path = "web"
+conf = "seen"
+note = "Vite app; its build lands in assets/dashboard and is embedded in the binary, which serves it"
+aliases = ["dashboard", "web"]
+
+[[node]]
+id = "burnish-sdk"
+kind = "package"
+path = "sdk"
+conf = "seen"
+note = "JavaScript library published to npm"
+aliases = ["sdk"]
+
+[[node]]
+id = "burnish-metrics"
+kind = "worker"
+path = "warehouse"
+conf = "seen"
+note = "dbt project: a pipeline someone runs, not a service"
+aliases = ["warehouse", "metrics", "burnish_metrics"]
+
+[[node]]
+id = "burnish-mobile"
+kind = "frontend"
+path = "mobile"
+conf = "seen"
+note = "Expo app submitted to the app stores"
+aliases = ["mobile"]
+
+# ── Connections ────────────────────────────────────────────────────────────
+[[edge]]
+from = "user"
+to = "burnish"
+kind = "calls"
+
+[[edge]]
+from = "user"
+to = "burnish-dashboard"
+kind = "calls"
+
+[[edge]]
+from = "user"
+to = "burnish-mobile"
+kind = "calls"
+
+[[edge]]
+from = "burnish-dashboard"
+to = "burnish"
+kind = "calls"
+note = "the binary serves the dashboard and answers its /api calls"

@@ -318,6 +318,16 @@
         "line": 1
        }
       ]
+     },
+     {
+      "source": "declared",
+      "by": "products",
+      "evidence": [
+       {
+        "file": "src/catalog/Dockerfile",
+        "line": 1
+       }
+      ]
      }
     ],
     "attrs": {
@@ -329,6 +339,7 @@
      "ports": "9090",
      "replicas": "2",
      "secret_keys": "DATABASE_URL",
+     "ships_as": "binary",
      "technologies": "PostgreSQL,gRPC"
     }
    },
@@ -382,6 +393,16 @@
         "line": 1
        }
       ]
+     },
+     {
+      "source": "declared",
+      "by": "products",
+      "evidence": [
+       {
+        "file": "src/checkout/Dockerfile",
+        "line": 1
+       }
+      ]
      }
     ],
     "attrs": {
@@ -394,6 +415,7 @@
      "ports": "9090",
      "replicas": "2",
      "secret_keys": "DATABASE_URL",
+     "ships_as": "binary",
      "technologies": "NATS,PostgreSQL,gRPC"
     }
    },

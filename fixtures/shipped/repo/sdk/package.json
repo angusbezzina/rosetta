@@ -1,0 +1,7 @@
+{
+  "name": "burnish-sdk",
+  "version": "0.3.0",
+  "description": "Read burnish reports from JavaScript",
+  "main": "src/index.js",
+  "dependencies": {}
+}

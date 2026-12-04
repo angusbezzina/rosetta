@@ -367,12 +367,23 @@
         "line": 3
        }
       ]
+     },
+     {
+      "source": "declared",
+      "by": "products",
+      "evidence": [
+       {
+        "file": "package.json",
+        "line": 1
+       }
+      ]
      }
     ],
     "attrs": {
      "domain_from": "overlay",
      "framework": "nextjs",
-     "regions": "iad1"
+     "regions": "iad1",
+     "ships_as": "app"
     }
    },
    {

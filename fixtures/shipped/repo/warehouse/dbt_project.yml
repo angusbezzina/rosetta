@@ -1,0 +1,4 @@
+name: 'burnish_metrics'
+version: '1.0.0'
+profile: 'warehouse'
+model-paths: ["models"]

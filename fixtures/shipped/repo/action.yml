@@ -1,0 +1,7 @@
+name: Burnish
+description: Lint the changelog on every pull request
+runs:
+  using: composite
+  steps:
+    - run: burnish lint CHANGELOG.md
+      shell: bash

@@ -87,6 +87,7 @@ pub const CHECK_RULES: &[&str] = &[
     "agent-approved",
     "glossary",
     "unanchored",
+    "empty",
 ];
 
 #[derive(

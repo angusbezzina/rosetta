@@ -687,6 +687,9 @@ pub fn init_cmd(
     }
 
     let code = build(root, false)?;
+    if let Some(why) = rules::empty_map(&g) {
+        eprintln!("warning: {why}.");
+    }
     eprintln!(
         "atlas ready. Commit .rosetta/ (and .github/), then follow {} to make `rosetta check` required.",
         guide.display()

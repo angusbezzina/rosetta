@@ -77,12 +77,13 @@ export class Model {
     return this.bundle.domains.find((d) => d.id === id)?.name ?? id;
   }
 
-  /** Environments a part runs on. */
+  /** Environments a part runs on, then the channels it is released on. */
   hosts(id: string): Environment[] {
-    return (this.out.get(id) ?? [])
+    const on = (this.out.get(id) ?? [])
       .filter((e) => e.kind === "runs_on")
       .map((e) => this.envs.get(e.to))
       .filter((e): e is Environment => e !== undefined);
+    return [...on.filter((e) => e.axis !== "channel"), ...on.filter((e) => e.axis === "channel")];
   }
 
   /** Flow edges into or out of a part. */

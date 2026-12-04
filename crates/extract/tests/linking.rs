@@ -66,7 +66,12 @@ fn check(name: &str, g: &Graph, s: &eval::Score) {
 
 #[test]
 fn single_repo_fixtures_link_into_their_truth() {
-    for f in ["small-product", "terraform-heavy", "microservices"] {
+    for f in [
+        "small-product",
+        "terraform-heavy",
+        "microservices",
+        "shipped",
+    ] {
         let dir = common::fixtures().join(f);
         let x = extract_repo(&dir.join("repo"), None, &[]).unwrap();
         let s = score(&dir.join("truth.toml"), &x.graph, true);
@@ -185,4 +190,36 @@ fn a_deploy_job_joins_the_service_to_the_code_it_builds() {
         x.records.iter().any(|r| r.name == "deploy-build"),
         "the join is recorded"
     );
+}
+
+/// E14: a product nothing hosts still has parts, and says where each is
+/// released.
+#[test]
+fn shipped_parts_name_their_release_channels() {
+    let dir = common::fixtures().join("shipped");
+    let x = extract_repo(&dir.join("repo"), None, &[]).unwrap();
+    let released: Vec<String> = x
+        .graph
+        .edges
+        .iter()
+        .filter(|e| e.kind == rosetta_ir::EdgeKind::RunsOn)
+        .map(|e| format!("{} -> {}", e.from, e.to))
+        .collect();
+    assert_eq!(
+        released,
+        [
+            "pkg:burnish-sdk -> env:npm",
+            "svc:burnish -> env:crates-io",
+            "svc:burnish -> env:github-releases",
+            "svc:burnish-mobile -> env:app-stores",
+        ]
+    );
+    assert!(x.graph.environments.iter().all(|e| e.is_channel()));
+    let served = x
+        .graph
+        .edges
+        .iter()
+        .find(|e| e.from.as_str() == "svc:burnish-dashboard" && e.to.as_str() == "svc:burnish")
+        .expect("the dashboard is served by the CLI");
+    assert_eq!(served.label.as_deref(), Some("served by"));
 }
