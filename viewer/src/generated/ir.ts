@@ -94,13 +94,20 @@ export interface Evidence {
   repo?: string | null;
 }
 /**
- * Where parts run: a provider, account or region, and stage.
+ * Where parts run or are released: a provider, account or region, and
+ * stage; or a release channel.
  */
 export interface Environment {
   /**
    * Account, project or subscription within the provider.
    */
   account?: string | null;
+  /**
+   * What kind of destination this is. Absent means a place parts run
+   * (a hosting stage); `channel` means a place they are released to: a
+   * package registry, a releases page, an app store.
+   */
+  axis?: string | null;
   /**
    * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
    */

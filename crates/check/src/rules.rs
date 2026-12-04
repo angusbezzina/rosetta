@@ -66,7 +66,7 @@ const DEPLOYERS: &[&str] = &["terraform", "compose", "kubernetes", "platform"];
 
 pub fn default_severity(rule: &str) -> Severity {
     match rule {
-        "shape" | "stale" | "proposed" | "unanchored" => Severity::Warn,
+        "shape" | "stale" | "proposed" | "unanchored" | "empty" => Severity::Warn,
         _ => Severity::Error,
     }
 }
@@ -143,6 +143,24 @@ impl Out {
     }
 }
 
+/// Why the map is empty, when no part of the product is on it. Actors and
+/// third-party services alone do not make a map.
+pub fn empty_map(g: &Graph) -> Option<String> {
+    use rosetta_ir::Family;
+    let own = |n: &&rosetta_ir::Node| {
+        !n.stub && matches!(n.id.family(), Family::Svc | Family::Store | Family::Pkg)
+    };
+    if g.nodes.iter().any(|n| own(&n)) {
+        return None;
+    }
+    Some(
+        "the map has no parts: Rosetta found nothing here that is hosted, released or has an \
+         entry point (a Dockerfile, infrastructure or platform config, a binary, an app, a \
+         published package). Run `rosetta extract` to see what it did find"
+            .into(),
+    )
+}
+
 /// Run every rule.
 pub fn check(input: &Input) -> Vec<Finding> {
     let policy = match &input.overlay {
@@ -189,6 +207,14 @@ pub fn check(input: &Input) -> Vec<Finding> {
         }
         Some(Ok(o)) => *o,
     };
+
+    // empty: a map with nothing on it passes every other rule.
+    if let Some(why) = empty_map(g) {
+        out.push(
+            "empty",
+            Diagnostic::file(&input.dir.join("atlas.toml"), why),
+        );
+    }
 
     // dangling
     for d in overlay.check_against(g) {

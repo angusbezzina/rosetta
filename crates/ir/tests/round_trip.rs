@@ -71,6 +71,7 @@ fn sample() -> Graph {
             account: Some("acme-staging".into()),
             region: Some("europe-west1".into()),
             stage: Some("staging".into()),
+            axis: None,
             provenance: vec![],
         }],
     }

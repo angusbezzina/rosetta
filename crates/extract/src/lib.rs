@@ -229,14 +229,20 @@ pub(crate) fn finish(
 /// - a stub whose `path` is exactly one part's path is that part: its edges
 ///   move to it (a Lambda's `requirements.txt` and the Terraform function
 ///   deployed from that directory);
+/// - a stub nothing hosts but which has an entry point (a `ships_as` attr,
+///   see [`extractors::products`]) is a part in its own right: a CLI, an
+///   app, a published library. A library takes a `pkg:` ID;
 /// - any other stub with a path is a library, not a part: each edge from it
 ///   becomes a [`RecordKind::Uses`] record, and the stub and its edges go.
+///   When that would leave the repo with no part at all, the libraries are
+///   its product and are kept as packages instead.
 ///
 /// Stubs without a path (a CI deploy target no extractor defined) stay.
 pub fn resolve_unit_stubs(g: &mut Graph, records: &mut Vec<Record>) {
     use std::collections::BTreeMap;
     let mut rename: BTreeMap<rosetta_ir::Id, rosetta_ir::Id> = BTreeMap::new();
     let mut library: Vec<rosetta_ir::Id> = Vec::new();
+    let mut promote: Vec<rosetta_ir::Id> = Vec::new();
     for s in g.nodes.iter().filter(|n| n.stub) {
         let Some(path) = &s.path else { continue };
         let mut at_path = g
@@ -247,10 +253,66 @@ pub fn resolve_unit_stubs(g: &mut Graph, records: &mut Vec<Record>) {
             (Some(n), None) => {
                 rename.insert(s.id.clone(), n.id.clone());
             }
+            _ if s.attrs.contains_key(extractors::products::SHIPS_AS) => {
+                promote.push(s.id.clone());
+            }
             _ => library.push(s.id.clone()),
         }
     }
+    let has_part = |g: &Graph| {
+        g.nodes.iter().any(|n| {
+            !n.stub
+                && matches!(
+                    n.id.family(),
+                    rosetta_ir::Family::Svc | rosetta_ir::Family::Pkg
+                )
+        })
+    };
+    if promote.is_empty() && !has_part(g) {
+        promote.append(&mut library);
+    }
+    // Promote, moving libraries to the `pkg:` family their kind belongs to.
+    let mut reid: BTreeMap<rosetta_ir::Id, rosetta_ir::Id> = BTreeMap::new();
+    for n in g.nodes.iter_mut().filter(|n| promote.contains(&n.id)) {
+        let ships = n
+            .attrs
+            .entry(extractors::products::SHIPS_AS.into())
+            .or_insert_with(|| "library".into())
+            .clone();
+        n.stub = false;
+        n.kind = extractors::products::kind_for(&ships, n.kind);
+        if n.kind.family() != n.id.family() {
+            let slug = n.id.as_str().split_once(':').map_or("", |(_, s)| s);
+            if let Ok(id) = rosetta_ir::Id::parse(&format!("{}:{slug}", n.kind.family().prefix())) {
+                reid.insert(n.id.clone(), id.clone());
+                n.id = id;
+            }
+        }
+    }
+    if !reid.is_empty() {
+        for e in &mut g.edges {
+            if let Some(to) = reid.get(&e.from) {
+                e.from = to.clone();
+            }
+            if let Some(to) = reid.get(&e.to) {
+                e.to = to.clone();
+            }
+        }
+        for r in records.iter_mut() {
+            if let Some(to) = r.part.as_ref().and_then(|p| reid.get(p)) {
+                r.part = Some(to.clone());
+            }
+            for t in &mut r.targets {
+                if let Some(to) = reid.get(t) {
+                    *t = to.clone();
+                }
+            }
+        }
+    }
     if rename.is_empty() && library.is_empty() {
+        if !promote.is_empty() {
+            g.canonicalize();
+        }
         return;
     }
     let mut kept = Vec::new();

@@ -180,7 +180,8 @@ impl Edge {
     }
 }
 
-/// Where parts run: a provider, account or region, and stage.
+/// Where parts run or are released: a provider, account or region, and
+/// stage; or a release channel.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Environment {
     /// An `env:` ID, such as `env:gcp-staging`.
@@ -197,8 +198,23 @@ pub struct Environment {
     /// Stage, such as `staging` or `prod`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage: Option<String>,
+    /// What kind of destination this is. Absent means a place parts run
+    /// (a hosting stage); `channel` means a place they are released to: a
+    /// package registry, a releases page, an app store.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provenance: Vec<Provenance>,
+}
+
+impl Environment {
+    /// The `axis` of a release channel.
+    pub const CHANNEL: &'static str = "channel";
+
+    /// Whether parts are released here rather than run here.
+    pub fn is_channel(&self) -> bool {
+        self.axis.as_deref() == Some(Self::CHANNEL)
+    }
 }
 
 /// The whole product graph.

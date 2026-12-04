@@ -68,7 +68,8 @@ export class Panel {
       dl([
         ["Domain", this.model.domainName(n.domain)],
         ["Owners", domain?.owners?.join(", ") || null],
-        ["Runs on", hosts.map((e) => [e.name, e.account, e.region].filter(Boolean).join(" · ")).join("; ") || null],
+        ["Runs on", where(hosts.filter((e) => e.axis !== "channel"))],
+        ["Released on", where(hosts.filter((e) => e.axis === "channel"))],
         ["Repo", n.repo ?? null],
       ]),
       ),
@@ -275,4 +276,9 @@ function dl(rows: [string, string | null][]): HTMLElement {
 
 function compact(...items: (Node | null | undefined | false)[]): Node[] {
   return items.filter((x): x is Node => !!x);
+}
+
+/** Environments as one line, or null when there are none. */
+function where(envs: { name: string; account?: string | null; region?: string | null }[]): string | null {
+  return envs.map((e) => [e.name, e.account, e.region].filter(Boolean).join(" · ")).join("; ") || null;
 }

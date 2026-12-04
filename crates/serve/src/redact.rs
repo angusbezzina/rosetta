@@ -301,6 +301,7 @@ mod tests {
             account: Some("123456789012".into()),
             region: Some("iad".into()),
             stage: None,
+            axis: None,
             provenance: vec![],
         });
         g.edges.push(Edge::new(

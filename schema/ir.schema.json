@@ -119,11 +119,18 @@
       ]
     },
     "Environment": {
-      "description": "Where parts run: a provider, account or region, and stage.",
+      "description": "Where parts run or are released: a provider, account or region, and\nstage; or a release channel.",
       "type": "object",
       "properties": {
         "account": {
           "description": "Account, project or subscription within the provider.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "axis": {
+          "description": "What kind of destination this is. Absent means a place parts run\n(a hosting stage); `channel` means a place they are released to: a\npackage registry, a releases page, an app store.",
           "type": [
             "string",
             "null"

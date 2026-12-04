@@ -104,6 +104,7 @@ fn product(seed: u64, parts: usize) -> Graph {
             account: (i == 0).then(|| "123".to_string()),
             region: (!r.is_empty()).then(|| r.to_string()),
             stage: None,
+            axis: None,
             provenance: vec![],
         });
     }

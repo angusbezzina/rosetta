@@ -94,6 +94,36 @@ pub fn link(g: &mut Graph, records: &mut Vec<Record>) -> LinkReport {
     link_with(g, records, &Decisions::new())
 }
 
+/// A hosted container passes through a registry on its way to where it
+/// runs; that is delivery, not a release. Keep the container-registry
+/// channel only for parts nothing hosts, and drop it when no part is left.
+fn drop_registry_hops(g: &mut Graph) {
+    let channels: Vec<rosetta_ir::Id> = g
+        .environments
+        .iter()
+        .filter(|e| e.is_channel())
+        .map(|e| e.id.clone())
+        .collect();
+    let Some(registry) = channels
+        .iter()
+        .find(|c| c.as_str() == "env:container-registry")
+    else {
+        return;
+    };
+    let hosted: Vec<rosetta_ir::Id> = g
+        .edges
+        .iter()
+        .filter(|e| e.kind == EdgeKind::RunsOn && !channels.contains(&e.to))
+        .map(|e| e.from.clone())
+        .collect();
+    g.edges
+        .retain(|e| !(e.kind == EdgeKind::RunsOn && &e.to == registry && hosted.contains(&e.from)));
+    if !g.edges.iter().any(|e| &e.to == registry) {
+        let registry = registry.clone();
+        g.environments.retain(|e| e.id != registry);
+    }
+}
+
 /// [`link`], following earlier triage answers: an `ignore` on a join stops
 /// it, an `accept` confirms it (confidence 100) or picks a candidate.
 pub fn link_with(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) -> LinkReport {
@@ -114,6 +144,7 @@ pub fn link_with(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) -> L
     route_entries(g);
     add_actor(g);
     drop_idle_stand_ins(g, &mut report);
+    drop_registry_hops(g);
     g.canonicalize();
     records.sort();
     records.dedup();

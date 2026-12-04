@@ -12,6 +12,7 @@ pub mod importers;
 pub mod kubernetes;
 pub mod manifests;
 pub mod platform;
+pub mod products;
 pub mod pulumi;
 pub mod terraform;
 
@@ -35,5 +36,6 @@ pub fn all() -> Vec<Box<dyn Extractor>> {
         Box::new(code::Code),
         Box::new(access::Access),
         Box::new(builds::Builds),
+        Box::new(products::Products),
     ]
 }
