@@ -96,3 +96,67 @@ test("a named pose redraws the body in place, at the same scale", async () => {
   assert.equal(sel.value, "pose:heron/reach");
   assert.equal(document.querySelectorAll("g.part.given").length, 21);
 });
+
+test("the 3D Model's solids are the parts' real shapes in their frames", async () => {
+  const { solids, MARK } = await import("../src/body/solids");
+  const m = new Model(fixture("robot-arm"));
+  const rest = solids(m);
+  // Every part but the robot itself, which is the frame around them.
+  assert.equal(rest.length, 20);
+  assert.ok(!rest.some((s) => s.id === "robot:heron"));
+  const of = (list: typeof rest, id: string) => list.find((s) => s.id === id)!;
+  const forearm = of(rest, "link:heron/forearm-link");
+  assert.equal(forearm.form, "box");
+  assert.deepEqual(forearm.size, [0.07, 0.07, 0.38]);
+  assert.deepEqual(forearm.offset, [0, 0, 0.19]);
+  // Metres, from the layout's millimetres.
+  assert.deepEqual(of(rest, "link:heron/shoulder-link").at, [0, 0, 0.1]);
+  const base = of(rest, "link:heron/base-link");
+  assert.equal(base.form, "cylinder");
+  assert.deepEqual(base.size, [0.18, 0.18, 0.1]);
+  const elbow = of(rest, "joint:heron/elbow");
+  assert.equal(elbow.form, "mark");
+  assert.deepEqual(elbow.size, [MARK, MARK, MARK]);
+  for (const s of rest) assert.ok(Math.abs(Math.hypot(...s.rot) - 1) < 1e-4);
+  // A pose moves what hangs off the joints it sets, and nothing else.
+  const reach = solids(m, "pose:heron/reach");
+  assert.deepEqual(of(reach, "link:heron/base-link"), base);
+  assert.notDeepEqual(of(reach, "link:heron/forearm-link").rot, forearm.rot);
+  assert.deepEqual(solids(m, "pose:heron/nope"), rest);
+  assert.deepEqual(solids(new Model(fixture())), []);
+});
+
+test("a body has a 3D Model tab; software and single-file exports do not", async () => {
+  const stub = () => ({ el: document.createElement("div"), update: () => {} });
+  const tabs = () => [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
+  installDom("#view=model");
+  let made = 0;
+  const app = mount(document.getElementById("app")!, fixture("robot-arm"), {
+    city: async () => ({ mount: stub, body: () => (made++, { el: Object.assign(document.createElement("div"), { className: "body3d" }), update: () => {} }) }),
+    remember: false,
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(tabs(), ["Map", "3D Model", "City", "Outline"]);
+  assert.equal(app.store.get().view, "model");
+  assert.equal(made, 1);
+  assert.ok(document.querySelector("#view .body3d"));
+  // Choosing a pose in the Model stays in the Model.
+  const sel = document.querySelector<HTMLSelectElement>(`select[aria-label="Pose"]`)!;
+  sel.value = "pose:heron/reach";
+  sel.dispatchEvent(new window.Event("change"));
+  assert.equal(app.store.get().pose, "pose:heron/reach");
+  assert.equal(app.store.get().view, "model");
+  assert.equal(app.store.get().proj, "logical");
+
+  installDom("#view=model");
+  const sw = mount(document.getElementById("app")!, fixture(), { city: async () => ({ mount: stub, body: stub }), remember: false });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(tabs(), ["Map", "City", "Outline"]);
+  assert.equal(sw.store.get().view, "map");
+
+  installDom("#view=model");
+  const single = mount(document.getElementById("app")!, fixture("robot-arm"), { remember: false });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(tabs(), ["Map", "Outline"]);
+  assert.equal(single.store.get().view, "map");
+});

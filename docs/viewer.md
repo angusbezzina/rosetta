@@ -26,6 +26,16 @@ environment and tour position. The URL hash mirrors it
 and a reload lands in the same place. The Map opens first (D5), and the
 last view chosen is remembered.
 
+A product with a body (a robot) has a fourth view, the **3D Model**
+(key `d`): each part drawn as the shape its source gives (box, cylinder,
+sphere; a part with no shape, or a mesh, is a small mark), where the given
+layout puts it (`docs/layout.md`). Drag to orbit, scroll to zoom, click a
+part for its details, `F` to fit. The **Pose** menu redraws it in a named
+pose. It draws the file's numbers; it does not simulate, and it does not
+load meshes. It ships in the City's chunk, so it also needs WebGL and is
+absent from single-file exports, where the Map's "Real shape" shows the
+same body from the side.
+
 The 3D City ([city.md](city.md)) is a separate chunk that loads only when
 the City opens. The Map needs no WebGL. The initial load (`dist/app.js` and `dist/app.css`) is
 about 13 KB gzipped against a 250 KB budget, which CI enforces with

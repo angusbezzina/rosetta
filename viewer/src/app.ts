@@ -17,7 +17,7 @@ import { DEFAULTS, type State, Store, type View, fromHash, toHash } from "./stat
 
 export interface AppOptions {
   /** Load the 3D City; absent in single-file exports, which have no City. */
-  city?: () => Promise<{ mount(model: Model, store: Store): ViewHandle }>;
+  city?: () => Promise<{ mount(model: Model, store: Store): ViewHandle; body?(model: Model, store: Store): ViewHandle }>;
   /** Remember the last view in localStorage (D5). */
   remember: boolean;
   /** Served live by `rosetta atlas serve`: edits and the review queue (E8). */
@@ -41,7 +41,7 @@ export interface ViewHandle {
 }
 
 const VIEW_KEY = "rosetta.view";
-const LABELS: Record<View, string> = { map: "Map", city: "City", outline: "Outline" };
+const LABELS: Record<View, string> = { map: "Map", city: "City", outline: "Outline", model: "3D Model" };
 
 export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App {
   installTheme();
@@ -49,16 +49,18 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
   const remembered = opts.remember ? safeGet(VIEW_KEY) : null;
   const base: State = {
     ...DEFAULTS,
-    view: (["map", "city", "outline"] as const).find((v) => v === remembered) ?? bundle.view.default ?? "map",
+    view: (["map", "city", "outline", "model"] as const).find((v) => v === remembered) ?? bundle.view.default ?? "map",
     proj: bundle.view.projection ?? "logical",
   };
-  if (!opts.city && base.view === "city") base.view = "map";
+  // The 3D views load on demand; the Model also needs a body to draw.
+  const has = (v: View) => (v === "city" ? !!opts.city : v === "model" ? !!opts.city && model.hasBody : true);
+  if (!has(base.view)) base.view = "map";
   const initial = fromHash(location.hash, base);
-  if (!opts.city && initial.view === "city") initial.view = "map";
+  if (!has(initial.view)) initial.view = "map";
   const store = new Store(initial);
   const queue = opts.live ? new Queue(store, () => model) : null;
 
-  const views: View[] = opts.city ? ["map", "city", "outline"] : ["map", "outline"];
+  const views = (["map", "model", "city", "outline"] as const).filter(has);
   const tabs = new Map<View, HTMLButtonElement>();
   const tablist = h("div", { role: "tablist", "aria-label": "View", class: "tabs" });
   for (const v of views) {
@@ -100,7 +102,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     return h("label", { class: "control" }, h("span", {}, label), sel);
   };
   const poseSelect = () => {
-    const sel = h("select", { "aria-label": "Pose", onchange: (ev: Event) => store.set({ pose: (ev.target as HTMLSelectElement).value || null, proj: "body" }) });
+    const sel = h("select", { "aria-label": "Pose", onchange: (ev: Event) => store.set({ pose: (ev.target as HTMLSelectElement).value || null, ...(store.get().view === "model" ? {} : { proj: "body" as const }) }) });
     sel.append(h("option", { value: "" }, "As the file has it"));
     for (const p of model.poses) sel.append(h("option", { value: p.id }, p.name));
     sel.value = store.get().pose ?? "";
@@ -167,6 +169,12 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
       if (ticket !== loading) return;
       clear(main);
       handle = city.mount(model, store);
+    } else if (st.view === "model" && opts.city) {
+      main.append(h("p", { class: "muted loading" }, "Loading the 3D Model…"));
+      const city = await opts.city();
+      if (ticket !== loading) return;
+      clear(main);
+      handle = city.body ? city.body(model, store) : new MapView(model, store);
     } else handle = new MapView(model, store);
     current = { view: st.view, handle };
     main.append(handle.el);
@@ -227,6 +235,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     } else if (ev.key === "m") store.set({ view: "map" });
     else if (ev.key === "o") store.set({ view: "outline" });
     else if (ev.key === "c" && opts.city) store.set({ view: "city" });
+    else if (ev.key === "d" && has("model")) store.set({ view: "model" });
   });
   if (queue) root.append(queue.dialog);
   // A study session (E12.1): the panel sits over the views.
