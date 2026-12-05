@@ -145,7 +145,15 @@ pub fn validate(t: &Loaded<Truth>) -> Vec<Diagnostic> {
     let mut ids = BTreeSet::new();
     for n in &v.nodes {
         let id = n.id.get_ref();
-        if rosetta_ir::slugify(id) != *id {
+        // A family with segments takes a path of slugs: `heron/elbow`.
+        let segments = n.kind.family().allows_segments();
+        let ok = if segments {
+            id.split('/')
+                .all(|p| !p.is_empty() && rosetta_ir::slugify(p) == p)
+        } else {
+            rosetta_ir::slugify(id) == *id
+        };
+        if !ok {
             diags.push(d(
                 n.id.span(),
                 format!("node id `{id}` must be a slug (lowercase letters, digits and `-`)"),

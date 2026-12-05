@@ -24,7 +24,11 @@ export type Kind =
   | "queue"
   | "object_storage"
   | "external"
-  | "package";
+  | "package"
+  | "robot"
+  | "link"
+  | "joint"
+  | "sensor";
 /**
  * Where a part sits.
  */

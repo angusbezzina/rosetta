@@ -611,16 +611,37 @@ pub fn init_cmd(
             .unwrap_or_else(|| "product".into())
     });
     let mut edit = OverlayEdit::open(&dir);
-    edit.ensure_atlas(&product)?;
+    let fresh = edit.ensure_atlas(&product)?;
     edit.save_checked()?;
+
+    // A repo with robot descriptions is a robot; it is software too when
+    // the software profile finds a product in it.
+    let has_urdf = rosetta_extract::RepoFiles::scan(root, &[])
+        .is_ok_and(|f| f.ending(".urdf").next().is_some());
+    if fresh && has_urdf {
+        let software = rosetta_check::rules::empty_map(&extract(root)?).is_none();
+        let mut edit = OverlayEdit::open(&dir);
+        edit.ensure_profiles(if software {
+            &["software", "robot"]
+        } else {
+            &["robot"]
+        })?;
+        edit.save_checked()?;
+    }
 
     // Seed a domain file per domain, so each can have its own owner.
     let g = extract(root)?;
     let mut edit = OverlayEdit::open(&dir);
     for n in &g.nodes {
         let fam = n.id.family();
-        if !matches!(fam, Family::Svc | Family::Store | Family::Ext) || n.stub || n.layer.is_some()
-        {
+        // Software lists what runs and what it relies on; any other
+        // profile lists its roots (what is inside them follows).
+        let listed = if n.kind.profile() == "software" {
+            matches!(fam, Family::Svc | Family::Store | Family::Ext)
+        } else {
+            n.parent.is_none()
+        };
+        if !listed || n.stub || n.layer.is_some() {
             continue;
         }
         let Some(d) = &n.domain else { continue };

@@ -244,6 +244,10 @@ pub struct Select {
     /// Connections of this kind, instead of parts.
     #[serde(default)]
     pub connection: Option<rosetta_ir::EdgeKind>,
+    /// Only those whose attributes have exactly these values, such as
+    /// `{ type = "prismatic" }`.
+    #[serde(default)]
+    pub with: std::collections::BTreeMap<String, rosetta_ir::Value>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]

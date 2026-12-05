@@ -1,0 +1,1691 @@
+{
+ "schema": 1,
+ "product": {
+  "name": "Heron"
+ },
+ "profiles": [
+  {
+   "id": "robot",
+   "name": "Robot",
+   "family": [
+    {
+     "id": "robot"
+    },
+    {
+     "id": "link",
+     "segments": true
+    },
+    {
+     "id": "joint",
+     "segments": true
+    },
+    {
+     "id": "sensor",
+     "segments": true
+    }
+   ],
+   "kind": [
+    {
+     "id": "robot",
+     "family": "robot",
+     "archetype": "compute",
+     "label": "Robot",
+     "height": 2.0
+    },
+    {
+     "id": "link",
+     "family": "link",
+     "archetype": "store",
+     "label": "Link",
+     "height": 1.4
+    },
+    {
+     "id": "joint",
+     "family": "joint",
+     "archetype": "function",
+     "label": "Joint",
+     "height": 0.9
+    },
+    {
+     "id": "sensor",
+     "family": "sensor",
+     "archetype": "interface",
+     "label": "Sensor",
+     "height": 0.8
+    }
+   ],
+   "connection": [
+    {
+     "id": "carries",
+     "flow": true
+    },
+    {
+     "id": "moves",
+     "flow": true
+    }
+   ],
+   "legend": {
+    "interface": "Sensor",
+    "compute": "Robot",
+    "function": "Joint",
+    "store": "Link"
+   }
+  }
+ ],
+ "view": {
+  "default": "map",
+  "projection": "logical",
+  "layers": {},
+  "hidden": []
+ },
+ "graph": {
+  "schema": 3,
+  "nodes": [
+   {
+    "id": "joint:heron/camera-mount",
+    "kind": "joint",
+    "name": "camera_mount",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 158,
+        "anchor": {
+         "path": "robot/joint[@name='camera_mount']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "type": "fixed"
+    }
+   },
+   {
+    "id": "joint:heron/elbow",
+    "kind": "joint",
+    "name": "elbow",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 119,
+        "anchor": {
+         "path": "robot/joint[@name='elbow']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "axis": "0 1 0",
+     "domain_from": "parent",
+     "effort": "80 N\u00b7m",
+     "lower": "-2.7925 rad",
+     "type": "revolute",
+     "upper": "2.7925 rad",
+     "velocity": "3.14 rad/s"
+    }
+   },
+   {
+    "id": "joint:heron/finger-left-slide",
+    "kind": "joint",
+    "name": "finger_left_slide",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 143,
+        "anchor": {
+         "path": "robot/joint[@name='finger_left_slide']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "axis": "1 0 0",
+     "domain_from": "parent",
+     "effort": "40 N",
+     "lower": "0 m",
+     "type": "prismatic",
+     "upper": "0.035 m",
+     "velocity": "0.1 m/s"
+    }
+   },
+   {
+    "id": "joint:heron/finger-right-slide",
+    "kind": "joint",
+    "name": "finger_right_slide",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 150,
+        "anchor": {
+         "path": "robot/joint[@name='finger_right_slide']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "axis": "-1 0 0",
+     "domain_from": "parent",
+     "effort": "40 N",
+     "lower": "0 m",
+     "mimics": "finger_left_slide",
+     "type": "prismatic",
+     "upper": "0.035 m",
+     "velocity": "0.1 m/s"
+    }
+   },
+   {
+    "id": "joint:heron/flange-mount",
+    "kind": "joint",
+    "name": "flange_mount",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 133,
+        "anchor": {
+         "path": "robot/joint[@name='flange_mount']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "type": "fixed"
+    }
+   },
+   {
+    "id": "joint:heron/gripper-mount",
+    "kind": "joint",
+    "name": "gripper_mount",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 138,
+        "anchor": {
+         "path": "robot/joint[@name='gripper_mount']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "type": "fixed"
+    }
+   },
+   {
+    "id": "joint:heron/shoulder-lift",
+    "kind": "joint",
+    "name": "shoulder_lift",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 112,
+        "anchor": {
+         "path": "robot/joint[@name='shoulder_lift']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "axis": "0 1 0",
+     "domain_from": "parent",
+     "effort": "150 N\u00b7m",
+     "lower": "-2.3562 rad",
+     "type": "revolute",
+     "upper": "2.3562 rad",
+     "velocity": "3.14 rad/s"
+    }
+   },
+   {
+    "id": "joint:heron/shoulder-pan",
+    "kind": "joint",
+    "name": "shoulder_pan",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 105,
+        "anchor": {
+         "path": "robot/joint[@name='shoulder_pan']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "axis": "0 0 1",
+     "domain_from": "parent",
+     "effort": "150 N\u00b7m",
+     "lower": "-3.1416 rad",
+     "type": "revolute",
+     "upper": "3.1416 rad",
+     "velocity": "3.14 rad/s"
+    }
+   },
+   {
+    "id": "joint:heron/wrist-roll",
+    "kind": "joint",
+    "name": "wrist_roll",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 126,
+        "anchor": {
+         "path": "robot/joint[@name='wrist_roll']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "axis": "0 0 1",
+     "domain_from": "parent",
+     "effort": "28 N\u00b7m",
+     "type": "continuous",
+     "velocity": "6.28 rad/s"
+    }
+   },
+   {
+    "id": "link:heron/base-link",
+    "kind": "link",
+    "name": "base_link",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 5,
+        "anchor": {
+         "path": "robot/link[@name='base_link']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "4 kg"
+    }
+   },
+   {
+    "id": "link:heron/camera-link",
+    "kind": "link",
+    "name": "camera_link",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 95,
+        "anchor": {
+         "path": "robot/link[@name='camera_link']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "0.09 kg"
+    }
+   },
+   {
+    "id": "link:heron/finger-left",
+    "kind": "link",
+    "name": "finger_left",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 75,
+        "anchor": {
+         "path": "robot/link[@name='finger_left']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "0.05 kg"
+    }
+   },
+   {
+    "id": "link:heron/finger-right",
+    "kind": "link",
+    "name": "finger_right",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 85,
+        "anchor": {
+         "path": "robot/link[@name='finger_right']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "0.05 kg"
+    }
+   },
+   {
+    "id": "link:heron/flange",
+    "kind": "link",
+    "name": "flange",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 55,
+        "anchor": {
+         "path": "robot/link[@name='flange']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "0.2 kg"
+    }
+   },
+   {
+    "id": "link:heron/forearm-link",
+    "kind": "link",
+    "name": "forearm_link",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 35,
+        "anchor": {
+         "path": "robot/link[@name='forearm_link']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "2.3 kg"
+    }
+   },
+   {
+    "id": "link:heron/gripper-base",
+    "kind": "link",
+    "name": "gripper_base",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 65,
+        "anchor": {
+         "path": "robot/link[@name='gripper_base']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "0.6 kg"
+    }
+   },
+   {
+    "id": "link:heron/shoulder-link",
+    "kind": "link",
+    "name": "shoulder_link",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 15,
+        "anchor": {
+         "path": "robot/link[@name='shoulder_link']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "3.7 kg"
+    }
+   },
+   {
+    "id": "link:heron/upper-arm-link",
+    "kind": "link",
+    "name": "upper_arm_link",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 25,
+        "anchor": {
+         "path": "robot/link[@name='upper_arm_link']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "8.4 kg"
+    }
+   },
+   {
+    "id": "link:heron/wrist-link",
+    "kind": "link",
+    "name": "wrist_link",
+    "domain": "heron",
+    "parent": "robot:heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 45,
+        "anchor": {
+         "path": "robot/link[@name='wrist_link']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "mass": "1.2 kg"
+    }
+   },
+   {
+    "id": "robot:heron",
+    "kind": "robot",
+    "name": "heron",
+    "path": "urdf",
+    "domain": "heron",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 4,
+        "anchor": {
+         "path": "robot"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "product"
+    }
+   },
+   {
+    "id": "sensor:heron/wrist-camera",
+    "kind": "sensor",
+    "name": "wrist_camera",
+    "domain": "heron",
+    "parent": "link:heron/camera-link",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 164,
+        "anchor": {
+         "path": "robot/gazebo/sensor[@name='wrist_camera']"
+        }
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent",
+     "type": "camera",
+     "update_rate": "30 Hz"
+    }
+   }
+  ],
+  "edges": [
+   {
+    "from": "joint:heron/camera-mount",
+    "to": "link:heron/camera-link",
+    "kind": "moves",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 158,
+        "anchor": {
+         "path": "robot/joint[@name='camera_mount']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "joint:heron/elbow",
+    "to": "link:heron/forearm-link",
+    "kind": "moves",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 119,
+        "anchor": {
+         "path": "robot/joint[@name='elbow']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "joint:heron/finger-left-slide",
+    "to": "link:heron/finger-left",
+    "kind": "moves",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 143,
+        "anchor": {
+         "path": "robot/joint[@name='finger_left_slide']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "joint:heron/finger-right-slide",
+    "to": "link:heron/finger-right",
+    "kind": "moves",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 150,
+        "anchor": {
+         "path": "robot/joint[@name='finger_right_slide']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "joint:heron/flange-mount",
+    "to": "link:heron/flange",
+    "kind": "moves",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 133,
+        "anchor": {
+         "path": "robot/joint[@name='flange_mount']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "joint:heron/gripper-mount",
+    "to": "link:heron/gripper-base",
+    "kind": "moves",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 138,
+        "anchor": {
+         "path": "robot/joint[@name='gripper_mount']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "joint:heron/shoulder-lift",
+    "to": "link:heron/upper-arm-link",
+    "kind": "moves",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 112,
+        "anchor": {
+         "path": "robot/joint[@name='shoulder_lift']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "joint:heron/shoulder-pan",
+    "to": "link:heron/shoulder-link",
+    "kind": "moves",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 105,
+        "anchor": {
+         "path": "robot/joint[@name='shoulder_pan']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "joint:heron/wrist-roll",
+    "to": "link:heron/wrist-link",
+    "kind": "moves",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 126,
+        "anchor": {
+         "path": "robot/joint[@name='wrist_roll']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "link:heron/base-link",
+    "to": "joint:heron/shoulder-pan",
+    "kind": "carries",
+    "attrs": {
+     "origin_rpy": "0 0 0",
+     "origin_xyz": "0 0 0.1"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 105,
+        "anchor": {
+         "path": "robot/joint[@name='shoulder_pan']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "link:heron/flange",
+    "to": "joint:heron/gripper-mount",
+    "kind": "carries",
+    "attrs": {
+     "origin_rpy": "0 0 0",
+     "origin_xyz": "0 0 0.02"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 138,
+        "anchor": {
+         "path": "robot/joint[@name='gripper_mount']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "link:heron/forearm-link",
+    "to": "joint:heron/wrist-roll",
+    "kind": "carries",
+    "attrs": {
+     "origin_rpy": "0 0 0",
+     "origin_xyz": "0 0 0.38"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 126,
+        "anchor": {
+         "path": "robot/joint[@name='wrist_roll']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "link:heron/gripper-base",
+    "to": "joint:heron/finger-left-slide",
+    "kind": "carries",
+    "attrs": {
+     "origin_rpy": "0 0 0",
+     "origin_xyz": "0.03 0 0.05"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 143,
+        "anchor": {
+         "path": "robot/joint[@name='finger_left_slide']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "link:heron/gripper-base",
+    "to": "joint:heron/finger-right-slide",
+    "kind": "carries",
+    "attrs": {
+     "origin_rpy": "0 0 0",
+     "origin_xyz": "-0.03 0 0.05"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 150,
+        "anchor": {
+         "path": "robot/joint[@name='finger_right_slide']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "link:heron/shoulder-link",
+    "to": "joint:heron/shoulder-lift",
+    "kind": "carries",
+    "attrs": {
+     "origin_rpy": "0 1.5708 0",
+     "origin_xyz": "0 0.08 0.08"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 112,
+        "anchor": {
+         "path": "robot/joint[@name='shoulder_lift']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "link:heron/upper-arm-link",
+    "to": "joint:heron/elbow",
+    "kind": "carries",
+    "attrs": {
+     "origin_rpy": "0 0 0",
+     "origin_xyz": "0 -0.01 0.42"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 119,
+        "anchor": {
+         "path": "robot/joint[@name='elbow']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "link:heron/wrist-link",
+    "to": "joint:heron/camera-mount",
+    "kind": "carries",
+    "attrs": {
+     "origin_rpy": "0 0 0",
+     "origin_xyz": "0.06 0 0.09"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 158,
+        "anchor": {
+         "path": "robot/joint[@name='camera_mount']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "link:heron/wrist-link",
+    "to": "joint:heron/flange-mount",
+    "kind": "carries",
+    "attrs": {
+     "origin_rpy": "0 0 0",
+     "origin_xyz": "0 0 0.12"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.urdf",
+        "line": 133,
+        "anchor": {
+         "path": "robot/joint[@name='flange_mount']"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "layouts": {
+  "logical": {
+   "schema": 1,
+   "projection": "logical",
+   "width": 15,
+   "bounds": {
+    "x": 0,
+    "y": 0,
+    "w": 14,
+    "h": 14
+   },
+   "regions": [
+    {
+     "id": "domain:heron",
+     "label": "heron",
+     "kind": "district",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 14,
+      "h": 14
+     },
+     "used": 169
+    }
+   ],
+   "parts": [
+    {
+     "id": "joint:heron/camera-mount",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 1,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/elbow",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/finger-left-slide",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/finger-right-slide",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 1,
+      "y": 2,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/flange-mount",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 2,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/gripper-mount",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 2,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/shoulder-lift",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 1,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/shoulder-pan",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/wrist-roll",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "link:heron/base-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 1,
+      "y": 4,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/camera-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 4,
+      "w": 5,
+      "h": 4
+     }
+    },
+    {
+     "id": "link:heron/finger-left",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 9,
+      "y": 4,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/finger-right",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 1,
+      "y": 6,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/flange",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 9,
+      "y": 6,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/forearm-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 1,
+      "y": 8,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/gripper-base",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 8,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/shoulder-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 8,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/upper-arm-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 1,
+      "y": 10,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/wrist-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 10,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "robot:heron",
+     "kind": "robot",
+     "archetype": "compute",
+     "slot": "lot",
+     "region": "domain:heron",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 13,
+      "h": 13
+     }
+    },
+    {
+     "id": "sensor:heron/wrist-camera",
+     "kind": "sensor",
+     "archetype": "interface",
+     "slot": "inside",
+     "region": "link:heron/camera-link",
+     "rect": {
+      "x": 5,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     }
+    }
+   ]
+  },
+  "deployment": {
+   "schema": 1,
+   "projection": "deployment",
+   "width": 20,
+   "bounds": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 20
+   },
+   "regions": [
+    {
+     "id": "account:~unhosted/~any",
+     "label": "(any account)",
+     "kind": "account",
+     "parent": "provider:~unhosted",
+     "rect": {
+      "x": 1,
+      "y": 1,
+      "w": 18,
+      "h": 18
+     },
+     "used": 0
+    },
+    {
+     "id": "provider:~unhosted",
+     "label": "(unhosted)",
+     "kind": "provider",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 20,
+      "h": 20
+     },
+     "used": 0
+    },
+    {
+     "id": "region:~unhosted/~any/~any",
+     "label": "(any region)",
+     "kind": "region",
+     "parent": "account:~unhosted/~any",
+     "rect": {
+      "x": 2,
+      "y": 2,
+      "w": 16,
+      "h": 16
+     },
+     "used": 169
+    }
+   ],
+   "parts": [
+    {
+     "id": "joint:heron/camera-mount",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 4,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/elbow",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 4,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/finger-left-slide",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 10,
+      "y": 4,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/finger-right-slide",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 5,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/flange-mount",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 5,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/gripper-mount",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 10,
+      "y": 5,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/shoulder-lift",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 6,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/shoulder-pan",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 6,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "joint:heron/wrist-roll",
+     "kind": "joint",
+     "archetype": "function",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 10,
+      "y": 6,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "link:heron/base-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 7,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/camera-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 7,
+      "w": 5,
+      "h": 4
+     }
+    },
+    {
+     "id": "link:heron/finger-left",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 12,
+      "y": 7,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/finger-right",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 9,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/flange",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 12,
+      "y": 9,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/forearm-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 11,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/gripper-base",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 11,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/shoulder-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 10,
+      "y": 11,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/upper-arm-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 4,
+      "y": 13,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "link:heron/wrist-link",
+     "kind": "link",
+     "archetype": "store",
+     "slot": "inside",
+     "region": "robot:heron",
+     "rect": {
+      "x": 7,
+      "y": 13,
+      "w": 3,
+      "h": 2
+     }
+    },
+    {
+     "id": "robot:heron",
+     "kind": "robot",
+     "archetype": "compute",
+     "slot": "lot",
+     "region": "region:~unhosted/~any/~any",
+     "rect": {
+      "x": 3,
+      "y": 3,
+      "w": 13,
+      "h": 13
+     }
+    },
+    {
+     "id": "sensor:heron/wrist-camera",
+     "kind": "sensor",
+     "archetype": "interface",
+     "slot": "inside",
+     "region": "link:heron/camera-link",
+     "rect": {
+      "x": 8,
+      "y": 8,
+      "w": 3,
+      "h": 2
+     }
+    }
+   ]
+  }
+ },
+ "domains": [],
+ "notes": [],
+ "terms": [],
+ "tours": []
+}

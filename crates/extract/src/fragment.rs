@@ -32,6 +32,8 @@ pub enum WarningCode {
 pub struct At {
     pub file: String,
     pub line: Option<u32>,
+    /// The position in the source's own terms, when it has one.
+    pub anchor: Option<rosetta_ir::Anchor>,
 }
 
 impl At {
@@ -39,7 +41,14 @@ impl At {
         At {
             file: file.into(),
             line,
+            anchor: None,
         }
+    }
+
+    /// The same place, also named by a path in a structured file.
+    pub fn path(mut self, path: impl Into<String>) -> At {
+        self.anchor = Some(rosetta_ir::Anchor::path(path));
+        self
     }
 
     /// The first line of `content` containing `needle`.
@@ -90,7 +99,7 @@ impl Fragment {
                 line: at.line,
                 end_line: None,
                 excerpt: None,
-                anchor: None,
+                anchor: at.anchor.clone(),
             }],
             confidence: None,
         }

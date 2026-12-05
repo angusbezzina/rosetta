@@ -58,7 +58,9 @@
         "runs_on",
         "ships_to",
         "deploys_to",
-        "owned_by"
+        "owned_by",
+        "carries",
+        "moves"
       ]
     },
     "Kind": {
@@ -76,7 +78,11 @@
         "queue",
         "object_storage",
         "external",
-        "package"
+        "package",
+        "robot",
+        "link",
+        "joint",
+        "sensor"
       ]
     },
     "Meta": {

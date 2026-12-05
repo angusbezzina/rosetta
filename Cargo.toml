@@ -23,6 +23,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "0.9", features = ["serde"] }
 toml_edit = "0.23"
+roxmltree = "0.21"
 serde_spanned = { version = "1", features = ["serde"] }
 schemars = "1"
 sha2 = "0.10"

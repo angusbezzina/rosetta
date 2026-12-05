@@ -137,7 +137,11 @@ fn every_kind_and_edge_kind_round_trips() {
         serde_json::from_str::<Kind>("\"object-storage\"").unwrap(),
         Kind::ObjectStorage
     );
-    assert_eq!(Kind::all().count(), 12);
+    assert_eq!(
+        Kind::all().filter(|k| k.profile() == "software").count(),
+        12
+    );
+    assert_eq!(Kind::parse("joint").map(|k| k.profile()), Some("robot"));
 }
 
 #[test]

@@ -12,7 +12,17 @@ export type Id = string;
  * How two parts relate: a connection kind one of the product's profiles declares, such as `calls` or `reads` in the software profile.
  */
 export type EdgeKind =
-  "calls" | "publishes" | "consumes" | "reads" | "writes" | "runs_on" | "ships_to" | "deploys_to" | "owned_by";
+  | "calls"
+  | "publishes"
+  | "consumes"
+  | "reads"
+  | "writes"
+  | "runs_on"
+  | "ships_to"
+  | "deploys_to"
+  | "owned_by"
+  | "carries"
+  | "moves";
 /**
  * Where a claim about a part or edge came from.
  */
@@ -32,7 +42,11 @@ export type Kind =
   | "queue"
   | "object_storage"
   | "external"
-  | "package";
+  | "package"
+  | "robot"
+  | "link"
+  | "joint"
+  | "sensor";
 
 /**
  * The whole product graph.

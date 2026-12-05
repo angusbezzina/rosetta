@@ -14,7 +14,7 @@ done
 # it never goes stale).
 cargo run --quiet -p rosetta-cli -- atlas bundle fixtures/microservices/repo \
   | python3 -m json.tool --indent 1 > viewer/test/fixture.bundle.json
-for f in environments small-product nested; do
+for f in environments small-product nested robot-arm; do
   cargo run --quiet -p rosetta-cli -- atlas bundle "fixtures/$f/repo" \
     | python3 -m json.tool --indent 1 > "viewer/test/$f.bundle.json"
 done

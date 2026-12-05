@@ -1,0 +1,69 @@
+# Robots from URDF files
+
+The robot profile's extractor (`crates/extract/src/extractors/urdf.rs`). It
+runs when `atlas.toml` selects the profile:
+
+```toml
+[product]
+name = "Heron"
+profiles = ["robot"]
+```
+
+`rosetta init` writes that line itself when the repo has `.urdf` files
+(`["software", "robot"]` when it also finds software to map).
+
+## What it reads
+
+Every `*.urdf` file. A URDF file is XML naming a robot, its links (rigid
+bodies) and its joints (each joining a parent link to a child link).
+
+| URDF | On the map |
+|---|---|
+| `<robot name>` | part `robot:<name>`, the root |
+| `<link>` | part `link:<robot>/<link>`, inside the robot |
+| `<joint>` | part `joint:<robot>/<joint>`, inside the robot |
+| a joint's `<parent>` and `<child>` | `parent link —carries→ joint —moves→ child link` |
+| a joint's `<origin>` | `origin_xyz` and `origin_rpy` on the `carries` connection |
+| a joint's `type`, `<axis>`, `<mimic>` | attributes `type`, `axis`, `mimics` on the joint |
+| `<limit>` | quantities `lower`, `upper`, `effort`, `velocity` on the joint |
+| `<inertial><mass>` | quantity `mass` on the link |
+| `<gazebo reference="link"><sensor>` | part `sensor:<robot>/<name>`, inside that link |
+
+A joint is a part, not a connection, so a reason, a tour step or a
+glossary term can point at it.
+
+Units follow the URDF convention (SI): a turning joint is limited in
+`rad`, `N·m` and `rad/s`; a `prismatic` joint in `m`, `N` and `m/s`; mass
+is in `kg`. A `continuous` joint has no `lower` or `upper`, whatever the
+file says. Limits can then be checked (`docs/limits.md`):
+
+```toml
+[[limit]]
+id = "finger-travel"
+text = "The fingers must not open wider than the 70 mm tray slot."
+select = { kind = "joint", with = { type = "prismatic" } }
+attr = "upper"
+max = "35 mm"
+```
+
+Every part and connection carries evidence with the line and the XML
+path, such as `robot/joint[@name='elbow']`.
+
+## What it does not read
+
+- **xacro.** Only plain URDF is read. For a `.xacro` file with no `.urdf`
+  in the repo, and for a `.urdf` that still has `xacro:` elements, it
+  warns: run `xacro` and save the result.
+- **Meshes.** Mesh files are never opened.
+- **Shapes and positions.** The map is the robot's structure. Drawing it
+  in its real shape is not built yet.
+- Transmissions, Gazebo plugins and materials.
+
+A file that is not well-formed XML is reported with its line and nothing
+is drawn from it.
+
+## Fixture
+
+`fixtures/robot-arm`: Heron, a six-axis arm with a two-finger gripper and a
+wrist camera, written for these tests (it describes no real product), with
+an answer key in `truth.toml`.

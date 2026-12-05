@@ -1,0 +1,19 @@
+schema = 1
+
+[product]
+name = "Heron"
+profiles = ["robot"]
+
+[[limit]]
+id = "wrist-torque"
+text = "The wrist gearbox is rated to 28 N·m; it fails above that."
+select = { ids = ["joint:heron/wrist-roll"] }
+attr = "effort"
+max = "28 N·m"
+
+[[limit]]
+id = "finger-travel"
+text = "The fingers must not open wider than the 70 mm tray slot."
+select = { kind = "joint", with = { type = "prismatic" } }
+attr = "upper"
+max = "35 mm"

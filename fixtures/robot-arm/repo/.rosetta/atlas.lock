@@ -1,0 +1,50 @@
+# The shape of this product's atlas: every part, edge and environment.
+# Written by `rosetta atlas build`; do not edit. A change here is a change
+# to the map, and is reviewed like one.
+schema = 1
+digest = "sha256:1239308530ccda2b981331afb62c5f7bdf0cfc53885836134008beaaf48eb357"
+
+[parts]
+"joint:heron/camera-mount" = { kind = "joint", name = "camera_mount", domain = "heron", inside = "robot:heron" }
+"joint:heron/elbow" = { kind = "joint", name = "elbow", domain = "heron", inside = "robot:heron" }
+"joint:heron/finger-left-slide" = { kind = "joint", name = "finger_left_slide", domain = "heron", inside = "robot:heron" }
+"joint:heron/finger-right-slide" = { kind = "joint", name = "finger_right_slide", domain = "heron", inside = "robot:heron" }
+"joint:heron/flange-mount" = { kind = "joint", name = "flange_mount", domain = "heron", inside = "robot:heron" }
+"joint:heron/gripper-mount" = { kind = "joint", name = "gripper_mount", domain = "heron", inside = "robot:heron" }
+"joint:heron/shoulder-lift" = { kind = "joint", name = "shoulder_lift", domain = "heron", inside = "robot:heron" }
+"joint:heron/shoulder-pan" = { kind = "joint", name = "shoulder_pan", domain = "heron", inside = "robot:heron" }
+"joint:heron/wrist-roll" = { kind = "joint", name = "wrist_roll", domain = "heron", inside = "robot:heron" }
+"link:heron/base-link" = { kind = "link", name = "base_link", domain = "heron", inside = "robot:heron" }
+"link:heron/camera-link" = { kind = "link", name = "camera_link", domain = "heron", inside = "robot:heron" }
+"link:heron/finger-left" = { kind = "link", name = "finger_left", domain = "heron", inside = "robot:heron" }
+"link:heron/finger-right" = { kind = "link", name = "finger_right", domain = "heron", inside = "robot:heron" }
+"link:heron/flange" = { kind = "link", name = "flange", domain = "heron", inside = "robot:heron" }
+"link:heron/forearm-link" = { kind = "link", name = "forearm_link", domain = "heron", inside = "robot:heron" }
+"link:heron/gripper-base" = { kind = "link", name = "gripper_base", domain = "heron", inside = "robot:heron" }
+"link:heron/shoulder-link" = { kind = "link", name = "shoulder_link", domain = "heron", inside = "robot:heron" }
+"link:heron/upper-arm-link" = { kind = "link", name = "upper_arm_link", domain = "heron", inside = "robot:heron" }
+"link:heron/wrist-link" = { kind = "link", name = "wrist_link", domain = "heron", inside = "robot:heron" }
+"robot:heron" = { kind = "robot", name = "heron", domain = "heron" }
+"sensor:heron/wrist-camera" = { kind = "sensor", name = "wrist_camera", domain = "heron", inside = "link:heron/camera-link" }
+
+[edges]
+"joint:heron/camera-mount moves link:heron/camera-link" = {}
+"joint:heron/elbow moves link:heron/forearm-link" = {}
+"joint:heron/finger-left-slide moves link:heron/finger-left" = {}
+"joint:heron/finger-right-slide moves link:heron/finger-right" = {}
+"joint:heron/flange-mount moves link:heron/flange" = {}
+"joint:heron/gripper-mount moves link:heron/gripper-base" = {}
+"joint:heron/shoulder-lift moves link:heron/upper-arm-link" = {}
+"joint:heron/shoulder-pan moves link:heron/shoulder-link" = {}
+"joint:heron/wrist-roll moves link:heron/wrist-link" = {}
+"link:heron/base-link carries joint:heron/shoulder-pan" = {}
+"link:heron/flange carries joint:heron/gripper-mount" = {}
+"link:heron/forearm-link carries joint:heron/wrist-roll" = {}
+"link:heron/gripper-base carries joint:heron/finger-left-slide" = {}
+"link:heron/gripper-base carries joint:heron/finger-right-slide" = {}
+"link:heron/shoulder-link carries joint:heron/shoulder-lift" = {}
+"link:heron/upper-arm-link carries joint:heron/elbow" = {}
+"link:heron/wrist-link carries joint:heron/camera-mount" = {}
+"link:heron/wrist-link carries joint:heron/flange-mount" = {}
+
+[variants]

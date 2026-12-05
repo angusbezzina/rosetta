@@ -37,7 +37,7 @@ test("the city skin draws all twelve kinds inside the unit box", () => {
   assert.equal(KINDS.length, 12);
   const shapes = new Set<string>();
   for (const k of KINDS) {
-    const g = citySkin.geometry(k);
+    const g = citySkin.geometry(k, "compute");
     g.computeBoundingBox();
     const bb = g.boundingBox!;
     assert.ok(bb.min.x >= -0.501 && bb.max.x <= 0.501, `${k} x ${bb.min.x}..${bb.max.x}`);
@@ -230,4 +230,15 @@ test("performance budget: 15k parts stay within instance and frame budgets", () 
   // a frame that changes levels stays within one frame.
   assert.ok(p50(steady) < 2, `steady frame CPU ${p50(steady)} ms`);
   assert.ok(p50(flying) < 25, `flying frame CPU ${p50(flying)} ms`);
+});
+
+test("a kind from another profile is drawn as its archetype", () => {
+  const count = (g: THREE.BufferGeometry) => g.getAttribute("position").count;
+  // A robot's joint is a function; its link is a store.
+  assert.equal(count(citySkin.geometry("joint", "function")), count(citySkin.geometry("function", "function")));
+  assert.equal(count(citySkin.geometry("link", "store")), count(citySkin.geometry("datastore", "store")));
+  const m = new Model(fixture("robot-arm"));
+  const bs = boxes(m, m.bundle.layouts.logical);
+  assert.deepEqual(bs.map((b) => b.id), ["robot:heron"], "the City shows the top level");
+  assert.equal(m.archLabel("function"), "Joint");
 });

@@ -3,7 +3,7 @@
 // district blocks for semantic zoom, boundary walls and edge channels.
 // Building it needs no WebGL, so it is tested and timed in Node.
 import * as THREE from "three";
-import type { Kind } from "../generated/bundle";
+import type { Archetype, Kind } from "../generated/bundle";
 import type { Channel } from "./channels";
 import { type Level } from "./lod";
 import { type Box, type Ground, PLINTH } from "./model";
@@ -19,7 +19,9 @@ export interface Palette {
   denied: string;
   wall: string;
   /** Colour per kind. */
-  kind: Record<Kind, string>;
+  /** Colour per kind; a kind not listed takes its archetype's. */
+  kind: Partial<Record<Kind, string>>;
+  arch?: Partial<Record<Archetype, string>>;
   /** Plinth colours, indexed by provider. */
   providers: string[];
 }
@@ -92,11 +94,18 @@ export class CityScene {
 
     // Buildings in the skin, one instanced mesh per kind.
     const perKind = new Map<Kind, number>();
-    for (const b of boxes) perKind.set(b.kind, (perKind.get(b.kind) ?? 0) + 1);
-    for (const k of KINDS) {
+    const archOf = new Map<Kind, Archetype>();
+    for (const b of boxes) {
+      perKind.set(b.kind, (perKind.get(b.kind) ?? 0) + 1);
+      archOf.set(b.kind, b.archetype);
+      this.archOf.set(b.kind, b.archetype);
+    }
+    // Software's kinds in their fixed order, then any other profile's.
+    const kinds = [...KINDS, ...[...perKind.keys()].filter((k) => !KINDS.includes(k)).sort()];
+    for (const k of kinds) {
       const n = perKind.get(k) ?? 0;
       if (!n) continue;
-      const m = new THREE.InstancedMesh(skin.geometry(k), lambert(), n);
+      const m = new THREE.InstancedMesh(skin.geometry(k, archOf.get(k)!), lambert(), n);
       m.name = `skin:${k}`;
       m.count = 0;
       m.frustumCulled = false;
@@ -125,11 +134,16 @@ export class CityScene {
     this.root.add(this.channelsGroup);
   }
 
+  private readonly archOf = new Map<Kind, Archetype>();
+  private kindHex(k: Kind): string {
+    const a = this.archOf.get(k);
+    return this.palette.kind[k] ?? (a && this.palette.arch?.[a]) ?? this.palette.edge;
+  }
   private readonly kindColours = new Map<Kind, THREE.Color>();
   private kindColour(k: Kind): THREE.Color {
     let c = this.kindColours.get(k);
     if (!c) {
-      c = new THREE.Color(this.palette.kind[k]);
+      c = new THREE.Color(this.kindHex(k));
       this.kindColours.set(k, c);
     }
     return c;
@@ -251,7 +265,7 @@ export class CityScene {
     this.colours.clear();
     for (const b of this.boxes) {
       const over = layers?.get(b.id);
-      const c = new THREE.Color(over?.tint ?? this.palette.kind[b.kind]);
+      const c = new THREE.Color(over?.tint ?? this.kindHex(b.kind));
       if (over?.outline) c.lerp(new THREE.Color(over.outline), 0.6);
       if (over?.faded) c.lerp(fade, 0.75);
       if (b.id === selected) c.set(this.palette.accent);

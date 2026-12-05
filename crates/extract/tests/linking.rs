@@ -71,6 +71,7 @@ fn single_repo_fixtures_link_into_their_truth() {
         "terraform-heavy",
         "microservices",
         "shipped",
+        "robot-arm",
     ] {
         let dir = common::fixtures().join(f);
         let x = extract_repo(&dir.join("repo"), None, &[]).unwrap();

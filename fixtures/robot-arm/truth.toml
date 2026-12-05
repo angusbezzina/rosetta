@@ -1,0 +1,218 @@
+# Ground truth for the robot-arm fixture (Heron), written from the URDF by
+# hand: one part per robot, link, joint and sensor, and the kinematic chain
+# as `parent link carries joint`, `joint moves child link`.
+
+[meta]
+repo = "fixtures/robot-arm"
+grouping = "one part per link, joint and sensor; all inside the robot"
+
+[[node]]
+id = "heron"
+kind = "robot"
+path = "urdf"
+conf = "seen"
+note = "the root: a six-axis arm with a two-finger gripper and a wrist camera"
+
+# ── Links ──────────────────────────────────────────────────────────────────
+[[node]]
+id = "heron/base-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "heron/shoulder-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "heron/upper-arm-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "heron/forearm-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "heron/wrist-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "heron/flange"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "heron/gripper-base"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "heron/finger-left"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "heron/finger-right"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "heron/camera-link"
+kind = "link"
+conf = "seen"
+
+# ── Joints ─────────────────────────────────────────────────────────────────
+[[node]]
+id = "heron/shoulder-pan"
+kind = "joint"
+conf = "seen"
+note = "revolute"
+
+[[node]]
+id = "heron/shoulder-lift"
+kind = "joint"
+conf = "seen"
+note = "revolute"
+
+[[node]]
+id = "heron/elbow"
+kind = "joint"
+conf = "seen"
+note = "revolute"
+
+[[node]]
+id = "heron/wrist-roll"
+kind = "joint"
+conf = "seen"
+note = "continuous"
+
+[[node]]
+id = "heron/flange-mount"
+kind = "joint"
+conf = "seen"
+note = "fixed"
+
+[[node]]
+id = "heron/gripper-mount"
+kind = "joint"
+conf = "seen"
+note = "fixed"
+
+[[node]]
+id = "heron/finger-left-slide"
+kind = "joint"
+conf = "seen"
+note = "prismatic"
+
+[[node]]
+id = "heron/finger-right-slide"
+kind = "joint"
+conf = "seen"
+note = "prismatic, mimics the left finger"
+
+[[node]]
+id = "heron/camera-mount"
+kind = "joint"
+conf = "seen"
+note = "fixed"
+
+# ── Sensors ────────────────────────────────────────────────────────────────
+[[node]]
+id = "heron/wrist-camera"
+kind = "sensor"
+conf = "seen"
+note = "a camera on camera_link, 30 Hz"
+
+# ── The chain ──────────────────────────────────────────────────────────────
+[[edge]]
+from = "heron/base-link"
+to = "heron/shoulder-pan"
+kind = "carries"
+
+[[edge]]
+from = "heron/shoulder-pan"
+to = "heron/shoulder-link"
+kind = "moves"
+
+[[edge]]
+from = "heron/shoulder-link"
+to = "heron/shoulder-lift"
+kind = "carries"
+
+[[edge]]
+from = "heron/shoulder-lift"
+to = "heron/upper-arm-link"
+kind = "moves"
+
+[[edge]]
+from = "heron/upper-arm-link"
+to = "heron/elbow"
+kind = "carries"
+
+[[edge]]
+from = "heron/elbow"
+to = "heron/forearm-link"
+kind = "moves"
+
+[[edge]]
+from = "heron/forearm-link"
+to = "heron/wrist-roll"
+kind = "carries"
+
+[[edge]]
+from = "heron/wrist-roll"
+to = "heron/wrist-link"
+kind = "moves"
+
+[[edge]]
+from = "heron/wrist-link"
+to = "heron/flange-mount"
+kind = "carries"
+
+[[edge]]
+from = "heron/flange-mount"
+to = "heron/flange"
+kind = "moves"
+
+[[edge]]
+from = "heron/flange"
+to = "heron/gripper-mount"
+kind = "carries"
+
+[[edge]]
+from = "heron/gripper-mount"
+to = "heron/gripper-base"
+kind = "moves"
+
+[[edge]]
+from = "heron/gripper-base"
+to = "heron/finger-left-slide"
+kind = "carries"
+
+[[edge]]
+from = "heron/finger-left-slide"
+to = "heron/finger-left"
+kind = "moves"
+
+[[edge]]
+from = "heron/gripper-base"
+to = "heron/finger-right-slide"
+kind = "carries"
+
+[[edge]]
+from = "heron/finger-right-slide"
+to = "heron/finger-right"
+kind = "moves"
+
+[[edge]]
+from = "heron/wrist-link"
+to = "heron/camera-mount"
+kind = "carries"
+
+[[edge]]
+from = "heron/camera-mount"
+to = "heron/camera-link"
+kind = "moves"

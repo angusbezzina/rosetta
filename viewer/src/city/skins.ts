@@ -4,14 +4,31 @@
 // edges never look at a skin, so skins swap freely.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { Kind } from "../generated/bundle";
+import type { Archetype, Kind } from "../generated/bundle";
 
 export interface Skin {
   name: string;
-  /** Geometry for a kind, in the unit box. Called once per kind. */
-  geometry(kind: Kind): THREE.BufferGeometry;
+  /**
+   * Geometry for a kind, in the unit box. Called once per kind. A kind
+   * the skin does not know is drawn as its archetype.
+   */
+  geometry(kind: Kind, archetype: Archetype): THREE.BufferGeometry;
 }
 
+/** The software kind that stands for each archetype in the city skin. */
+export const ARCH_KIND: Record<Archetype, Kind> = {
+  interface: "frontend",
+  compute: "service",
+  function: "function",
+  stream: "queue",
+  store: "datastore",
+  blob: "object_storage",
+  library: "package",
+  external: "external",
+  gate: "entry",
+};
+
+/** The software profile's kinds: the ones the city skin has a building for. */
 export const KINDS: readonly Kind[] = [
   "actor",
   "entry",
@@ -51,8 +68,10 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 /** The city archetype skin: a distinct building for each of the twelve kinds. */
 export const citySkin: Skin = {
   name: "city",
-  geometry(kind) {
+  geometry(kind, archetype): THREE.BufferGeometry {
     switch (kind) {
+      default: // another profile's kind: the building of its archetype
+        return citySkin.geometry(ARCH_KIND[archetype], archetype);
       case "service": // a tower with a setback crown
         return merge([box(-0.5, 0.5, 0, 0.82), box(-0.32, 0.32, 0.82, 1, -0.32, 0.32)]);
       case "worker": // a works hall with a chimney
