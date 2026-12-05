@@ -200,6 +200,8 @@ impl EdgeKind {
     pub const Writes: EdgeKind = EdgeKind("writes");
     /// Runs on an environment (target is an `env:` ID).
     pub const RunsOn: EdgeKind = EdgeKind("runs_on");
+    /// Is released on a channel (target is a `channel:` ID).
+    pub const ShipsTo: EdgeKind = EdgeKind("ships_to");
     /// Delivery tooling ships the target.
     pub const DeploysTo: EdgeKind = EdgeKind("deploys_to");
     /// Owned by a team or actor.
@@ -226,9 +228,10 @@ impl EdgeKind {
         self.def().flow
     }
 
-    /// Points at a variant (an environment); only such a kind may.
-    pub fn to_variant(self) -> bool {
-        self.def().to_variant
+    /// The axis whose variants this kind points at, if it points at
+    /// variants; only such a kind may.
+    pub fn to_axis(self) -> Option<&'static str> {
+        self.def().to_axis.as_deref()
     }
 }
 
@@ -239,6 +242,7 @@ impl Family {
     pub const Store: Family = Family("store");
     pub const Ext: Family = Family("ext");
     pub const Env: Family = Family("env");
+    pub const Channel: Family = Family("channel");
     pub const Pkg: Family = Family("pkg");
     pub const Mod: Family = Family("mod");
 }
@@ -271,9 +275,10 @@ impl Family {
         self.def().segments
     }
 
-    /// Whether IDs in this family name variants (environments), not parts.
-    pub fn is_variant(self) -> bool {
-        self.def().variant
+    /// The axis whose variants use this family; `None` for a family of
+    /// parts.
+    pub fn axis(self) -> Option<&'static str> {
+        rosetta_profile::axis_of_family(self.0).map(|a| a.id.as_str())
     }
 }
 
@@ -307,6 +312,7 @@ mod tests {
             EdgeKind::Reads,
             EdgeKind::Writes,
             EdgeKind::RunsOn,
+            EdgeKind::ShipsTo,
             EdgeKind::DeploysTo,
             EdgeKind::OwnedBy,
         ] {
@@ -318,6 +324,7 @@ mod tests {
             Family::Store,
             Family::Ext,
             Family::Env,
+            Family::Channel,
             Family::Pkg,
             Family::Mod,
         ] {
@@ -336,6 +343,8 @@ mod tests {
         );
         assert!(serde_json::from_str::<Kind>("\"spaceship\"").is_err());
         assert_eq!(Kind::Service.family(), Family::Svc);
-        assert!(EdgeKind::RunsOn.to_variant() && EdgeKind::Calls.is_flow());
+        assert_eq!(EdgeKind::RunsOn.to_axis(), Some("stage"));
+        assert_eq!(Family::Channel.axis(), Some("channel"));
+        assert!(EdgeKind::Calls.is_flow() && EdgeKind::Calls.to_axis().is_none());
     }
 }

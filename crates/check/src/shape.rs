@@ -11,7 +11,7 @@
 //! - `rosetta check` regenerates it and compares (see `rules`).
 //!
 //! The same inputs always give the same bytes: parts, edges and
-//! environments are sorted by ID, and the `digest` line is the SHA-256 of
+//! variants are sorted by ID, and the `digest` line is the SHA-256 of
 //! everything below it, so CI can compare hashes.
 //!
 //! ```toml
@@ -26,7 +26,7 @@
 //! "svc:api calls ext:stripe" = { confidence = 80 }
 //! "svc:api runs_on env:fly-iad" = {}
 //!
-//! [environments]
+//! [variants]
 //! "env:fly-iad" = { provider = "fly", region = "iad" }
 //! ```
 //!
@@ -120,7 +120,7 @@ impl std::fmt::Display for EdgeKey {
 pub struct Shape {
     pub parts: BTreeMap<String, PartShape>,
     pub edges: BTreeMap<EdgeKey, EdgeShape>,
-    pub environments: BTreeMap<String, EnvShape>,
+    pub variants: BTreeMap<String, EnvShape>,
 }
 
 #[derive(Deserialize)]
@@ -133,7 +133,12 @@ struct LockFile {
     #[serde(default)]
     edges: BTreeMap<String, EdgeShape>,
     #[serde(default)]
-    environments: BTreeMap<String, EnvShape>,
+    variants: BTreeMap<String, EnvShape>,
+    /// What `variants` was called before schema v3 of the graph. Still
+    /// read, so the first PR after an upgrade can be judged against its
+    /// base.
+    #[serde(default)]
+    environments: Option<BTreeMap<String, EnvShape>>,
 }
 
 const HEADER: &str = "\
@@ -180,17 +185,17 @@ impl Shape {
                 )
             })
             .collect();
-        let environments = g
-            .environments
+        let variants = g
+            .variants
             .iter()
             .map(|e| {
                 (
                     e.id.to_string(),
                     EnvShape {
-                        provider: e.provider.clone(),
-                        account: e.account.clone(),
-                        region: e.region.clone(),
-                        stage: e.stage.clone(),
+                        provider: e.provider().map(str::to_string),
+                        account: e.account().map(str::to_string),
+                        region: e.region().map(str::to_string),
+                        stage: e.stage().map(str::to_string),
                     },
                 )
             })
@@ -198,7 +203,7 @@ impl Shape {
         Shape {
             parts,
             edges,
-            environments,
+            variants,
         }
     }
 
@@ -226,8 +231,8 @@ impl Shape {
                 .collect(),
         );
         section(
-            "environments",
-            self.environments
+            "variants",
+            self.variants
                 .iter()
                 .map(|(k, v)| (k.clone(), inline(v)))
                 .collect(),
@@ -270,12 +275,15 @@ impl Shape {
             })?;
             edges.insert(key, v);
         }
+        // The digest of a lock from before the rename covers the old
+        // heading, so it cannot be recomputed here.
+        let legacy = f.environments.is_some();
         let s = Shape {
             parts: f.parts,
             edges,
-            environments: f.environments,
+            variants: f.environments.unwrap_or(f.variants),
         };
-        if s.digest() != f.digest {
+        if !legacy && s.digest() != f.digest {
             return Err(Diagnostic::file(
                 path,
                 "digest does not match the content (edited by hand?); run `rosetta atlas build`",
@@ -284,7 +292,7 @@ impl Shape {
         Ok(s)
     }
 
-    /// The environments each part runs on.
+    /// The variants each part runs on.
     pub fn hosting(&self) -> BTreeMap<&str, Vec<&str>> {
         let mut out: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for k in self.edges.keys().filter(|k| k.is_hosting()) {
@@ -381,6 +389,15 @@ mod tests {
         assert_eq!(back, s);
         assert_eq!(back.to_lock(), text);
         assert_eq!(back.resolve("svc:old-api"), Some("svc:api"));
+    }
+
+    #[test]
+    fn reads_a_lock_from_before_variants() {
+        let s = Shape::of(&sample());
+        let old = s.to_lock().replace("[variants]", "[environments]");
+        assert!(old.contains("[environments]"), "the sample has variants");
+        let back = Shape::from_lock(Path::new("atlas.lock"), &old).unwrap();
+        assert_eq!(back, s);
     }
 
     #[test]

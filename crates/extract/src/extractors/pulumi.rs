@@ -744,7 +744,7 @@ impl Extractor for Pulumi {
                 }
             }
 
-            // Stacks: environments.
+            // Stacks: variants.
             let stack_files: Vec<String> = cx
                 .files
                 .all()
@@ -797,10 +797,10 @@ impl Extractor for Pulumi {
                     Source::Declared,
                     &At::new(sf, Some(1)),
                 );
-                e.provider = Some(provider.clone());
-                e.stage = Some(stack.to_string());
-                e.region = region;
-                e.account = account;
+                e.put("provider", Some(provider.clone()));
+                e.put("stage", Some(stack.to_string()));
+                e.put("region", region);
+                e.put("account", account);
                 envs.push(id);
             }
             if envs.is_empty() {
@@ -811,7 +811,7 @@ impl Extractor for Pulumi {
                     Source::Declared,
                     &At::new(&proj, Some(1)),
                 );
-                e.provider = Some(provider.clone());
+                e.put("provider", Some(provider.clone()));
                 envs.push(id);
             }
 
@@ -985,9 +985,9 @@ new gcp.pubsub.Subscription("events-sub", { topic: events.name });
         );
         let envs: Vec<(&str, Option<&str>, Option<&str>)> = f
             .graph
-            .environments
+            .variants
             .iter()
-            .map(|e| (e.id.as_str(), e.stage.as_deref(), e.account.as_deref()))
+            .map(|e| (e.id.as_str(), e.stage(), e.account()))
             .collect();
         assert!(
             envs.contains(&("env:google-prod", Some("prod"), Some("shop-prod"))),

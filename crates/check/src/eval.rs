@@ -105,7 +105,7 @@ pub fn score(graph: &Graph, truth: &Truth, layers: Option<&BTreeSet<String>>) ->
         }
     }
 
-    let scored = |k: EdgeKind| !matches!(k, EdgeKind::RunsOn | EdgeKind::OwnedBy);
+    let scored = |k: EdgeKind| k.to_axis().is_none() && k != EdgeKind::OwnedBy;
     let truth_edges: BTreeSet<(&str, EdgeKind, &str)> = truth
         .edges
         .iter()

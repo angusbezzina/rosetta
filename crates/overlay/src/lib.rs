@@ -532,7 +532,7 @@ impl Overlay {
             .nodes
             .iter()
             .map(|n| n.id.as_str())
-            .chain(graph.environments.iter().map(|e| e.id.as_str()))
+            .chain(graph.variants.iter().map(|e| e.id.as_str()))
             .collect();
         self.references()
             .into_iter()

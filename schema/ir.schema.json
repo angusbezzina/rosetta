@@ -10,12 +10,6 @@
         "$ref": "#/$defs/Edge"
       }
     },
-    "environments": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/Environment"
-      }
-    },
     "nodes": {
       "type": "array",
       "items": {
@@ -27,6 +21,12 @@
       "type": "integer",
       "format": "uint32",
       "minimum": 0
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Variant"
+      }
     }
   },
   "required": [
@@ -83,65 +83,9 @@
         "reads",
         "writes",
         "runs_on",
+        "ships_to",
         "deploys_to",
         "owned_by"
-      ]
-    },
-    "Environment": {
-      "description": "Where parts run or are released: a provider, account or region, and\nstage; or a release channel.",
-      "type": "object",
-      "properties": {
-        "account": {
-          "description": "Account, project or subscription within the provider.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "axis": {
-          "description": "What kind of destination this is. Absent means a place parts run\n(a hosting stage); `channel` means a place they are released to: a\npackage registry, a releases page, an app store.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "id": {
-          "description": "An `env:` ID, such as `env:gcp-staging`.",
-          "$ref": "#/$defs/Id"
-        },
-        "name": {
-          "type": "string"
-        },
-        "provenance": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Provenance"
-          }
-        },
-        "provider": {
-          "description": "Provider, such as `gcp`, `aws`, `cloudflare`, `vercel`, `device`.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "region": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "stage": {
-          "description": "Stage, such as `staging` or `prod`.",
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "id",
-        "name"
       ]
     },
     "Evidence": {
@@ -389,6 +333,54 @@
           "type": "string",
           "const": "agent"
         }
+      ]
+    },
+    "Variant": {
+      "description": "An alternative state of the same product, on one axis: a hosting stage\n(`env:gcp-prod`), a release channel (`channel:npm`), a pose.\n\nVariants differ in two ways. **Membership**: a part points at a variant\nwith a connection whose kind names the axis (`runs_on`, `ships_to`).\n**Overrides**: a variant gives parts new attribute values (`set`).",
+      "type": "object",
+      "properties": {
+        "attrs": {
+          "description": "Facts about the variant. A hosting stage has `provider`, `account`,\n`region` and `stage`; a release channel has `provider`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "axis": {
+          "description": "The axis this variant is on, as a profile declares it.",
+          "type": "string"
+        },
+        "id": {
+          "description": "An ID in the axis's family, such as `env:gcp-staging`.",
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          }
+        },
+        "set": {
+          "description": "Attribute values parts take in this variant, by part ID.",
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^(actor|svc|store|ext|env):[a-z0-9][a-z0-9._-]*$|^(pkg|mod):[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "axis",
+        "name"
       ]
     }
   }

@@ -115,27 +115,27 @@ impl<'a> Doc<'a> {
     }
 
     fn hosts(&self, id: &str) -> Vec<String> {
-        let envs: BTreeMap<&str, &rosetta_ir::Environment> = self
+        let envs: BTreeMap<&str, &rosetta_ir::Variant> = self
             .b
             .graph
-            .environments
+            .variants
             .iter()
             .map(|e| (e.id.as_str(), e))
             .collect();
         // Where it runs first, then where it is released.
-        let mut on: Vec<&&rosetta_ir::Environment> = self
+        let mut on: Vec<&&rosetta_ir::Variant> = self
             .b
             .graph
             .edges
             .iter()
-            .filter(|e| e.kind == EdgeKind::RunsOn && e.from.as_str() == id)
+            .filter(|e| e.kind.to_axis().is_some() && e.from.as_str() == id)
             .filter_map(|e| envs.get(e.to.as_str()))
             .collect();
-        on.sort_by_key(|e| (e.is_channel(), e.name.as_str(), e.region.as_deref()));
+        on.sort_by_key(|e| (e.is_channel(), e.name.as_str(), e.region()));
         let mut out: Vec<String> = on
             .into_iter()
             .map(|e| {
-                [Some(e.name.as_str()), e.region.as_deref()]
+                [Some(e.name.as_str()), e.region()]
                     .into_iter()
                     .flatten()
                     .collect::<Vec<_>>()

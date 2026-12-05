@@ -18,7 +18,9 @@ id = "ext"
 
 [[family]]
 id = "env"
-variant = true
+
+[[family]]
+id = "channel"
 
 [[family]]
 id = "pkg"
@@ -150,10 +152,28 @@ flow = true
 
 [[connection]]
 id = "runs_on"
-to_variant = true
+to_axis = "stage"
+
+[[connection]]
+id = "ships_to"
+to_axis = "channel"
 
 [[connection]]
 id = "deploys_to"
 
 [[connection]]
 id = "owned_by"
+
+# ── Variant axes ───────────────────────────────────────────────────────────
+# A hosting stage: which parts run where.
+[[axis]]
+id = "stage"
+family = "env"
+label = "Environment"
+default = ["prod", "production", "live"]
+
+# A release channel: where parts are released.
+[[axis]]
+id = "channel"
+family = "channel"
+label = "Release channel"

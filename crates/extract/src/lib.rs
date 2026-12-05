@@ -3,7 +3,7 @@
 //! - [`files::RepoFiles`] lists the repo once, in a fixed order, and is the
 //!   only way extractors read files; it refuses files that hold secrets.
 //! - Each [`Extractor`] returns a [`Fragment`]: parts, edges and
-//!   environments, every one with provenance and `file:line` evidence, plus
+//!   variants, every one with provenance and `file:line` evidence, plus
 //!   [`Record`]s (entry points, decisions, owners) and [`Warning`]s.
 //! - [`run`] executes extractors in parallel and merges their fragments by
 //!   ID in a fixed order, so two runs on the same input give byte-identical

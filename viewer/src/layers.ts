@@ -53,7 +53,7 @@ export function categoryColour(value: string, values: string[]): string {
 }
 
 function providers(m: Model): string[] {
-  return [...new Set(m.bundle.graph.environments?.map((e) => e.provider ?? e.id) ?? [])].sort();
+  return [...new Set(m.environments.map((e) => e.provider ?? e.id))].sort();
 }
 
 function providerOf(m: Model, id: string): string | null {
@@ -234,7 +234,7 @@ const PROD = ["prod", "production", "live"];
 
 /** Stages present, production first. */
 export function stages(m: Model): string[] {
-  const all = [...new Set((m.bundle.graph.environments ?? []).map((e) => e.stage).filter((s): s is string => !!s))];
+  const all = [...new Set(m.environments.map((e) => e.stage).filter((s): s is string => !!s))];
   return all.sort((a, b) => Number(PROD.includes(b)) - Number(PROD.includes(a)) || a.localeCompare(b));
 }
 

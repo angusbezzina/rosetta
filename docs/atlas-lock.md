@@ -13,7 +13,7 @@ map" means for change control:
 - `rosetta check` regenerates it and compares (see `rules`).
 
 The same inputs always give the same bytes: parts, edges and
-environments are sorted by ID, and the `digest` line is the SHA-256 of
+variants (environments and release channels) are sorted by ID, and the `digest` line is the SHA-256 of
 everything below it, so CI can compare hashes.
 
 ```toml
@@ -28,7 +28,7 @@ digest = "sha256:5f1c…"
 "svc:api calls ext:stripe" = { confidence = 80 }
 "svc:api runs_on env:fly-iad" = {}
 
-[environments]
+[variants]
 "env:fly-iad" = { provider = "fly", region = "iad" }
 ```
 

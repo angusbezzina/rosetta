@@ -35,7 +35,7 @@ an app.
 ## Release channels
 
 A workflow step that publishes says where a part is released. Channels are
-environments with `axis = "channel"`; the viewer shows them as **Released
+variants on the `channel` axis (`channel:npm`), reached by `ships_to`; the viewer shows them as **Released
 on**, apart from **Runs on**.
 
 | Channel | Steps recognised | Parts it takes |

@@ -762,7 +762,7 @@ fn redacted_exports_hide_every_fixture_identifier() {
         let plain = stdout(&o);
         let b: serde_json::Value = serde_json::from_str(&plain).unwrap();
         let mut secrets: Vec<String> = Vec::new();
-        for e in b["graph"]["environments"].as_array().into_iter().flatten() {
+        for e in b["graph"]["variants"].as_array().into_iter().flatten() {
             for k in ["region", "account"] {
                 if let Some(v) = e[k].as_str() {
                     secrets.push(v.to_string());

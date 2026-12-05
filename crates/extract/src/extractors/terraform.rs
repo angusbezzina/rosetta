@@ -1003,13 +1003,13 @@ impl Extractor for Terraform {
                     Source::Declared,
                     &first,
                 );
-                e.provider = provider.clone();
-                e.stage = stage.map(str::to_string);
+                e.put("provider", provider.clone());
+                e.put("stage", stage.map(str::to_string));
                 if let Some((_, r)) = &reg {
-                    e.region = Some(r.clone());
+                    e.put("region", Some(r.clone()));
                 }
                 if let Some(a) = account(cx, root, d) {
-                    e.account = Some(a);
+                    e.put("account", Some(a));
                 }
             }
 
@@ -1275,9 +1275,9 @@ resource "aws_frobnicator" "x" {}
         assert_eq!(db.kind, Kind::Datastore);
         assert_eq!(db.path.as_deref(), Some("infra/modules/rds"));
         assert!(db.members.contains(&"aws_iam_role.r".to_string()));
-        let env = &f.graph.environments[0];
+        let env = &f.graph.variants[0];
         assert_eq!(env.id.as_str(), "env:aws-staging");
-        assert_eq!(env.region.as_deref(), Some("eu-west-1"));
+        assert_eq!(env.region(), Some("eu-west-1"));
         assert!(
             f.warnings
                 .iter()
@@ -1353,10 +1353,10 @@ resource "aws_frobnicator" "x" {}
         let f = Terraform.extract(&cx).unwrap();
         let acct = |p: &str| {
             f.graph
-                .environments
+                .variants
                 .iter()
-                .find(|e| e.provider.as_deref() == Some(p))
-                .and_then(|e| e.account.clone())
+                .find(|e| e.provider() == Some(p))
+                .and_then(|e| e.account().map(str::to_string))
         };
         assert_eq!(acct("google").as_deref(), Some("acme-prod"));
         assert_eq!(acct("aws").as_deref(), Some("123456789012"));
@@ -1383,7 +1383,7 @@ resource "aws_frobnicator" "x" {}
             ),
         ]);
         let f = Terraform.extract(&cx).unwrap();
-        let envs: Vec<&str> = f.graph.environments.iter().map(|e| e.id.as_str()).collect();
+        let envs: Vec<&str> = f.graph.variants.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(envs, ["env:terraform-staging"]);
         let queues: Vec<&rosetta_ir::Node> = f
             .graph

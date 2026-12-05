@@ -7,7 +7,8 @@ export type Id = string;
 /**
  * How two parts relate: a connection kind one of the product's profiles declares, such as `calls` or `reads` in the software profile.
  */
-export type EdgeKind = "calls" | "publishes" | "consumes" | "reads" | "writes" | "runs_on" | "deploys_to" | "owned_by";
+export type EdgeKind =
+  "calls" | "publishes" | "consumes" | "reads" | "writes" | "runs_on" | "ships_to" | "deploys_to" | "owned_by";
 /**
  * Where a claim about a part or edge came from.
  */
@@ -34,12 +35,12 @@ export type Kind =
  */
 export interface Graph {
   edges: Edge[];
-  environments?: Environment[];
   nodes: Node[];
   /**
    * IR version; always 2 for this crate.
    */
   schema: number;
+  variants?: Variant[];
 }
 /**
  * A typed connection between two parts, or from a part to an environment.
@@ -92,37 +93,6 @@ export interface Evidence {
    * Repo name, when the graph spans several repos.
    */
   repo?: string | null;
-}
-/**
- * Where parts run or are released: a provider, account or region, and
- * stage; or a release channel.
- */
-export interface Environment {
-  /**
-   * Account, project or subscription within the provider.
-   */
-  account?: string | null;
-  /**
-   * What kind of destination this is. Absent means a place parts run
-   * (a hosting stage); `channel` means a place they are released to: a
-   * package registry, a releases page, an app store.
-   */
-  axis?: string | null;
-  /**
-   * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
-   */
-  id: string;
-  name: string;
-  provenance?: Provenance[];
-  /**
-   * Provider, such as `gcp`, `aws`, `cloudflare`, `vercel`, `device`.
-   */
-  provider?: string | null;
-  region?: string | null;
-  /**
-   * Stage, such as `staging` or `prod`.
-   */
-  stage?: string | null;
 }
 /**
  * A system-level part of the product.
@@ -190,4 +160,43 @@ export interface Fingerprint {
    * 64-bit SimHash of the normalised content's tokens, hex.
    */
   simhash: string;
+}
+/**
+ * An alternative state of the same product, on one axis: a hosting stage
+ * (`env:gcp-prod`), a release channel (`channel:npm`), a pose.
+ *
+ * Variants differ in two ways. **Membership**: a part points at a variant
+ * with a connection whose kind names the axis (`runs_on`, `ships_to`).
+ * **Overrides**: a variant gives parts new attribute values (`set`).
+ */
+export interface Variant {
+  /**
+   * Facts about the variant. A hosting stage has `provider`, `account`,
+   * `region` and `stage`; a release channel has `provider`.
+   */
+  attrs?: {
+    [k: string]: string;
+  };
+  /**
+   * The axis this variant is on, as a profile declares it.
+   */
+  axis: string;
+  /**
+   * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
+   */
+  id: string;
+  name: string;
+  provenance?: Provenance[];
+  /**
+   * Attribute values parts take in this variant, by part ID.
+   */
+  set?: {
+    /**
+     * This interface was referenced by `undefined`'s JSON-Schema definition
+     * via the `patternProperty` "^(actor|svc|store|ext|env):[a-z0-9][a-z0-9._-]*$|^(pkg|mod):[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$".
+     */
+    [k: string]: {
+      [k: string]: string;
+    };
+  };
 }

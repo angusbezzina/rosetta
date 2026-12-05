@@ -1,9 +1,7 @@
 //! What an extractor returns: a graph fragment plus warnings, built through
 //! helpers that always attach evidence and provenance.
 
-use rosetta_ir::{
-    Edge, EdgeKind, Environment, Evidence, Graph, Id, Kind, Node, Provenance, Source,
-};
+use rosetta_ir::{Edge, EdgeKind, Evidence, Graph, Id, Kind, Node, Provenance, Source, Variant};
 use serde::Serialize;
 
 /// Something an extractor noticed but did not draw.
@@ -154,25 +152,17 @@ impl Fragment {
     }
 
     /// Add an environment, or add evidence to it.
-    pub fn environment(&mut self, id: Id, name: &str, source: Source, at: &At) -> &mut Environment {
+    pub fn environment(&mut self, id: Id, name: &str, source: Source, at: &At) -> &mut Variant {
         let prov = self.prov(source, at);
-        let idx = match self.graph.environments.iter().position(|e| e.id == id) {
+        let idx = match self.graph.variants.iter().position(|e| e.id == id) {
             Some(i) => i,
             None => {
-                self.graph.environments.push(Environment {
-                    id,
-                    name: name.to_string(),
-                    provider: None,
-                    account: None,
-                    region: None,
-                    stage: None,
-                    axis: None,
-                    provenance: Vec::new(),
-                });
-                self.graph.environments.len() - 1
+                // The ID's family says which axis the variant is on.
+                self.graph.variants.push(Variant::new(id, name));
+                self.graph.variants.len() - 1
             }
         };
-        let e = &mut self.graph.environments[idx];
+        let e = &mut self.graph.variants[idx];
         if !e.provenance.contains(&prov) {
             e.provenance.push(prov);
         }

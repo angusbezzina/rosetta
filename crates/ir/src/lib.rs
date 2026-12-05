@@ -13,7 +13,7 @@ pub mod record;
 
 pub use diag::Diagnostic;
 pub use graph::{
-    Edge, Environment, Evidence, Graph, GraphError, Node, Provenance, SCHEMA_VERSION, Source,
+    Edge, Evidence, Graph, GraphError, Node, Provenance, SCHEMA_VERSION, Source, Variant,
 };
 pub use id::{Fingerprint, Id, IdError, Rename, RenameReason, mint, reconcile, slugify};
 pub use kind::{EdgeKind, Family, Kind};

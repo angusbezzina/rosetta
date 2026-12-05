@@ -77,12 +77,12 @@ pub fn host_env(
         None => provider_name(provider).to_string(),
     };
     let e = f.environment(id.clone(), &name, source, at);
-    e.provider = Some(provider.to_string());
-    if e.stage.is_none() {
-        e.stage = stage.map(str::to_string);
+    e.put("provider", Some(provider.to_string()));
+    if e.stage().is_none() {
+        e.put("stage", stage.map(str::to_string));
     }
-    if e.region.is_none() {
-        e.region = region.map(str::to_string);
+    if e.region().is_none() {
+        e.put("region", region.map(str::to_string));
     }
     id
 }
@@ -1298,8 +1298,8 @@ mod tests {
             EdgeKind::Calls,
             "svc:mealplot"
         ));
-        assert_eq!(f.graph.environments[0].provider.as_deref(), Some("vercel"));
-        assert_eq!(f.graph.environments[0].region.as_deref(), Some("iad1"));
+        assert_eq!(f.graph.variants[0].provider(), Some("vercel"));
+        assert_eq!(f.graph.variants[0].region(), Some("iad1"));
         assert_eq!(f.records[0].name, "GET /api/cron/x");
     }
 
@@ -1343,7 +1343,7 @@ mod tests {
             EdgeKind::RunsOn,
             "env:fly-staging"
         ));
-        assert_eq!(f.graph.environments[1].stage.as_deref(), Some("staging"));
+        assert_eq!(f.graph.variants[1].stage(), Some("staging"));
         assert!(!format!("{f:?}").contains("SECRET_THING"));
     }
 

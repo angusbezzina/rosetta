@@ -17,7 +17,7 @@ pub mod workspace;
 pub use domains::assign_domains;
 pub use linker::{LinkReport, image_name, link, link_key, link_with};
 
-use rosetta_ir::{Edge, Environment, Graph, Id, Node};
+use rosetta_ir::{Edge, Graph, Id, Node, Variant};
 use std::collections::BTreeMap;
 
 /// Two repos disagree about a part.
@@ -156,9 +156,9 @@ fn merge_inner(graphs: &[(String, Graph)], set_repo: bool) -> Merged {
         }
     }
 
-    let mut envs: BTreeMap<Id, Environment> = BTreeMap::new();
+    let mut envs: BTreeMap<Id, Variant> = BTreeMap::new();
     for (_, g) in graphs {
-        for e in &g.environments {
+        for e in &g.variants {
             envs.entry(e.id.clone())
                 .and_modify(|have| have.provenance.extend(e.provenance.iter().cloned()))
                 .or_insert_with(|| e.clone());
@@ -173,7 +173,7 @@ fn merge_inner(graphs: &[(String, Graph)], set_repo: bool) -> Merged {
     let mut graph = Graph {
         nodes: nodes.into_values().map(|(_, n)| n).collect(),
         edges: edges.into_values().collect(),
-        environments: envs.into_values().collect(),
+        variants: envs.into_values().collect(),
         ..Graph::default()
     };
     graph.canonicalize();

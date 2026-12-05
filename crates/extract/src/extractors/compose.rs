@@ -118,7 +118,7 @@ impl Extractor for Compose {
                 Source::Declared,
                 &At::new(rel, None),
             )
-            .provider = Some("compose".into());
+            .put("provider", Some("compose"));
             let dir = parent(rel);
 
             for (key, svc) in services {

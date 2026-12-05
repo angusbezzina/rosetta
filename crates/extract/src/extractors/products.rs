@@ -17,8 +17,8 @@
 //!
 //! ## Release channels (E14.2)
 //!
-//! A workflow step that publishes gives the units it ships a `runs_on` edge
-//! to a channel: an environment with `axis = "channel"`. GitHub Releases
+//! A workflow step that publishes gives the units it ships a `ships_to`
+//! connection to a channel: a variant on the `channel` axis. GitHub Releases
 //! and Homebrew take the repo's CLIs, binaries and desktop apps; a package
 //! registry takes the units of its ecosystem; a container registry takes the
 //! units with a Dockerfile; app stores take the mobile apps. Commented
@@ -37,7 +37,7 @@
 
 use crate::unit::{Unit, dockerfile_in, in_dir, units};
 use crate::{At, Context, ExtractError, Extractor, Fragment};
-use rosetta_ir::{EdgeKind, Environment, Family, Id, Kind, Source};
+use rosetta_ir::{EdgeKind, Family, Id, Kind, Source};
 
 pub struct Products;
 
@@ -479,11 +479,11 @@ impl Extractor for Products {
                 e.label = Some("served by".into());
             }
             for (c, at) in to {
-                let env = Id::from_name(Family::Env, c.slug).expect("channel slugs are valid");
+                let env = Id::from_name(Family::Channel, c.slug).expect("channel slugs are valid");
                 let e = f.environment(env.clone(), c.name, Source::Declared, at);
-                e.provider = Some(c.provider.to_string());
-                e.axis = Some(Environment::CHANNEL.to_string());
-                f.edge(&unit.id, EdgeKind::RunsOn, &env, Source::Declared, at);
+                e.put("provider", Some(c.provider.to_string()));
+
+                f.edge(&unit.id, EdgeKind::ShipsTo, &env, Source::Declared, at);
             }
         }
         // A dbt project is a pipeline even with no package manifest.
@@ -664,12 +664,12 @@ mod tests {
         assert_eq!(
             edges,
             [
-                "svc:sharpen runs_on env:crates-io",
-                "svc:sharpen runs_on env:github-releases",
+                "svc:sharpen ships_to channel:crates-io",
+                "svc:sharpen ships_to channel:github-releases",
             ]
         );
-        assert!(f.graph.environments.iter().all(|e| e.is_channel()));
-        let line = f.graph.environments[1].provenance[0].evidence[0].line;
+        assert!(f.graph.variants.iter().all(|e| e.is_channel()));
+        let line = f.graph.variants[1].provenance[0].evidence[0].line;
         assert_eq!(line, Some(6), "evidence at the release step");
     }
 

@@ -283,7 +283,7 @@ export class MapView {
       st.edges === "none"
         ? []
         : st.edges === "all"
-          ? this.model.bundle.graph.edges.filter((e) => e.kind !== "runs_on" && e.kind !== "owned_by" && e.kind !== "deploys_to")
+          ? this.model.bundle.graph.edges.filter((e) => !this.model.isMembership(e.kind) && e.kind !== "owned_by" && e.kind !== "deploys_to")
           : sel
             ? [...this.model.flows(sel, "down"), ...this.model.flows(sel, "up")]
             : [];

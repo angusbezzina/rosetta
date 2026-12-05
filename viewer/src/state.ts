@@ -137,6 +137,6 @@ export function stageOf(m: import("./model").Model, st: State): string | null {
 
 function defaultStageOf(m: import("./model").Model): string | null {
   const prod = ["prod", "production", "live"];
-  const all = (m.bundle.graph.environments ?? []).map((e) => e.stage).filter((s): s is string => !!s);
+  const all = m.environments.map((e) => e.stage).filter((s): s is string => !!s);
   return all.find((s) => prod.includes(s)) ?? null;
 }

@@ -240,7 +240,7 @@ pub fn relink(
         .nodes
         .iter()
         .map(|n| n.id.as_str())
-        .chain(graph.environments.iter().map(|e| e.id.as_str()))
+        .chain(graph.variants.iter().map(|e| e.id.as_str()))
         .collect();
     let refs = overlay.references();
     let referenced: BTreeSet<String> = refs.iter().map(|(_, id)| id.clone()).collect();
