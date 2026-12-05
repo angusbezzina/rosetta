@@ -213,7 +213,7 @@ export interface Graph {
   edges: Edge[];
   nodes: Node[];
   /**
-   * IR version; always 2 for this crate.
+   * IR version; always 3 for this crate.
    */
   schema: number;
   variants?: Variant[];

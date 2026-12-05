@@ -1,4 +1,4 @@
-# Releasing v0.1 (E12.4, G6)
+# Releasing (E12.4, G6)
 
 ## Checklist
 
@@ -18,7 +18,8 @@
 
 1. Merge to `main` with every gate green.
 2. Update `CHANGELOG.md` and the version in `Cargo.toml` (`workspace.package.version`).
-3. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`.
+3. Tag and push: `git tag v0.2.0 && git push origin v0.2.0` (the tag
+   matches the version).
 4. The release workflow builds and attaches the archives and checksums.
 5. Smoke test: `curl -fsSL https://raw.githubusercontent.com/angusbezzina/rosetta/main/install.sh | sh`,
    then `rosetta init` and `rosetta atlas serve --open` on a real repo.

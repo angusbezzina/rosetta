@@ -391,7 +391,7 @@ impl Variant {
 /// The whole product graph.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Graph {
-    /// IR version; always 2 for this crate.
+    /// IR version; always 3 for this crate.
     pub schema: u32,
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,

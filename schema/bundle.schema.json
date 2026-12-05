@@ -525,7 +525,7 @@
           }
         },
         "schema": {
-          "description": "IR version; always 2 for this crate.",
+          "description": "IR version; always 3 for this crate.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0

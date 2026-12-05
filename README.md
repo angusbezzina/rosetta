@@ -9,7 +9,12 @@ connect, and why they are the way they are. You can view it as a 2D Map, a
   of project-specific terms, changed only through reviewed PRs.
 - **Checked**: CI fails when the map stops matching the code.
 
-Status: v0.1 release candidate. Planning lives in beads (`bd ready`).
+Software is the first subject it reads. Since v0.2 the kinds of part and
+connection come from a **profile**, and a second one reads robots from
+URDF files: the structure, the limits, and the body in its real shape and
+in each named pose (`docs/profiles.md`, `docs/extractors/urdf.md`).
+
+Status: v0.2. Planning lives in beads (`bd ready`).
 
 ## Install
 
