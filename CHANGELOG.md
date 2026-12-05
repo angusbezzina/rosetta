@@ -36,6 +36,9 @@ not read.
   `pose` axis. The viewer's Pose menu and `--pose <name>` draw the body in
   each; parts are drawn by their true outline, so a tilted link looks
   tilted. A pose outside a joint's declared limits fails `rosetta check`.
+- **3D Model.** A product with a body has a 3D view of it: each part as
+  the shape its source gives, in any named pose. Click a part for its
+  details.
 - **Limits can filter by attribute:** `select = { kind = "joint", with =
   { type = "prismatic" } }`.
 - **Typed attributes, on connections too.** `attrs` values are text,

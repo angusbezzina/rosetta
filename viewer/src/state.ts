@@ -3,7 +3,7 @@
 // any view can be linked to and reloads land in the same place.
 import type { Projection } from "./model";
 
-export type View = "map" | "city" | "outline";
+export type View = "map" | "city" | "outline" | "model";
 export type EdgeMode = "selection" | "all" | "none";
 export type Theme = "auto" | "light" | "dark";
 export type Blast = "both" | "up" | "down";
@@ -42,7 +42,7 @@ export const DEFAULTS: State = {
   step: 0,
 };
 
-const VIEWS: readonly View[] = ["map", "city", "outline"];
+const VIEWS: readonly View[] = ["map", "city", "outline", "model"];
 const EDGES: readonly EdgeMode[] = ["selection", "all", "none"];
 const THEMES: readonly Theme[] = ["auto", "light", "dark"];
 const BLASTS: readonly Blast[] = ["both", "up", "down"];

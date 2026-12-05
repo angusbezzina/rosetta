@@ -50,8 +50,10 @@ max = "35 mm"
 Every part and connection carries evidence with the line and the XML
 path, such as `robot/joint[@name='elbow']`.
 
-## Two views
+## Three views
 
+- **3D Model**: the links as solids in three dimensions, in any named
+  pose (`docs/viewer.md`).
 - **Structure** (group by domain): the robot as a box around its links and
   joints, like any other map. Good for reasons, ownership and review.
 - **Real shape** (the `body` projection): each link where the file puts
