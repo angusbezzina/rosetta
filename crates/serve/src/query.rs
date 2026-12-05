@@ -661,6 +661,7 @@ mod tests {
         let layouts = rosetta_layout::Layouts {
             logical: rosetta_layout::logical(&g, &Default::default(), None),
             deployment: rosetta_layout::deployment(&g, &Default::default()),
+            body: None,
         };
         build(
             g,

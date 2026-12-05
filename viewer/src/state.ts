@@ -61,7 +61,7 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
     view: oneOf(p.get("view"), VIEWS, base.view),
     sel: p.get("sel") ?? null,
     q: p.get("q") ?? "",
-    proj: oneOf(p.get("proj"), ["logical", "deployment"] as const, base.proj),
+    proj: oneOf(p.get("proj"), ["logical", "deployment", "body"] as const, base.proj),
     edges: oneOf(p.get("edges"), EDGES, base.edges),
     blast: oneOf(p.get("blast"), BLASTS, base.blast),
     theme: oneOf(p.get("theme"), THEMES, base.theme),

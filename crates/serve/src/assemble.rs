@@ -49,6 +49,7 @@ pub fn layout_options(overlay: Option<&Overlay>) -> rosetta_layout::Options {
             .iter()
             .filter_map(|h| Id::parse(h.get_ref()).ok())
             .collect(),
+        pose: Default::default(),
     }
 }
 
@@ -101,6 +102,7 @@ pub fn assemble(root: &Path, mut graph: Graph, opts: &Options) -> Result<Bundle,
     let layouts = Layouts {
         logical: rosetta_layout::logical(&graph, &lo, read_layout_lock(root).as_ref()),
         deployment: rosetta_layout::deployment(&graph, &lo),
+        body: rosetta_layout::body(&graph, &lo),
     };
     let reviewed = rosetta_overlay::relink::read_reviewed(&overlay_dir(root));
     let findings = overlay

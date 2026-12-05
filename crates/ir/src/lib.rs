@@ -14,7 +14,8 @@ pub mod value;
 
 pub use diag::Diagnostic;
 pub use graph::{
-    Anchor, Edge, Evidence, Graph, GraphError, Node, Provenance, SCHEMA_VERSION, Source, Variant,
+    Anchor, Edge, Evidence, Form, Graph, GraphError, Node, Provenance, SCHEMA_VERSION, Shape,
+    Source, Variant,
 };
 pub use id::{Fingerprint, Id, IdError, Rename, RenameReason, mint, reconcile, slugify};
 pub use kind::{EdgeKind, Family, Kind};

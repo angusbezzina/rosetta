@@ -229,6 +229,7 @@ pub(crate) fn layout(graph: &Graph, options: &Options) -> Layout {
         regions,
         parts,
         warnings: Vec::new(),
+        unit: None,
     }
     .finish()
 }

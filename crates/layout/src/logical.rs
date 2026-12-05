@@ -135,6 +135,7 @@ pub(crate) fn layout(graph: &Graph, options: &Options, previous: Option<&LayoutL
         regions,
         parts,
         warnings,
+        unit: None,
     }
     .finish()
 }

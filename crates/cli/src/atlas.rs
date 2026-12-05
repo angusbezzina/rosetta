@@ -739,11 +739,18 @@ pub fn layout_cmd(
         None => serde_json::to_string(&rosetta_layout::Layouts {
             logical: logical(),
             deployment: rosetta_layout::deployment(&g, &o),
+            body: rosetta_layout::body(&g, &o),
         })?,
         Some(rosetta_layout::Projection::Logical) => logical().to_json(),
         Some(rosetta_layout::Projection::Deployment) => {
             rosetta_layout::deployment(&g, &o).to_json()
         }
+        Some(rosetta_layout::Projection::Body) => match rosetta_layout::body(&g, &o) {
+            Some(l) => l.to_json(),
+            None => {
+                bail!("this product has no body projection: no selected profile gives positions")
+            }
+        },
     };
     println!("{json}");
     Ok(ExitCode::SUCCESS)
@@ -858,6 +865,12 @@ pub fn export_cmd(root: &Path, a: &ExportArgs) -> Result<ExitCode> {
             let layout = match a.projection {
                 rosetta_layout::Projection::Logical => &b.layouts.logical,
                 rosetta_layout::Projection::Deployment => &b.layouts.deployment,
+                rosetta_layout::Projection::Body => match &b.layouts.body {
+                    Some(l) => l,
+                    None => bail!(
+                        "this product has no body projection: no selected profile gives positions"
+                    ),
+                },
             };
             let svg = rosetta_render::svg::map_svg(
                 layout,

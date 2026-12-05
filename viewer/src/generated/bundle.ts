@@ -49,6 +49,57 @@ export type Kind =
   | "joint"
   | "sensor";
 /**
+ * A part's real shape, in the unit its profile names (metres for a
+ * robot), with where it sits in the part's own frame.
+ */
+export type Shape = {
+  /**
+   * Its rotation in that frame: roll, pitch and yaw, in radians.
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  rpy?: [number, number, number] | null;
+  /**
+   * Offset of the shape's centre from the part's frame.
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  xyz?: [number, number, number] | null;
+} & Shape1;
+export type Shape1 =
+  | {
+      box: {
+        /**
+         * @minItems 3
+         * @maxItems 3
+         */
+        size: [number, number, number];
+      };
+    }
+  | {
+      cylinder: {
+        l: number;
+        r: number;
+      };
+    }
+  | {
+      sphere: {
+        r: number;
+      };
+    }
+  | {
+      mesh: {
+        file: string;
+        /**
+         * @minItems 3
+         * @maxItems 3
+         */
+        scale?: [number, number, number] | null;
+      };
+    };
+/**
  * A skin-neutral shape class. Skins decide how each one looks.
  */
 export type Archetype =
@@ -60,7 +111,7 @@ export type Slot = "lot" | "dock" | "gate" | "inside";
 /**
  * Which grouping the layout shows.
  */
-export type Projection = "logical" | "deployment";
+export type Projection = "logical" | "deployment" | "body";
 /**
  * What a region is.
  */
@@ -304,6 +355,11 @@ export interface Node {
    */
   repo?: string | null;
   /**
+   * The part's real shape, when its source gives one. Extractors set
+   * it; nobody writes it by hand.
+   */
+  shape?: Shape | null;
+  /**
    * True when this repo only references the part; another repo defines it.
    */
   stub?: boolean;
@@ -374,6 +430,10 @@ export interface Variant {
  * Both projections, as the viewer loads them.
  */
 export interface Layouts {
+  /**
+   * The product in its real shape, when a profile gives positions.
+   */
+  body?: Layout | null;
   deployment: Layout;
   logical: Layout;
 }
@@ -395,6 +455,11 @@ export interface Layout {
    * Layout document version; always 1.
    */
   schema: number;
+  /**
+   * Present in a given layout: the real unit its coordinates are whole
+   * numbers of (`mm`). Absent when coordinates are lots.
+   */
+  unit?: string | null;
   /**
    * Pins that could not be honoured, and similar notes.
    */
@@ -425,12 +490,35 @@ export interface Placed {
    * Placed where the overlay pins it.
    */
   pinned?: boolean;
+  /**
+   * In a given layout: where the part is in three dimensions.
+   */
+  pose?: Pose | null;
   rect: Rect1;
   /**
    * The region it sits in.
    */
   region: string;
   slot: Slot;
+}
+/**
+ * A position and a rotation in a given layout.
+ */
+export interface Pose {
+  /**
+   * The part's origin, in whole units of the layout's `unit`.
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  at: [number, number, number];
+  /**
+   * Its rotation, a unit quaternion `[w, x, y, z]`.
+   *
+   * @minItems 4
+   * @maxItems 4
+   */
+  rot: [number, number, number, number];
 }
 /**
  * An axis-aligned rectangle on the lot grid. `y` grows southwards.
@@ -638,5 +726,5 @@ export interface ViewInfo {
   /**
    * Which grouping the layout shows.
    */
-  projection: "logical" | "deployment";
+  projection: "logical" | "deployment" | "body";
 }

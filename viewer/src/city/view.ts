@@ -152,7 +152,7 @@ export class CityView implements ViewHandle {
   private build(st: State): void {
     this.city?.dispose();
     if (this.city) this.scene.remove(this.city.root);
-    const layout = this.model.layout(st.proj);
+    const layout = this.model.grouped(st.proj);
     // Hidden graph layers leave their lots empty; nothing else moves.
     const bs = boxes(this.model, layout).filter((b) => partShown(this.model, st, b.id));
     this.byId = new Map(bs.map((b) => [b.id, b]));
@@ -170,7 +170,7 @@ export class CityView implements ViewHandle {
   private startCamera(): void {
     const st = this.store.get();
     const v = getViewport(st.proj);
-    const b = this.model.layout(st.proj).bounds;
+    const b = this.model.grouped(st.proj).bounds;
     const cx = v?.cx ?? b.x + b.w / 2;
     const cz = v?.cy ?? b.y + b.h / 2;
     const w = v?.w ?? Math.max(b.w, b.h) + 6;
@@ -242,7 +242,7 @@ export class CityView implements ViewHandle {
           ? [...this.model.flows(sel, "down"), ...this.model.flows(sel, "up")]
           : [];
     const list = [...own, ...activeLayers(st).flatMap((l) => l.lines?.(this.model) ?? [])];
-    const regions = new Map(grounds(this.model.layout(st.proj)).map((g) => [g.id, g]));
+    const regions = new Map(grounds(this.model.grouped(st.proj)).map((g) => [g.id, g]));
     this.city.setChannels(channels(list, this.byId, regions));
     this.dirty = true;
   }
@@ -262,7 +262,7 @@ export class CityView implements ViewHandle {
     const H = r.height;
     const v = new THREE.Vector3();
     const items: { text: string; x: number; y: number; d: number; strong: boolean }[] = [];
-    const layout = this.model.layout(this.store.get().proj);
+    const layout = this.model.grouped(this.store.get().proj);
     for (const g of layout.regions) {
       if (g.parent) continue;
       v.set(g.rect.x, 0.3, g.rect.y).project(this.camera);
@@ -337,7 +337,7 @@ export class CityView implements ViewHandle {
     canvas.addEventListener("keydown", (ev) => {
       const st = this.store.get();
       const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-      const parts = this.model.layout(st.proj).parts;
+      const parts = this.model.grouped(st.proj).parts;
       if (ev.key in dirs) {
         const [dx, dy] = dirs[ev.key];
         const next = st.sel ? nearest(parts, st.sel, dx, dy) : [...parts].sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x)[0]?.id;
@@ -353,7 +353,7 @@ export class CityView implements ViewHandle {
   }
 
   private fit(): void {
-    const b = this.model.layout(this.store.get().proj).bounds;
+    const b = this.model.grouped(this.store.get().proj).bounds;
     void this.controls.fitToBox(new THREE.Box3(new THREE.Vector3(b.x, 0, b.y), new THREE.Vector3(b.x + b.w, 3, b.y + b.h)), !reducedMotion());
   }
 
@@ -367,7 +367,7 @@ export class CityView implements ViewHandle {
 
   /** Morph between projections: every building keeps its shape and moves. */
   private startMorph(prev: State, st: State): void {
-    const from = new Map(boxes(this.model, this.model.layout(prev.proj)).map((b) => [b.id, b]));
+    const from = new Map(boxes(this.model, this.model.grouped(prev.proj)).map((b) => [b.id, b]));
     this.build(st);
     if (reducedMotion()) return;
     this.morph = { from, to: this.byId, start: performance.now() };

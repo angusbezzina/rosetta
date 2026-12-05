@@ -642,6 +642,13 @@
           "format": "uint32",
           "minimum": 0
         },
+        "unit": {
+          "description": "Present in a given layout: the real unit its coordinates are whole\nnumbers of (`mm`). Absent when coordinates are lots.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "warnings": {
           "description": "Pins that could not be honoured, and similar notes.",
           "type": "array",
@@ -668,6 +675,17 @@
       "description": "Both projections, as the viewer loads them.",
       "type": "object",
       "properties": {
+        "body": {
+          "description": "The product in its real shape, when a profile gives positions.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Layout"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "deployment": {
           "$ref": "#/$defs/Layout"
         },
@@ -771,6 +789,17 @@
           "type": [
             "string",
             "null"
+          ]
+        },
+        "shape": {
+          "description": "The part's real shape, when its source gives one. Extractors set\nit; nobody writes it by hand.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shape"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "stub": {
@@ -908,6 +937,17 @@
           "description": "Placed where the overlay pins it.",
           "type": "boolean"
         },
+        "pose": {
+          "description": "In a given layout: where the part is in three dimensions.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pose"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "rect": {
           "$ref": "#/$defs/Rect"
         },
@@ -926,6 +966,36 @@
         "slot",
         "region",
         "rect"
+      ]
+    },
+    "Pose": {
+      "description": "A position and a rotation in a given layout.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "The part's origin, in whole units of the layout's `unit`.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "rot": {
+          "description": "Its rotation, a unit quaternion `[w, x, y, z]`.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        }
+      },
+      "required": [
+        "at",
+        "rot"
       ]
     },
     "ProductInfo": {
@@ -1008,6 +1078,11 @@
           "description": "Provider › account › region.",
           "type": "string",
           "const": "deployment"
+        },
+        {
+          "description": "The thing in its real shape: positions given by the source, not\nassigned by Rosetta.",
+          "type": "string",
+          "const": "body"
         }
       ]
     },
@@ -1163,6 +1238,144 @@
           "description": "Not run.",
           "type": "string",
           "const": "off"
+        }
+      ]
+    },
+    "Shape": {
+      "description": "A part's real shape, in the unit its profile names (metres for a\nrobot), with where it sits in the part's own frame.",
+      "type": "object",
+      "properties": {
+        "rpy": {
+          "description": "Its rotation in that frame: roll, pitch and yaw, in radians.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "xyz": {
+          "description": "Offset of the shape's centre from the part's frame.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        }
+      },
+      "oneOf": [
+        {
+          "description": "A box, by its size along x, y and z.",
+          "type": "object",
+          "properties": {
+            "box": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3
+                }
+              },
+              "required": [
+                "size"
+              ]
+            }
+          },
+          "required": [
+            "box"
+          ]
+        },
+        {
+          "description": "A cylinder along z, by radius and length.",
+          "type": "object",
+          "properties": {
+            "cylinder": {
+              "type": "object",
+              "properties": {
+                "l": {
+                  "type": "number",
+                  "format": "double"
+                },
+                "r": {
+                  "type": "number",
+                  "format": "double"
+                }
+              },
+              "required": [
+                "r",
+                "l"
+              ]
+            }
+          },
+          "required": [
+            "cylinder"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sphere": {
+              "type": "object",
+              "properties": {
+                "r": {
+                  "type": "number",
+                  "format": "double"
+                }
+              },
+              "required": [
+                "r"
+              ]
+            }
+          },
+          "required": [
+            "sphere"
+          ]
+        },
+        {
+          "description": "A mesh file in the repo. Rosetta never opens it; a viewer may.",
+          "type": "object",
+          "properties": {
+            "mesh": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "scale": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3
+                }
+              },
+              "required": [
+                "file"
+              ]
+            }
+          },
+          "required": [
+            "mesh"
+          ]
         }
       ]
     },

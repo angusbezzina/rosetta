@@ -4,6 +4,17 @@
   "description": "Both projections, as the viewer loads them.",
   "type": "object",
   "properties": {
+    "body": {
+      "description": "The product in its real shape, when a profile gives positions.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Layout"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "deployment": {
       "$ref": "#/$defs/Layout"
     },
@@ -124,6 +135,13 @@
           "format": "uint32",
           "minimum": 0
         },
+        "unit": {
+          "description": "Present in a given layout: the real unit its coordinates are whole\nnumbers of (`mm`). Absent when coordinates are lots.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "warnings": {
           "description": "Pins that could not be honoured, and similar notes.",
           "type": "array",
@@ -163,6 +181,17 @@
           "description": "Placed where the overlay pins it.",
           "type": "boolean"
         },
+        "pose": {
+          "description": "In a given layout: where the part is in three dimensions.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pose"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "rect": {
           "$ref": "#/$defs/Rect"
         },
@@ -183,6 +212,36 @@
         "rect"
       ]
     },
+    "Pose": {
+      "description": "A position and a rotation in a given layout.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "The part's origin, in whole units of the layout's `unit`.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "rot": {
+          "description": "Its rotation, a unit quaternion `[w, x, y, z]`.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        }
+      },
+      "required": [
+        "at",
+        "rot"
+      ]
+    },
     "Projection": {
       "description": "Which grouping the layout shows.",
       "oneOf": [
@@ -195,6 +254,11 @@
           "description": "Provider › account › region.",
           "type": "string",
           "const": "deployment"
+        },
+        {
+          "description": "The thing in its real shape: positions given by the source, not\nassigned by Rosetta.",
+          "type": "string",
+          "const": "body"
         }
       ]
     },

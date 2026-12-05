@@ -27,6 +27,11 @@ not read.
   evidence with XML paths (`docs/extractors/urdf.md`). `rosetta init`
   selects it when a repo has `.urdf` files. `ATLAS.md` describes a
   non-software product by its parts and their facts.
+- **Real shape.** A part may carry a `shape`, and a profile may give
+  positions instead of having Rosetta assign them. A robot has a third
+  projection, `body`: each link where the URDF puts it, at its real size,
+  on the Map ("Group by: Real shape") and in exported images
+  (`--projection body`), with a scale bar (`docs/layout.md`).
 - **Limits can filter by attribute:** `select = { kind = "joint", with =
   { type = "prismatic" } }`.
 - **Typed attributes, on connections too.** `attrs` values are text,

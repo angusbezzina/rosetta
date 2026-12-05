@@ -111,6 +111,8 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     select("Group by", "proj", [
       ["logical", "Domain"],
       ["deployment", "Where it runs"],
+      // Only a product whose source gives positions has a real shape.
+      ...(model.hasBody ? [["body", "Real shape"] as [string, string]] : []),
     ]),
     select("Connections", "edges", [
       ["selection", "Of the selection"],

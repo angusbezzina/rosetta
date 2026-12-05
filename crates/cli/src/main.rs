@@ -449,6 +449,8 @@ enum SchemaKind {
 enum ProjectionArg {
     Logical,
     Deployment,
+    /// The product in its real shape (profiles that give positions).
+    Body,
 }
 
 impl From<ProjectionArg> for rosetta_layout::Projection {
@@ -456,6 +458,7 @@ impl From<ProjectionArg> for rosetta_layout::Projection {
         match p {
             ProjectionArg::Logical => rosetta_layout::Projection::Logical,
             ProjectionArg::Deployment => rosetta_layout::Projection::Deployment,
+            ProjectionArg::Body => rosetta_layout::Projection::Body,
         }
     }
 }

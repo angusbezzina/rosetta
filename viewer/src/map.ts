@@ -141,12 +141,16 @@ export class MapView {
       return d;
     };
     this.byId = new Map(this.layout.parts.map((p) => [p.id, p]));
-    for (const p of [...this.layout.parts].sort((a, b) => depth(a) - depth(b))) {
+    // In a given layout parts overlap as the real things do: the largest go underneath.
+    const given = !!this.layout.unit;
+    const order = (a: Placed, b: Placed) => depth(a) - depth(b) || (given ? b.rect.w * b.rect.h - a.rect.w * a.rect.h : 0);
+    for (const p of [...this.layout.parts].sort(order)) {
       if (this.model.hidden.has(p.id)) continue;
-      const card = this.card(p);
+      const card = given ? this.outline(p) : this.card(p);
       this.cards.set(p.id, card);
       this.partsLayer.append(card);
     }
+    if (given) this.regionsLayer.append(this.scaleBar());
     this.proj = st.proj;
     if (keepCamera) return;
     // Open where the City (or an earlier Map) was looking (E7.7).
@@ -156,6 +160,49 @@ export class MapView {
       this.cam = { x: v.cx - v.w / 2, y: v.cy - h / 2, w: v.w, h };
       this.apply();
     } else this.fit();
+  }
+
+  /**
+   * A part of a given layout: its outline seen from the side, at its real
+   * size. A root is the frame around its parts; a joint is a mark where
+   * two links meet.
+   */
+  private outline(p: Placed): SVGGElement {
+    const n = this.model.node(p.id);
+    const name = n?.name ?? p.id;
+    const { x, y, w, h } = p.rect;
+    const root = p.slot !== "inside";
+    const mark = p.archetype === "function";
+    const g = s("g", {
+      class: `part given arch-${p.archetype}${root ? " root" : ""}${mark ? " mark" : ""}`,
+      "data-id": p.id,
+      id: `part-${cssId(p.id)}`,
+      role: "img",
+      "aria-label": `${name}, ${this.model.archLabel(p.archetype).toLowerCase()}`,
+    });
+    g.append(s("title", {}, `${name} (${p.id})`));
+    if (mark) {
+      g.append(s("circle", { class: "card", cx: x + w / 2, cy: y + h / 2, r: 0.28 }));
+    } else {
+      g.append(s("rect", { class: "card", x, y, width: w, height: h, rx: root ? 0.3 : 0.08 }));
+    }
+    if (root) {
+      g.append(s("text", { class: "label root-label", x, y: y - 0.3 }, name));
+    } else if (!mark && w >= 3 && h >= 0.6) {
+      g.append(s("text", { class: "label", x: x + w / 2, y: y + h / 2 + 0.12, "text-anchor": "middle" }, labelLines(name, w - 0.3, false)[0]));
+    }
+    return g;
+  }
+
+  /** A given layout is in real units: say how long a stretch of it is. */
+  private scaleBar(): SVGGElement {
+    const perLot = (this.layout as Layout & { perLot?: number }).perLot ?? 1;
+    const len = [1000, 500, 200, 100, 50, 20, 10].find((l) => l / perLot <= 8) ?? 10;
+    const b = this.layout.bounds;
+    const y = b.y + b.h + 0.9;
+    const g = s("g", { class: "scale-bar", "aria-hidden": "true" });
+    g.append(s("path", { d: `M${b.x} ${y}h${len / perLot}` }), s("text", { x: b.x + len / perLot + 0.3, y: y + 0.12 }, `${len} ${this.layout.unit}`));
+    return g;
   }
 
   private card(p: Placed): SVGGElement {

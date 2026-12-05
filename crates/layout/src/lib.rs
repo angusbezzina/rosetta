@@ -20,6 +20,7 @@
 
 mod deployment;
 pub mod footprint;
+mod given;
 mod lock;
 mod logical;
 mod nest;
@@ -90,6 +91,9 @@ pub enum Projection {
     Logical,
     /// Provider › account › region.
     Deployment,
+    /// The thing in its real shape: positions given by the source, not
+    /// assigned by Rosetta.
+    Body,
 }
 
 /// What a region is.
@@ -153,6 +157,18 @@ pub struct Placed {
     /// Placed where the overlay pins it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    /// In a given layout: where the part is in three dimensions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pose: Option<Pose>,
+}
+
+/// A position and a rotation in a given layout.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Pose {
+    /// The part's origin, in whole units of the layout's `unit`.
+    pub at: [i32; 3],
+    /// Its rotation, a unit quaternion `[w, x, y, z]`.
+    pub rot: [f64; 4],
 }
 
 /// One projection of the map: the document the viewer draws.
@@ -173,6 +189,10 @@ pub struct Layout {
     /// Pins that could not be honoured, and similar notes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
+    /// Present in a given layout: the real unit its coordinates are whole
+    /// numbers of (`mm`). Absent when coordinates are lots.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
 }
 
 impl Layout {
@@ -225,6 +245,9 @@ pub struct Options {
     pub pins: Vec<Pin>,
     /// Parts hidden from every view; they get no place.
     pub hidden: Vec<Id>,
+    /// For a given layout: the position of each joint that is not at
+    /// zero, in radians or metres.
+    pub pose: std::collections::BTreeMap<Id, f64>,
 }
 
 /// Region ID of a domain's district. Parts without a domain share
@@ -240,6 +263,12 @@ const UNASSIGNED: &str = "~unassigned";
 /// fresh. Either way the result depends only on the inputs.
 pub fn logical(graph: &Graph, options: &Options, previous: Option<&LayoutLock>) -> Layout {
     logical::layout(graph, options, previous)
+}
+
+/// Lay out the body projection: the product in its real shape, from
+/// positions its source gives. `None` when no selected profile gives any.
+pub fn body(graph: &Graph, options: &Options) -> Option<Layout> {
+    given::applies(graph).then(|| given::body(graph, options))
 }
 
 /// Lay out the deployment projection (provider › account › region).
@@ -264,6 +293,7 @@ impl Entry<'_> {
             region: region.to_string(),
             rect,
             pinned,
+            pose: None,
         }
     }
 }
@@ -321,6 +351,9 @@ pub(crate) fn collect<'a>(
 pub struct Layouts {
     pub logical: Layout,
     pub deployment: Layout,
+    /// The product in its real shape, when a profile gives positions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<Layout>,
 }
 
 /// JSON Schema of [`Layouts`], for the viewer's generated types.

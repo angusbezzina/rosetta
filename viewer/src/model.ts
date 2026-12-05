@@ -103,8 +103,28 @@ export class Model {
     return this.nodes.get(id);
   }
 
+  /** The layout the Map draws. A given layout is scaled from its real unit to lots. */
   layout(p: Projection): Layout {
+    if (p === "body" && this.bundle.layouts.body) {
+      this.body ??= scaleGiven(this.bundle.layouts.body);
+      return this.body;
+    }
+    return this.grouped(p);
+  }
+  private body: Layout | null = null;
+
+  /**
+   * A layout that groups parts into regions, for the views that need
+   * groups (the Outline, the City). The body has none: it falls back to
+   * the logical one.
+   */
+  grouped(p: Projection): Layout {
     return p === "deployment" ? this.bundle.layouts.deployment : this.bundle.layouts.logical;
+  }
+
+  /** Whether the product can be drawn in its real shape. */
+  get hasBody(): boolean {
+    return !!this.bundle.layouts.body;
   }
 
   notesFor(id: string): Note[] {
@@ -250,4 +270,25 @@ function push<K, V>(m: Map<K, V[]>, k: K, v: V): void {
 /** Center of a placed part, in lots. */
 export function center(p: Placed): [number, number] {
   return [p.rect.x + p.rect.w / 2, p.rect.y + p.rect.h / 2];
+}
+
+/** Lots the longer side of a given layout spans on the Map. */
+const GIVEN_SPAN = 36;
+
+/**
+ * A given layout in lots: its real coordinates scaled so the longer side
+ * spans GIVEN_SPAN. `unit` is kept, and `perLot` says how many units one
+ * lot stands for, so a scale bar can be drawn.
+ */
+export function scaleGiven(l: Layout): Layout & { perLot: number } {
+  const perLot = Math.max(l.bounds.w, l.bounds.h, 1) / GIVEN_SPAN;
+  const r = (x: Layout["bounds"]) => ({ x: x.x / perLot, y: x.y / perLot, w: x.w / perLot, h: x.h / perLot });
+  return {
+    ...l,
+    perLot,
+    width: l.width / perLot,
+    bounds: r(l.bounds),
+    regions: l.regions.map((g) => ({ ...g, rect: r(g.rect) })),
+    parts: l.parts.map((p) => ({ ...p, rect: r(p.rect) })),
+  };
 }

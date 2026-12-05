@@ -27,6 +27,7 @@ bodies) and its joints (each joining a parent link to a child link).
 | a joint's `type`, `<axis>`, `<mimic>` | attributes `type`, `axis`, `mimics` on the joint |
 | `<limit>` | quantities `lower`, `upper`, `effort`, `velocity` on the joint |
 | `<inertial><mass>` | quantity `mass` on the link |
+| a link's first `<visual>` (else `<collision>`) | the link's `shape`: a box, cylinder or sphere, or a mesh by its file name |
 | `<gazebo reference="link"><sensor>` | part `sensor:<robot>/<name>`, inside that link |
 
 A joint is a part, not a connection, so a reason, a tour step or a
@@ -49,14 +50,26 @@ max = "35 mm"
 Every part and connection carries evidence with the line and the XML
 path, such as `robot/joint[@name='elbow']`.
 
+## Two views
+
+- **Structure** (group by domain): the robot as a box around its links and
+  joints, like any other map. Good for reasons, ownership and review.
+- **Real shape** (the `body` projection): each link where the file puts
+  it, at its real size, seen from the side, with a mark at each joint and
+  a scale bar. Positions come from multiplying the joint origins down the
+  chain from the base; every joint is at zero. That is arithmetic on the
+  file's own numbers, not simulation. See `docs/layout.md`.
+
+```bash
+rosetta atlas export --format png --projection body
+```
+
 ## What it does not read
 
 - **xacro.** Only plain URDF is read. For a `.xacro` file with no `.urdf`
   in the repo, and for a `.urdf` that still has `xacro:` elements, it
   warns: run `xacro` and save the result.
 - **Meshes.** Mesh files are never opened.
-- **Shapes and positions.** The map is the robot's structure. Drawing it
-  in its real shape is not built yet.
 - Transmissions, Gazebo plugins and materials.
 
 A file that is not well-formed XML is reported with its line and nothing

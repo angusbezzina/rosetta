@@ -47,6 +47,57 @@ export type Kind =
   | "link"
   | "joint"
   | "sensor";
+/**
+ * A part's real shape, in the unit its profile names (metres for a
+ * robot), with where it sits in the part's own frame.
+ */
+export type Shape = {
+  /**
+   * Its rotation in that frame: roll, pitch and yaw, in radians.
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  rpy?: [number, number, number] | null;
+  /**
+   * Offset of the shape's centre from the part's frame.
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  xyz?: [number, number, number] | null;
+} & Shape1;
+export type Shape1 =
+  | {
+      box: {
+        /**
+         * @minItems 3
+         * @maxItems 3
+         */
+        size: [number, number, number];
+      };
+    }
+  | {
+      cylinder: {
+        l: number;
+        r: number;
+      };
+    }
+  | {
+      sphere: {
+        r: number;
+      };
+    }
+  | {
+      mesh: {
+        file: string;
+        /**
+         * @minItems 3
+         * @maxItems 3
+         */
+        scale?: [number, number, number] | null;
+      };
+    };
 
 /**
  * The whole product graph.
@@ -196,6 +247,11 @@ export interface Node {
    * Repo that defines the part, in a multi-repo product.
    */
   repo?: string | null;
+  /**
+   * The part's real shape, when its source gives one. Extractors set
+   * it; nobody writes it by hand.
+   */
+  shape?: Shape | null;
   /**
    * True when this repo only references the part; another repo defines it.
    */

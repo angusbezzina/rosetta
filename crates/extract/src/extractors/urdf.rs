@@ -11,13 +11,14 @@
 //! | a joint's parent and child | `parent link —carries→ joint —moves→ child link` |
 //! | `<origin>`, `<axis>` | attributes on the `carries` connection and the joint |
 //! | `<limit>`, `<mass>` | quantities: `"150 N·m"`, `"3.14 rad/s"`, `"2.275 kg"` |
+//! | a link's `<visual>` geometry | the link's shape; a mesh by reference |
 //! | `<gazebo reference><sensor>` | part `sensor:<robot>/<name>`, inside its link |
 //!
 //! Only plain `.urdf` is read. A `.xacro` file with no `.urdf` beside it is
 //! reported: run `xacro` and save the result. Meshes are never opened.
 
 use crate::{At, Context, ExtractError, Extractor, Fragment, WarningCode};
-use rosetta_ir::{EdgeKind, Id, Kind, Source, slugify};
+use rosetta_ir::{EdgeKind, Form, Id, Kind, Shape, Source, slugify};
 use roxmltree::{Document, Node};
 
 pub struct Urdf;
@@ -45,6 +46,56 @@ fn num(s: &str) -> Option<String> {
 fn triple(s: &str) -> Option<String> {
     let v: Vec<String> = s.split_whitespace().filter_map(num).collect();
     (v.len() == 3).then(|| v.join(" "))
+}
+
+/// Three numbers as values.
+fn vec3(s: &str) -> Option<[f64; 3]> {
+    let v: Vec<f64> = s
+        .split_whitespace()
+        .filter_map(|x| x.parse::<f64>().ok().filter(|v| v.is_finite()))
+        .collect();
+    (v.len() == 3).then(|| [v[0], v[1], v[2]])
+}
+
+/// A link's shape: its first `<visual>`, else its first `<collision>`.
+fn shape(link: Node) -> Option<Shape> {
+    let holder = child(link, "visual").or_else(|| child(link, "collision"))?;
+    let g = child(holder, "geometry")?
+        .children()
+        .find(Node::is_element)?;
+    let f = |a: &str| {
+        g.attribute(a)
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .filter(|v| v.is_finite())
+    };
+    let form = match g.tag_name().name() {
+        "box" => Form::Box {
+            size: g.attribute("size").and_then(vec3)?,
+        },
+        "cylinder" => Form::Cylinder {
+            r: f("radius")?,
+            l: f("length")?,
+        },
+        "sphere" => Form::Sphere { r: f("radius")? },
+        "mesh" => Form::Mesh {
+            file: g.attribute("filename")?.to_string(),
+            scale: g.attribute("scale").and_then(vec3),
+        },
+        _ => return None,
+    };
+    let origin = child(holder, "origin");
+    let zero = |v: &[f64; 3]| v.iter().all(|x| *x == 0.0);
+    Some(Shape {
+        form,
+        xyz: origin
+            .and_then(|o| o.attribute("xyz"))
+            .and_then(vec3)
+            .filter(|v| !zero(v)),
+        rpy: origin
+            .and_then(|o| o.attribute("rpy"))
+            .and_then(vec3)
+            .filter(|v| !zero(v)),
+    })
 }
 
 fn part_id(family: &str, robot: &str, name: &str) -> Option<Id> {
@@ -95,6 +146,7 @@ fn robot(f: &mut Fragment, file: &str, doc: &Document) {
         let here = at(file, doc, l, &format!("robot/link[@name='{lname}']"));
         let n = f.node(id, link_kind, lname, Source::Declared, &here);
         n.parent = Some(rid.clone());
+        n.shape = shape(l);
         if let Some(m) = child(l, "inertial")
             .and_then(|i| child(i, "mass"))
             .and_then(|m| m.attribute("value"))
