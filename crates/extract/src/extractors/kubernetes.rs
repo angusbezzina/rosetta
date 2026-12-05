@@ -8,7 +8,7 @@
 //!   or Job is a `function`; a DaemonSet, or a Deployment/StatefulSet that no
 //!   Service selects, is a `worker`; one an Ingress routes `/` to is a
 //!   `frontend`; anything else is a `service`.
-//! - **Namespaces** become environments `env:kubernetes-<namespace>`
+//! - **Namespaces** become variants `env:kubernetes-<namespace>`
 //!   (`default` when none is set); every workload `runs_on` its namespace.
 //! - **Services and Ingresses** fold into the workloads they select. Each
 //!   Ingress path is an `entry_point` record on its target. A path like
@@ -624,7 +624,7 @@ impl Kubernetes {
                     Source::Declared,
                     &at,
                 );
-                env.provider = Some("kubernetes".into());
+                env.put("provider", Some("kubernetes"));
             }
         }
 
@@ -809,7 +809,7 @@ impl Kubernetes {
                     Source::Declared,
                     &at,
                 )
-                .provider = Some("kubernetes".into());
+                .put("provider", Some("kubernetes"));
                 f.edge(&id, EdgeKind::RunsOn, &env, Source::Declared, &at);
             }
             workloads.push(Workload { doc: i, id });

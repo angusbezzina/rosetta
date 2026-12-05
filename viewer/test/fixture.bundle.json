@@ -21,8 +21,10 @@
      "id": "ext"
     },
     {
-     "id": "env",
-     "variant": true
+     "id": "env"
+    },
+    {
+     "id": "channel"
     },
     {
      "id": "pkg",
@@ -148,13 +150,34 @@
     },
     {
      "id": "runs_on",
-     "to_variant": true
+     "to_axis": "stage"
+    },
+    {
+     "id": "ships_to",
+     "to_axis": "channel"
     },
     {
      "id": "deploys_to"
     },
     {
      "id": "owned_by"
+    }
+   ],
+   "axis": [
+    {
+     "id": "stage",
+     "family": "env",
+     "label": "Environment",
+     "default": [
+      "prod",
+      "production",
+      "live"
+     ]
+    },
+    {
+     "id": "channel",
+     "family": "channel",
+     "label": "Release channel"
     }
    ],
    "legend": {
@@ -1557,11 +1580,14 @@
     ]
    }
   ],
-  "environments": [
+  "variants": [
    {
     "id": "env:kubernetes-larder",
+    "axis": "stage",
     "name": "kubernetes larder",
-    "provider": "kubernetes",
+    "attrs": {
+     "provider": "kubernetes"
+    },
     "provenance": [
      {
       "source": "declared",

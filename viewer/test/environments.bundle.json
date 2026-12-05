@@ -21,8 +21,10 @@
      "id": "ext"
     },
     {
-     "id": "env",
-     "variant": true
+     "id": "env"
+    },
+    {
+     "id": "channel"
     },
     {
      "id": "pkg",
@@ -148,13 +150,34 @@
     },
     {
      "id": "runs_on",
-     "to_variant": true
+     "to_axis": "stage"
+    },
+    {
+     "id": "ships_to",
+     "to_axis": "channel"
     },
     {
      "id": "deploys_to"
     },
     {
      "id": "owned_by"
+    }
+   ],
+   "axis": [
+    {
+     "id": "stage",
+     "family": "env",
+     "label": "Environment",
+     "default": [
+      "prod",
+      "production",
+      "live"
+     ]
+    },
+    {
+     "id": "channel",
+     "family": "channel",
+     "label": "Release channel"
     }
    ],
    "legend": {
@@ -671,14 +694,17 @@
     ]
    }
   ],
-  "environments": [
+  "variants": [
    {
     "id": "env:aws-prod",
+    "axis": "stage",
     "name": "aws prod",
-    "provider": "aws",
-    "account": "111111111111",
-    "region": "us-east-1",
-    "stage": "prod",
+    "attrs": {
+     "account": "111111111111",
+     "provider": "aws",
+     "region": "us-east-1",
+     "stage": "prod"
+    },
     "provenance": [
      {
       "source": "declared",
@@ -693,11 +719,14 @@
    },
    {
     "id": "env:aws-staging",
+    "axis": "stage",
     "name": "aws staging",
-    "provider": "aws",
-    "account": "222222222222",
-    "region": "us-west-2",
-    "stage": "staging",
+    "attrs": {
+     "account": "222222222222",
+     "provider": "aws",
+     "region": "us-west-2",
+     "stage": "staging"
+    },
     "provenance": [
      {
       "source": "declared",

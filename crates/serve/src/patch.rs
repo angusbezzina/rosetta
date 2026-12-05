@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 const KEYED: &[(&str, &[&str])] = &[
     ("graph.nodes", &["id"]),
     ("graph.edges", &["from", "kind", "to"]),
-    ("graph.environments", &["id"]),
+    ("graph.variants", &["id"]),
     ("layouts.logical.parts", &["id"]),
     ("layouts.logical.regions", &["id"]),
     ("layouts.deployment.parts", &["id"]),

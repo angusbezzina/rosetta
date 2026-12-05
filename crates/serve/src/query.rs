@@ -5,7 +5,7 @@
 //! | Question | Answers |
 //! |---|---|
 //! | `part X` | what X is: kind, domain, owners, hosting, reasons, vocabulary, evidence |
-//! | `hosting X` | where X runs and why: environments, hosting reasons, IaC evidence first |
+//! | `hosting X` | where X runs and why: variants, hosting reasons, IaC evidence first |
 //! | `callers X` / `calls X` | what calls X / what X calls, with inferred edges marked |
 //! | `blast X [--down] [--hops N]` | what breaks if X fails: everything that depends on it, by hop |
 //! | `owner X` | who owns X: `owned_by` edges, else the domain's code owners |
@@ -178,18 +178,18 @@ impl<'a> Atlas<'a> {
     }
 
     fn hosts(&self, id: &str) -> Vec<Value> {
-        let envs: BTreeMap<&str, &rosetta_ir::Environment> = self
+        let envs: BTreeMap<&str, &rosetta_ir::Variant> = self
             .b
             .graph
-            .environments
+            .variants
             .iter()
             .map(|e| (e.id.as_str(), e))
             .collect();
         self.out(id)
-            .filter(|e| e.kind == EdgeKind::RunsOn)
+            .filter(|e| e.kind.to_axis().is_some())
             .filter_map(|e| envs.get(e.to.as_str()))
             .map(|e| {
-                json!({"env": e.id, "name": e.name, "provider": e.provider, "account": e.account, "region": e.region, "stage": e.stage, "axis": e.axis})
+                json!({"env": e.id, "name": e.name, "provider": e.provider(), "account": e.account(), "region": e.region(), "stage": e.stage(), "axis": e.axis})
             })
             .collect()
     }

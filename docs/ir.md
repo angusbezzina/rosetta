@@ -6,6 +6,13 @@ renderers and the viewer. It lives in `crates/ir`; its JSON Schema is
 `viewer/src/generated/ir.ts` are generated from that schema
 (`scripts/gen-types.sh`, checked in CI).
 
+**Variants** are alternative states of the same product, grouped by axis.
+The software profile has two axes: `stage` (hosting environments, `env:`
+IDs, reached by `runs_on`) and `channel` (release channels, `channel:`
+IDs, reached by `ships_to`). A variant's facts are in `attrs`; `set` gives
+parts new attribute values in that variant. Only a connection kind that
+names an axis may point at a variant.
+
 Kinds of part, kinds of connection and ID families are declared by
 **profiles** (`docs/profiles.md`), not fixed here. The ones below belong to
 the software profile, the default.
@@ -17,7 +24,7 @@ the software profile, the default.
   "schema": 3,
   "nodes": [ { "id": "svc:portal", "kind": "service", "name": "Portal", "provenance": [ ... ] } ],
   "edges": [ { "from": "ext:stripe", "to": "svc:portal", "kind": "calls", "label": "webhook" } ],
-  "environments": [ { "id": "env:gcp-staging", "name": "GCP staging", "provider": "gcp", "account": "acme-staging", "region": "europe-west1", "stage": "staging" } ]
+  "variants": [ { "id": "env:gcp-staging", "axis": "stage", "name": "GCP staging", "attrs": { "provider": "gcp", "account": "acme-staging", "region": "europe-west1", "stage": "staging" } } ]
 }
 ```
 

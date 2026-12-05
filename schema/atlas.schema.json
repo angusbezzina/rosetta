@@ -125,6 +125,7 @@
         "reads",
         "writes",
         "runs_on",
+        "ships_to",
         "deploys_to",
         "owned_by"
       ]

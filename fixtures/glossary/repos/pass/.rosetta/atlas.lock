@@ -2,7 +2,7 @@
 # Written by `rosetta atlas build`; do not edit. A change here is a change
 # to the map, and is reviewed like one.
 schema = 1
-digest = "sha256:7be11d8581f937999ea1c13b42a632ae6634744389010c0e4a0e87874f7159a5"
+digest = "sha256:3d221ff776417babe5fdae6d6e82d544bd19a93addeaf2b4e90c9f8ceca6e7a2"
 
 [parts]
 "store:ledger-db" = { kind = "datastore", name = "ledger-db", domain = "books" }
@@ -12,5 +12,5 @@ digest = "sha256:7be11d8581f937999ea1c13b42a632ae6634744389010c0e4a0e87874f7159a
 "store:ledger-db runs_on env:compose" = {}
 "svc:tally-api runs_on env:compose" = {}
 
-[environments]
+[variants]
 "env:compose" = { provider = "compose" }

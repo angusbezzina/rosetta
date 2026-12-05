@@ -202,19 +202,19 @@ fn shipped_parts_name_their_release_channels() {
         .graph
         .edges
         .iter()
-        .filter(|e| e.kind == rosetta_ir::EdgeKind::RunsOn)
+        .filter(|e| e.kind == rosetta_ir::EdgeKind::ShipsTo)
         .map(|e| format!("{} -> {}", e.from, e.to))
         .collect();
     assert_eq!(
         released,
         [
-            "pkg:burnish-sdk -> env:npm",
-            "svc:burnish -> env:crates-io",
-            "svc:burnish -> env:github-releases",
-            "svc:burnish-mobile -> env:app-stores",
+            "pkg:burnish-sdk -> channel:npm",
+            "svc:burnish -> channel:crates-io",
+            "svc:burnish -> channel:github-releases",
+            "svc:burnish-mobile -> channel:app-stores",
         ]
     );
-    assert!(x.graph.environments.iter().all(|e| e.is_channel()));
+    assert!(x.graph.variants.iter().all(|e| e.is_channel()));
     let served = x
         .graph
         .edges

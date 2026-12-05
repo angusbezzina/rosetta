@@ -2,7 +2,7 @@
 # Written by `rosetta atlas build`; do not edit. A change here is a change
 # to the map, and is reviewed like one.
 schema = 1
-digest = "sha256:e613d6f9207d75cb548285e9f9489ba28ec346bda7cc2cd3eece14e806f3292e"
+digest = "sha256:8b74e2d8273e6a6284480cb24d435b47c828603045f9a6beeb0c4cbdd1c64a49"
 
 [parts]
 "actor:user" = { kind = "actor", name = "User", domain = "web" }
@@ -43,6 +43,6 @@ digest = "sha256:e613d6f9207d75cb548285e9f9489ba28ec346bda7cc2cd3eece14e806f3292
 "svc:weekly-digest runs_on env:supabase" = {}
 "svc:weekly-digest writes store:supabase-storage" = { confidence = 80 }
 
-[environments]
+[variants]
 "env:supabase" = { provider = "supabase" }
 "env:vercel" = { provider = "vercel", region = "iad1" }

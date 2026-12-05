@@ -125,8 +125,8 @@ fn replace_word(s: &str, from: &str, to: &str) -> String {
 pub fn graph(g: &mut Graph) -> Redactions {
     let mut r = Redactions::default();
     // Accounts and regions get stable aliases, in environment ID order.
-    let mut envs: Vec<usize> = (0..g.environments.len()).collect();
-    envs.sort_by(|a, b| g.environments[*a].id.cmp(&g.environments[*b].id));
+    let mut envs: Vec<usize> = (0..g.variants.len()).collect();
+    envs.sort_by(|a, b| g.variants[*a].id.cmp(&g.variants[*b].id));
     let alias = |value: &str, kind: &str, r: &mut Redactions| -> String {
         if let Some((_, to)) = r.tokens.iter().find(|(f, _)| f == value) {
             return to.clone();
@@ -137,23 +137,25 @@ pub fn graph(g: &mut Graph) -> Redactions {
         to
     };
     for &i in &envs {
-        let e = &mut g.environments[i];
-        if let Some(a) = e.account.take() {
-            e.account = Some(alias(&a, "account", &mut r));
+        let e = &mut g.variants[i];
+        if let Some(a) = e.attrs.remove("account") {
+            e.attrs
+                .insert("account".into(), alias(&a, "account", &mut r));
         }
-        if let Some(reg) = e.region.take() {
-            e.region = Some(alias(&reg, "region", &mut r));
+        if let Some(reg) = e.attrs.remove("region") {
+            e.attrs
+                .insert("region".into(), alias(&reg, "region", &mut r));
         }
     }
     // Longest first, so a value never shadows a longer one containing it.
     r.tokens
         .sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
 
-    // Environment IDs and names, rebuilt from provider and stage.
+    // Variant IDs and names, rebuilt from provider and stage.
     let mut used: BTreeMap<String, usize> = BTreeMap::new();
     for &i in &envs {
-        let e = &mut g.environments[i];
-        let base = [e.provider.as_deref(), e.stage.as_deref()]
+        let e = &mut g.variants[i];
+        let base = [e.provider(), e.stage()]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
@@ -177,7 +179,7 @@ pub fn graph(g: &mut Graph) -> Redactions {
             r.ids.insert(e.id.to_string(), new);
             e.id = id;
         }
-        e.name = [e.provider.as_deref(), e.stage.as_deref()]
+        e.name = [e.provider(), e.stage()]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
@@ -279,7 +281,7 @@ pub fn bundle(b: &mut Bundle, r: &Redactions) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rosetta_ir::{Edge, EdgeKind, Environment, Kind, Node};
+    use rosetta_ir::{Edge, EdgeKind, Kind, Node, Variant};
 
     #[test]
     fn hides_hosts_accounts_and_regions() {
@@ -294,16 +296,12 @@ mod tests {
             Kind::Worker,
             "worker us-east-1",
         ));
-        g.environments.push(Environment {
-            id: Id::parse("env:aws-iad").unwrap(),
-            name: "AWS iad".into(),
-            provider: Some("aws".into()),
-            account: Some("123456789012".into()),
-            region: Some("iad".into()),
-            stage: None,
-            axis: None,
-            provenance: vec![],
-        });
+        g.variants.push(
+            Variant::new(Id::parse("env:aws-iad").unwrap(), "AWS iad")
+                .with("provider", Some("aws"))
+                .with("account", Some("123456789012"))
+                .with("region", Some("iad")),
+        );
         g.edges.push(Edge::new(
             Id::parse("svc:worker-us-east-1").unwrap(),
             EdgeKind::RunsOn,
@@ -323,7 +321,7 @@ mod tests {
             assert!(!json.contains(secret), "{secret} leaked: {json}");
         }
         assert!(json.contains("express"));
-        assert_eq!(g.environments[0].id.as_str(), "env:aws");
+        assert_eq!(g.variants[0].id.as_str(), "env:aws");
         assert_eq!(g.edges[0].to.as_str(), "env:aws");
         assert_eq!(g.edges[0].from.as_str(), "svc:redacted-1");
         assert_eq!(r.text("runs in iad"), "runs in region-1");

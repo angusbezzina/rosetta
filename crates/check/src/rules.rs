@@ -7,7 +7,7 @@
 //! | `generated` | error | `atlas.lock` is missing, or a generated output (`[outputs]`) differs from regeneration |
 //! | `unmapped` | error | IaC, compose, Kubernetes or a platform config deploys a runtime or store the atlas lacks |
 //! | `new-external` | error | an external service joins the map without a why (D2) |
-//! | `hosting-moved` | error | a part moved to other environments without a hosting reason naming the new one (D2) |
+//! | `hosting-moved` | error | a part moved to other variants without a hosting reason naming the new one (D2) |
 //! | `shape` | warn | anything else about the map changed and `atlas.lock` was not rebuilt |
 //! | `boundary` | error | an edge crosses a `[[boundary]]` |
 //! | `missing-why` | error | a part in a `check.why_required` family has no why |
@@ -40,7 +40,7 @@
 //! - its `reviewed` date (else its `date`) is more than
 //!   `check.stale_after_days` (default 365) days old; or
 //! - its part changed materially since that review: another kind, other
-//!   environments, or code whose fingerprint drifted more than
+//!   variants, or code whose fingerprint drifted more than
 //!   `MATERIAL_BITS` (8) SimHash bits.
 //!
 //! `rosetta atlas build` records what each part looked like at its latest

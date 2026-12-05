@@ -25,9 +25,10 @@ The vocabulary is a TOML file compiled into the binary:
 
 | Table | Fields | Meaning |
 |---|---|---|
-| `[[family]]` | `id`, `segments`, `variant` | An ID prefix. `segments` allows `/` in the slug; `variant` marks IDs that name environments, not parts |
+| `[[family]]` | `id`, `segments` | An ID prefix. `segments` allows `/` in the slug |
 | `[[kind]]` | `id`, `aliases`, `family`, `archetype`, `label`, `height` | A kind of part: its ID family, the shape it is drawn as, what a reader calls it, and its height in the 3D view |
-| `[[connection]]` | `id`, `flow`, `to_variant` | A kind of connection. `flow` counts for reach and data flow; `to_variant` points at an environment |
+| `[[connection]]` | `id`, `flow`, `to_axis` | A kind of connection. `flow` counts for reach and data flow; `to_axis` makes it point at a variant on that axis (membership) |
+| `[[axis]]` | `id`, `family`, `label`, `default` | A way the product has variants: its ID family, what one variant is called, and the names of the variant a reader starts on |
 | `[legend]` | one entry per archetype | What each of the nine shapes is called in this profile |
 
 A name means one thing across all profiles: no two may declare the same

@@ -10,6 +10,11 @@ not read.
   (`crates/profile/data/software.toml`). A product selects profiles with
   `[product] profiles` in `atlas.toml`; the default is `["software"]`.
   Software maps are unchanged. See `docs/profiles.md`.
+- **Variants replace environments.** `graph.environments` is now
+  `graph.variants`, grouped by axis. Hosting stages are the `stage` axis
+  (`env:` IDs, `runs_on`); release channels are the `channel` axis
+  (`channel:` IDs, a new `ships_to` connection). A variant's provider,
+  account, region and stage are in `attrs`. `atlas.lock` has `[variants]`.
 
 ## v0.1.1 (2026-12-04)
 

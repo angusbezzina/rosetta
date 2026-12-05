@@ -76,10 +76,22 @@ pub struct FamilyDef {
     /// Whether the slug may contain `/`-separated segments.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub segments: bool,
-    /// Whether IDs in this family name variants (such as environments),
-    /// not parts.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub variant: bool,
+}
+
+/// An axis along which a product has variants: alternative states of the
+/// same thing, such as hosting stages, release channels or poses.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AxisDef {
+    pub id: String,
+    /// The ID family this axis's variants use.
+    pub family: String,
+    /// What one variant is called, such as "Environment".
+    pub label: String,
+    /// The names of the variant a reader starts on (for stages: `prod`,
+    /// `production`, `live`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub default: Vec<String>,
 }
 
 /// A kind of part.
@@ -108,9 +120,10 @@ pub struct ConnectionDef {
     /// Carries requests or data: counts for reach, data flow and boundaries.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub flow: bool,
-    /// Points at a variant (an environment), and only this kind may.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub to_variant: bool,
+    /// Points at a variant on this axis: the part is a member of that
+    /// variant. Only such a kind may point at a variant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_axis: Option<String>,
 }
 
 /// What each archetype is called in a profile's legend.
@@ -128,6 +141,8 @@ pub struct Profile {
     pub kinds: Vec<KindDef>,
     #[serde(rename = "connection")]
     pub connections: Vec<ConnectionDef>,
+    #[serde(rename = "axis", default, skip_serializing_if = "Vec::is_empty")]
+    pub axes: Vec<AxisDef>,
     #[serde(default)]
     pub legend: Legend,
 }
@@ -151,6 +166,24 @@ fn load() -> Result<Vec<Profile>, String> {
                 return Err(format!("profile {name}: kind {} names no family", k.id));
             }
         }
+        for a in &p.axes {
+            if !p.families.iter().any(|f| f.id == a.family) {
+                return Err(format!("profile {name}: axis {} names no family", a.id));
+            }
+            if p.kinds.iter().any(|k| k.family == a.family) {
+                return Err(format!(
+                    "profile {name}: family {} holds both parts and variants",
+                    a.family
+                ));
+            }
+        }
+        for c in &p.connections {
+            if let Some(a) = &c.to_axis
+                && !p.axes.iter().any(|x| &x.id == a)
+            {
+                return Err(format!("profile {name}: connection {} names no axis", c.id));
+            }
+        }
         out.push(p);
     }
     // A name means one thing across every profile.
@@ -161,7 +194,8 @@ fn load() -> Result<Vec<Profile>, String> {
             .iter()
             .map(|f| ("family", &f.id))
             .chain(p.kinds.iter().map(|k| ("kind", &k.id)))
-            .chain(p.connections.iter().map(|c| ("connection", &c.id)));
+            .chain(p.connections.iter().map(|c| ("connection", &c.id)))
+            .chain(p.axes.iter().map(|a| ("axis", &a.id)));
         for (what, id) in names {
             if !seen.insert((what, id.clone())) {
                 return Err(format!("{what} `{id}` is declared twice"));
@@ -209,6 +243,19 @@ pub fn family(id: &str) -> Option<(usize, &'static FamilyDef)> {
         .find(|(_, f)| f.id == id)
 }
 
+/// An axis by ID.
+pub fn axis(id: &str) -> Option<&'static AxisDef> {
+    all().iter().flat_map(|p| &p.axes).find(|a| a.id == id)
+}
+
+/// The axis whose variants use a family.
+pub fn axis_of_family(family: &str) -> Option<&'static AxisDef> {
+    all()
+        .iter()
+        .flat_map(|p| &p.axes)
+        .find(|a| a.family == family)
+}
+
 /// The profile that declares a kind.
 pub fn profile_of_kind(id: &str) -> Option<&'static Profile> {
     all().iter().find(|p| p.kinds.iter().any(|k| k.id == id))
@@ -234,11 +281,16 @@ mod tests {
     fn software_vocabulary() {
         let p = get("software").unwrap();
         assert_eq!(p.kinds.len(), 12);
-        assert_eq!(p.connections.len(), 8);
+        assert_eq!(p.connections.len(), 9);
         assert_eq!(kind("module").unwrap().1.id, "package");
         assert_eq!(kind("service").unwrap().1.archetype, Archetype::Compute);
         assert!(family("pkg").unwrap().1.segments);
-        assert!(connection("runs_on").unwrap().1.to_variant);
+        assert_eq!(
+            connection("runs_on").unwrap().1.to_axis.as_deref(),
+            Some("stage")
+        );
+        assert_eq!(axis_of_family("channel").unwrap().id, "channel");
+        assert_eq!(axis("stage").unwrap().default[0], "prod");
         assert_eq!(p.legend.len(), Archetype::ALL.len());
     }
 }

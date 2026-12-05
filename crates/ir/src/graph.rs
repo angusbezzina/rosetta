@@ -1,4 +1,4 @@
-//! The product graph: parts, typed edges, environments and provenance.
+//! The product graph: parts, typed edges, variants and provenance.
 
 use crate::id::{Fingerprint, Id};
 use crate::kind::{EdgeKind, Family, Kind};
@@ -180,40 +180,89 @@ impl Edge {
     }
 }
 
-/// Where parts run or are released: a provider, account or region, and
-/// stage; or a release channel.
+/// An alternative state of the same product, on one axis: a hosting stage
+/// (`env:gcp-prod`), a release channel (`channel:npm`), a pose.
+///
+/// Variants differ in two ways. **Membership**: a part points at a variant
+/// with a connection whose kind names the axis (`runs_on`, `ships_to`).
+/// **Overrides**: a variant gives parts new attribute values (`set`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct Environment {
-    /// An `env:` ID, such as `env:gcp-staging`.
+pub struct Variant {
+    /// An ID in the axis's family, such as `env:gcp-staging`.
     pub id: Id,
+    /// The axis this variant is on, as a profile declares it.
+    pub axis: String,
     pub name: String,
-    /// Provider, such as `gcp`, `aws`, `cloudflare`, `vercel`, `device`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub provider: Option<String>,
-    /// Account, project or subscription within the provider.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub account: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub region: Option<String>,
-    /// Stage, such as `staging` or `prod`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stage: Option<String>,
-    /// What kind of destination this is. Absent means a place parts run
-    /// (a hosting stage); `channel` means a place they are released to: a
-    /// package registry, a releases page, an app store.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub axis: Option<String>,
+    /// Facts about the variant. A hosting stage has `provider`, `account`,
+    /// `region` and `stage`; a release channel has `provider`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attrs: BTreeMap<String, String>,
+    /// Attribute values parts take in this variant, by part ID.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub set: BTreeMap<Id, BTreeMap<String, String>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provenance: Vec<Provenance>,
 }
 
-impl Environment {
-    /// The `axis` of a release channel.
+impl Variant {
+    /// The axis of hosting stages.
+    pub const STAGE: &'static str = "stage";
+    /// The axis of release channels.
     pub const CHANNEL: &'static str = "channel";
+
+    /// A variant on the axis its ID's family belongs to (`stage` when the
+    /// family names none).
+    pub fn new(id: Id, name: &str) -> Variant {
+        let axis = id.family().axis().unwrap_or(Self::STAGE).to_string();
+        Variant {
+            id,
+            axis,
+            name: name.to_string(),
+            attrs: BTreeMap::new(),
+            set: BTreeMap::new(),
+            provenance: Vec::new(),
+        }
+    }
+
+    /// The same variant with an attribute set; `None` leaves it out.
+    pub fn with(mut self, key: &str, value: Option<&str>) -> Variant {
+        self.put(key, value);
+        self
+    }
+
+    pub fn attr(&self, key: &str) -> Option<&str> {
+        self.attrs.get(key).map(String::as_str)
+    }
+
+    /// Set an attribute; `None` leaves it as it is.
+    pub fn put(&mut self, key: &str, value: Option<impl Into<String>>) {
+        if let Some(v) = value {
+            self.attrs.insert(key.to_string(), v.into());
+        }
+    }
+
+    /// Provider, such as `gcp`, `aws`, `cloudflare`, `vercel`, `device`.
+    pub fn provider(&self) -> Option<&str> {
+        self.attr("provider")
+    }
+
+    /// Account, project or subscription within the provider.
+    pub fn account(&self) -> Option<&str> {
+        self.attr("account")
+    }
+
+    pub fn region(&self) -> Option<&str> {
+        self.attr("region")
+    }
+
+    /// Stage, such as `staging` or `prod`.
+    pub fn stage(&self) -> Option<&str> {
+        self.attr("stage")
+    }
 
     /// Whether parts are released here rather than run here.
     pub fn is_channel(&self) -> bool {
-        self.axis.as_deref() == Some(Self::CHANNEL)
+        self.axis == Self::CHANNEL
     }
 }
 
@@ -225,7 +274,7 @@ pub struct Graph {
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub environments: Vec<Environment>,
+    pub variants: Vec<Variant>,
 }
 
 impl Default for Graph {
@@ -234,7 +283,7 @@ impl Default for Graph {
             schema: SCHEMA_VERSION,
             nodes: Vec::new(),
             edges: Vec::new(),
-            environments: Vec::new(),
+            variants: Vec::new(),
         }
     }
 }
@@ -260,8 +309,14 @@ pub enum GraphError {
         kind: Kind,
         expected: Family,
     },
-    #[error("environment ID `{0}` must use the `env` family")]
-    EnvFamily(Id),
+    #[error("variant `{id}` is on the `{axis}` axis, whose IDs use the `{expected}` family")]
+    VariantFamily {
+        id: Id,
+        axis: String,
+        expected: String,
+    },
+    #[error("variant `{id}` is on `{axis}`, which no profile declares as an axis")]
+    UnknownAxis { id: Id, axis: String },
     #[error("edge {from} -{kind}-> {to}: unknown endpoint `{missing}`")]
     DanglingEdge {
         from: Id,
@@ -270,9 +325,9 @@ pub enum GraphError {
         missing: Id,
     },
     #[error(
-        "edge {from} -{kind}-> {to}: `runs_on` must point at an environment, and only `runs_on` may"
+        "edge {from} -{kind}-> {to}: only a connection kind that names an axis may point at a variant, and it must point at a variant on that axis"
     )]
-    EnvEdge { from: Id, kind: EdgeKind, to: Id },
+    VariantEdge { from: Id, kind: EdgeKind, to: Id },
     #[error("duplicate edge {from} -{kind}-> {to}")]
     DuplicateEdge { from: Id, kind: EdgeKind, to: Id },
 }
@@ -318,15 +373,26 @@ impl Graph {
                 });
             }
         }
-        let mut envs = BTreeSet::new();
-        for e in &self.environments {
-            if !seen.insert(&e.id) {
-                errs.push(GraphError::DuplicateId(e.id.clone()));
+        let mut variants: BTreeMap<&Id, &str> = BTreeMap::new();
+        for v in &self.variants {
+            if !seen.insert(&v.id) {
+                errs.push(GraphError::DuplicateId(v.id.clone()));
             }
-            if e.id.family() != Family::Env {
-                errs.push(GraphError::EnvFamily(e.id.clone()));
+            match rosetta_profile::axis(&v.axis) {
+                None => errs.push(GraphError::UnknownAxis {
+                    id: v.id.clone(),
+                    axis: v.axis.clone(),
+                }),
+                Some(a) if a.family != v.id.family().prefix() => {
+                    errs.push(GraphError::VariantFamily {
+                        id: v.id.clone(),
+                        axis: v.axis.clone(),
+                        expected: a.family.clone(),
+                    });
+                }
+                Some(_) => {}
             }
-            envs.insert(&e.id);
+            variants.insert(&v.id, v.axis.as_str());
         }
         let nodes: BTreeSet<&Id> = self.nodes.iter().map(|n| &n.id).collect();
         let mut edge_keys = BTreeSet::new();
@@ -334,11 +400,11 @@ impl Graph {
             if !nodes.contains(&e.from) {
                 errs.push(dangling(e, &e.from));
             }
-            let to_env = envs.contains(&e.to);
-            if !to_env && !nodes.contains(&e.to) {
+            let to_axis = variants.get(&e.to).copied();
+            if to_axis.is_none() && !nodes.contains(&e.to) && e.kind.to_axis().is_none() {
                 errs.push(dangling(e, &e.to));
-            } else if to_env != (e.kind == EdgeKind::RunsOn) {
-                errs.push(GraphError::EnvEdge {
+            } else if to_axis != e.kind.to_axis() {
+                errs.push(GraphError::VariantEdge {
                     from: e.from.clone(),
                     kind: e.kind,
                     to: e.to.clone(),
@@ -369,11 +435,11 @@ impl Graph {
         for e in &mut self.edges {
             canon_prov(&mut e.provenance);
         }
-        for e in &mut self.environments {
+        for e in &mut self.variants {
             canon_prov(&mut e.provenance);
         }
         self.nodes.sort_by(|a, b| a.id.cmp(&b.id));
-        self.environments.sort_by(|a, b| a.id.cmp(&b.id));
+        self.variants.sort_by(|a, b| a.id.cmp(&b.id));
         self.edges.sort_by(|a, b| a.key().cmp(&b.key()));
     }
 

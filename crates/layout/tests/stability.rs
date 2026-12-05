@@ -3,7 +3,7 @@
 //! adding a part moves nothing outside its district; removing one moves
 //! nothing else on a lot.
 
-use rosetta_ir::{Edge, EdgeKind, Environment, Graph, Id, Kind, Node};
+use rosetta_ir::{Edge, EdgeKind, Graph, Id, Kind, Node, Variant};
 use rosetta_layout::{
     Layout, LayoutLock, Options, Pin, Rect, RegionKind, Slot, VACANCY, deployment, logical,
 };
@@ -97,16 +97,12 @@ fn product(seed: u64, parts: usize) -> Graph {
     .iter()
     .enumerate()
     {
-        g.environments.push(Environment {
-            id: id(&format!("env:e{i}")),
-            name: format!("e{i}"),
-            provider: Some(p.to_string()),
-            account: (i == 0).then(|| "123".to_string()),
-            region: (!r.is_empty()).then(|| r.to_string()),
-            stage: None,
-            axis: None,
-            provenance: vec![],
-        });
+        g.variants.push(
+            Variant::new(id(&format!("env:e{i}")), &format!("e{i}"))
+                .with("provider", Some(p))
+                .with("account", (i == 0).then_some("123"))
+                .with("region", (!r.is_empty()).then_some(r)),
+        );
     }
     let n = g.nodes.len();
     for _ in 0..parts {

@@ -2,7 +2,7 @@
 # Written by `rosetta atlas build`; do not edit. A change here is a change
 # to the map, and is reviewed like one.
 schema = 1
-digest = "sha256:411b8b358dc8f884e7a781a4437c6507ebb486eacb580bc96b5df33c17bcfe46"
+digest = "sha256:6525128490a608551a8d579560350c9ed6ede3b020560fee63e211c0ed1790ba"
 
 [parts]
 "ext:stripe" = { kind = "external", name = "Stripe", domain = "shop" }
@@ -15,6 +15,6 @@ digest = "sha256:411b8b358dc8f884e7a781a4437c6507ebb486eacb580bc96b5df33c17bcfe4
 "svc:shop-api runs_on env:fly" = {}
 "svc:shop-api writes store:db" = { confidence = 65 }
 
-[environments]
+[variants]
 "env:compose" = { provider = "compose" }
 "env:fly" = { provider = "fly", region = "iad" }

@@ -99,14 +99,14 @@ pub fn link(g: &mut Graph, records: &mut Vec<Record>) -> LinkReport {
 /// channel only for parts nothing hosts, and drop it when no part is left.
 fn drop_registry_hops(g: &mut Graph) {
     let channels: Vec<rosetta_ir::Id> = g
-        .environments
+        .variants
         .iter()
         .filter(|e| e.is_channel())
         .map(|e| e.id.clone())
         .collect();
     let Some(registry) = channels
         .iter()
-        .find(|c| c.as_str() == "env:container-registry")
+        .find(|c| c.as_str() == "channel:container-registry")
     else {
         return;
     };
@@ -116,11 +116,12 @@ fn drop_registry_hops(g: &mut Graph) {
         .filter(|e| e.kind == EdgeKind::RunsOn && !channels.contains(&e.to))
         .map(|e| e.from.clone())
         .collect();
-    g.edges
-        .retain(|e| !(e.kind == EdgeKind::RunsOn && &e.to == registry && hosted.contains(&e.from)));
+    g.edges.retain(|e| {
+        !(e.kind == EdgeKind::ShipsTo && &e.to == registry && hosted.contains(&e.from))
+    });
     if !g.edges.iter().any(|e| &e.to == registry) {
         let registry = registry.clone();
-        g.environments.retain(|e| e.id != registry);
+        g.variants.retain(|e| e.id != registry);
     }
 }
 
@@ -1532,7 +1533,7 @@ fn drop_idle_stand_ins(g: &mut Graph, report: &mut LinkReport) {
         .filter(|n| {
             !g.edges
                 .iter()
-                .any(|e| (e.from == n.id || e.to == n.id) && e.kind != EdgeKind::RunsOn)
+                .any(|e| (e.from == n.id || e.to == n.id) && e.kind.to_axis().is_none())
         })
         .map(|n| n.id.clone())
         .collect();
@@ -1546,8 +1547,8 @@ fn drop_idle_stand_ins(g: &mut Graph, report: &mut LinkReport) {
     }
     // A compose environment nothing runs on any more.
     let used: BTreeSet<Id> = g.edges.iter().map(|e| e.to.clone()).collect();
-    g.environments
-        .retain(|e| used.contains(&e.id) || e.provider.as_deref() != Some("compose"));
+    g.variants
+        .retain(|e| used.contains(&e.id) || e.provider() != Some("compose"));
 }
 
 #[cfg(test)]
@@ -1597,7 +1598,7 @@ mod tests {
     fn edges(g: &Graph) -> Vec<String> {
         g.edges
             .iter()
-            .filter(|e| e.kind != EdgeKind::RunsOn)
+            .filter(|e| e.kind.to_axis().is_none())
             .map(|e| format!("{} {} {}", e.from, e.kind, e.to))
             .collect()
     }

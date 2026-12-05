@@ -5,7 +5,7 @@ import type {
   Bundle,
   Edge,
   EdgeKind,
-  Environment,
+  Variant,
   Evidence,
   Layout,
   Node,
@@ -33,6 +33,21 @@ export const FLOW_KINDS: ReadonlySet<EdgeKind> = new Set<EdgeKind>([
 
 export type Direction = "up" | "down";
 
+/**
+ * A variant with the facts the views ask for most. On the `stage` axis it
+ * is a hosting environment; on `channel`, a place parts are released.
+ */
+export interface Environment {
+  id: string;
+  name: string;
+  axis: string;
+  provider?: string;
+  account?: string;
+  region?: string;
+  stage?: string;
+  variant: Variant;
+}
+
 export class Model {
   readonly bundle: Bundle;
   readonly nodes = new Map<string, Node>();
@@ -45,6 +60,10 @@ export class Model {
   /** Connection kinds that carry requests or data, from the profiles. */
   private readonly flowKinds: ReadonlySet<string>;
   private readonly heights = new Map<string, number>();
+  /** Connection kinds that point at a variant (`runs_on`, `ships_to`). */
+  private readonly memberKinds: ReadonlySet<string>;
+  /** Every variant, in bundle order. */
+  readonly environments: Environment[] = [];
 
   constructor(bundle: Bundle) {
     this.bundle = bundle;
@@ -57,7 +76,14 @@ export class Model {
       this.nodes.set(n.id, n);
       for (const a of n.aliases ?? []) this.aliases.set(a, n.id);
     }
-    for (const e of bundle.graph.environments ?? []) this.envs.set(e.id, e);
+    for (const v of bundle.graph.variants ?? []) {
+      const a = v.attrs ?? {};
+      const env = { id: v.id, name: v.name, axis: v.axis, provider: a.provider, account: a.account, region: a.region, stage: a.stage, variant: v };
+      this.envs.set(v.id, env);
+      this.environments.push(env);
+    }
+    const member = profiles.flatMap((p) => p.connection.filter((c) => c.to_axis).map((c) => c.id));
+    this.memberKinds = member.length > 0 ? new Set(member) : new Set(["runs_on", "ships_to"]);
     for (const e of bundle.graph.edges) {
       push(this.out, e.from, e);
       push(this.in, e.to, e);
@@ -93,7 +119,7 @@ export class Model {
   /** Environments a part runs on, then the channels it is released on. */
   hosts(id: string): Environment[] {
     const on = (this.out.get(id) ?? [])
-      .filter((e) => e.kind === "runs_on")
+      .filter((e) => this.memberKinds.has(e.kind))
       .map((e) => this.envs.get(e.to))
       .filter((e): e is Environment => e !== undefined);
     return [...on.filter((e) => e.axis !== "channel"), ...on.filter((e) => e.axis === "channel")];
@@ -112,6 +138,11 @@ export class Model {
   archLabel(a: Archetype): string {
     const words = (this.bundle.profiles ?? []).map((p) => p.legend?.[a]).filter((w): w is string => !!w);
     return words.length > 0 ? [...new Set(words)].join(" / ") : ARCH_LABEL[a];
+  }
+
+  /** Whether a connection kind says "is in this variant", not "talks to". */
+  isMembership(kind: string): boolean {
+    return this.memberKinds.has(kind);
   }
 
   /** Building height of a kind in the 3D view, in storeys. */

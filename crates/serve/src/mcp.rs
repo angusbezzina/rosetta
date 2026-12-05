@@ -31,7 +31,7 @@ fn tools() -> Value {
     json!([
         {"name": "atlas_search", "description": "Find parts by name, ID or alias.", "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
         {"name": "atlas_part", "description": "What a part is: kind, domain, owners, hosting, reasons, connections, vocabulary, evidence.", "inputSchema": part_arg()},
-        {"name": "atlas_hosting", "description": "Where a part is hosted and why: environments, hosting reasons, infrastructure evidence.", "inputSchema": part_arg()},
+        {"name": "atlas_hosting", "description": "Where a part is hosted and why: variants, hosting reasons, infrastructure evidence.", "inputSchema": part_arg()},
         {"name": "atlas_callers", "description": "What calls, reads from or writes to a part.", "inputSchema": part_arg()},
         {"name": "atlas_calls", "description": "What a part calls, reads or writes.", "inputSchema": part_arg()},
         {"name": "atlas_blast", "description": "Blast radius: what breaks if a part fails (direction up, the default), or what it depends on (down).", "inputSchema": {"type": "object", "properties": {"part": {"type": "string"}, "direction": {"type": "string", "enum": ["up", "down"]}, "hops": {"type": "integer", "minimum": 1, "maximum": 6}}, "required": ["part"]}},

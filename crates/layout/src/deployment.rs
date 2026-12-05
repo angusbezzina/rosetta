@@ -2,7 +2,7 @@
 //! provider › account › region, each level an ordered strip treemap.
 //!
 //! A part's place comes from its `runs_on` edges. A part on several
-//! environments sits in the first by (provider, account, region, ID); one
+//! variants sits in the first by (provider, account, region, ID); one
 //! with none sits under `(unhosted)`. Footprints, archetypes and IDs are the
 //! logical projection's, so a viewer can morph one into the other; docks
 //! and gates line the edges the same way.
@@ -13,7 +13,7 @@ use crate::{
     Entry, Layout, Options, Projection, ROAD, Rect, Region, RegionKind, SCHEMA_VERSION, Slot,
     collect,
 };
-use rosetta_ir::{EdgeKind, Environment, Graph, Id};
+use rosetta_ir::{EdgeKind, Graph, Id, Variant};
 use std::collections::BTreeMap;
 
 /// Space between a region's edge and what it holds.
@@ -116,26 +116,39 @@ impl<'a> Group<'a> {
 }
 
 /// Where a part runs: (provider, account, region) keys.
-fn home(env: Option<&Environment>) -> (String, String, String) {
+fn home(env: Option<&Variant>) -> (String, String, String) {
     match env {
         None => (UNHOSTED.into(), ANY.into(), ANY.into()),
         Some(e) => (
-            e.provider
-                .clone()
+            e.provider()
+                .map(str::to_string)
                 .unwrap_or_else(|| e.id.slug().to_string()),
-            e.account.clone().unwrap_or_else(|| ANY.into()),
-            e.region.clone().unwrap_or_else(|| ANY.into()),
+            e.account()
+                .map(str::to_string)
+                .unwrap_or_else(|| ANY.into()),
+            e.region().map(str::to_string).unwrap_or_else(|| ANY.into()),
         ),
     }
 }
 
 pub(crate) fn layout(graph: &Graph, options: &Options) -> Layout {
     let c = collect(graph, options);
-    let envs: BTreeMap<&Id, &Environment> = graph.environments.iter().map(|e| (&e.id, e)).collect();
-    let mut hosts: BTreeMap<&Id, Vec<&Environment>> = BTreeMap::new();
+    let envs: BTreeMap<&Id, &Variant> = graph.variants.iter().map(|e| (&e.id, e)).collect();
+    let mut hosts: BTreeMap<&Id, Vec<&Variant>> = BTreeMap::new();
     for e in &graph.edges {
         if e.kind == EdgeKind::RunsOn
             && let Some(env) = envs.get(&e.to)
+        {
+            hosts.entry(&e.from).or_default().push(env);
+        }
+    }
+    // A part nothing hosts stands where it is released.
+    for e in &graph.edges {
+        if e.kind == EdgeKind::ShipsTo
+            && let Some(env) = envs.get(&e.to)
+            && hosts
+                .get(&e.from)
+                .is_none_or(|h| h.iter().all(|v| v.is_channel()))
         {
             hosts.entry(&e.from).or_default().push(env);
         }

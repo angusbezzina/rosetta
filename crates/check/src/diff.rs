@@ -6,7 +6,7 @@
 //! | Section | Reports |
 //! |---|---|
 //! | Parts | added, removed, renamed (the old ID is now an alias; or one part of the same kind and name, or of the same kind and mostly the same connections, replaced it), changed kind, name, domain or layer |
-//! | Hosting | a part that moved to other environments, or started or stopped running on one |
+//! | Hosting | a part that moved to other variants, or started or stopped running on one |
 //! | Edges | added, removed; an inferred edge whose confidence changed, or that became declared (or the reverse) |
 //! | Environments | added, removed, changed provider, account, region or stage |
 //! | Notes | whys, decisions, hosting reasons and glossary terms added, removed, changed or accepted |
@@ -154,7 +154,7 @@ pub struct MapDiff {
     pub parts: Vec<Change>,
     pub hosting: Vec<Change>,
     pub edges: Vec<Change>,
-    pub environments: Vec<Change>,
+    pub variants: Vec<Change>,
     pub notes: Vec<Change>,
 }
 
@@ -168,7 +168,7 @@ impl MapDiff {
         !(self.parts.is_empty()
             && self.hosting.is_empty()
             && self.edges.is_empty()
-            && self.environments.is_empty())
+            && self.variants.is_empty())
     }
 
     pub fn sections(&self) -> [(&'static str, &[Change]); 5] {
@@ -176,7 +176,7 @@ impl MapDiff {
             ("Parts", &self.parts),
             ("Hosting", &self.hosting),
             ("Edges", &self.edges),
-            ("Environments", &self.environments),
+            ("Environments", &self.variants),
             ("Whys and decisions", &self.notes),
         ]
     }
@@ -218,9 +218,9 @@ impl MapDiff {
                 bits.push(format!("{} {word}", plural(n, "edge", "edges")));
             }
         }
-        if !self.environments.is_empty() {
+        if !self.variants.is_empty() {
             bits.push(plural(
-                self.environments.len(),
+                self.variants.len(),
                 "environment change",
                 "environment changes",
             ));
@@ -565,14 +565,14 @@ pub fn diff(base: &Atlas, head: &Atlas) -> MapDiff {
     }
 
     // Environments.
-    for (id, e) in &h.environments {
-        match b.environments.get(id) {
-            None => d.environments.push(Change {
+    for (id, e) in &h.variants {
+        match b.variants.get(id) {
+            None => d.variants.push(Change {
                 op: Op::Added,
                 id: id.clone(),
                 text: env_text(e),
             }),
-            Some(old) if old != e => d.environments.push(Change {
+            Some(old) if old != e => d.variants.push(Change {
                 op: Op::Changed,
                 id: id.clone(),
                 text: format!("{} -> {}", env_text(old), env_text(e)),
@@ -580,9 +580,9 @@ pub fn diff(base: &Atlas, head: &Atlas) -> MapDiff {
             Some(_) => {}
         }
     }
-    for (id, e) in &b.environments {
-        if !h.environments.contains_key(id) {
-            d.environments.push(Change {
+    for (id, e) in &b.variants {
+        if !h.variants.contains_key(id) {
+            d.variants.push(Change {
                 op: Op::Removed,
                 id: id.clone(),
                 text: env_text(e),
@@ -596,7 +596,7 @@ pub fn diff(base: &Atlas, head: &Atlas) -> MapDiff {
         &mut d.parts,
         &mut d.hosting,
         &mut d.edges,
-        &mut d.environments,
+        &mut d.variants,
         &mut d.notes,
     ] {
         v.sort_by(|a, b| (&a.id, a.op).cmp(&(&b.id, b.op)));
@@ -727,8 +727,7 @@ mod tests {
         );
         s.edges
             .insert(edge("svc:api runs_on env:heroku"), EdgeShape::default());
-        s.environments
-            .insert("env:heroku".into(), EnvShape::default());
+        s.variants.insert("env:heroku".into(), EnvShape::default());
         let mut notes = Notes::new();
         notes.insert(
             "why svc:web Customers shop here.".into(),
@@ -764,7 +763,7 @@ mod tests {
         s.edges.remove(&edge("svc:api runs_on env:heroku"));
         s.edges
             .insert(edge("svc:api runs_on env:fly"), EdgeShape::default());
-        s.environments.insert("env:fly".into(), EnvShape::default());
+        s.variants.insert("env:fly".into(), EnvShape::default());
         // The read is now declared; a new external appears.
         s.edges
             .insert(edge("svc:api reads store:db"), EdgeShape::default());

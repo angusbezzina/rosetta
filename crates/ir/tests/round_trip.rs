@@ -64,16 +64,13 @@ fn sample() -> Graph {
             Edge::new(id("actor:member"), EdgeKind::Calls, id("svc:portal")),
             Edge::new(id("svc:portal"), EdgeKind::RunsOn, id("env:gcp-staging")),
         ],
-        environments: vec![Environment {
-            id: id("env:gcp-staging"),
-            name: "GCP staging".into(),
-            provider: Some("gcp".into()),
-            account: Some("acme-staging".into()),
-            region: Some("europe-west1".into()),
-            stage: Some("staging".into()),
-            axis: None,
-            provenance: vec![],
-        }],
+        variants: vec![
+            Variant::new(id("env:gcp-staging"), "GCP staging")
+                .with("provider", Some("gcp"))
+                .with("account", Some("acme-staging"))
+                .with("region", Some("europe-west1"))
+                .with("stage", Some("staging")),
+        ],
     }
 }
 
@@ -158,7 +155,7 @@ fn validation_reports_structural_errors() {
         "{text:?}"
     );
     assert!(
-        text.iter().any(|e| e.contains("`runs_on` must point")),
+        text.iter().any(|e| e.contains("may point at a variant")),
         "{text:?}"
     );
     assert!(

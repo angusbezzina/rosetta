@@ -11,7 +11,7 @@
 //! - `rosetta check` regenerates it and compares (see `rules`).
 //!
 //! The same inputs always give the same bytes: parts, edges and
-//! environments are sorted by ID, and the `digest` line is the SHA-256 of
+//! variants are sorted by ID, and the `digest` line is the SHA-256 of
 //! everything below it, so CI can compare hashes.
 //!
 //! ```toml
@@ -26,7 +26,7 @@
 //! "svc:api calls ext:stripe" = { confidence = 80 }
 //! "svc:api runs_on env:fly-iad" = {}
 //!
-//! [environments]
+//! [variants]
 //! "env:fly-iad" = { provider = "fly", region = "iad" }
 //! ```
 //!
@@ -120,7 +120,7 @@ impl std::fmt::Display for EdgeKey {
 pub struct Shape {
     pub parts: BTreeMap<String, PartShape>,
     pub edges: BTreeMap<EdgeKey, EdgeShape>,
-    pub environments: BTreeMap<String, EnvShape>,
+    pub variants: BTreeMap<String, EnvShape>,
 }
 
 #[derive(Deserialize)]
@@ -133,7 +133,7 @@ struct LockFile {
     #[serde(default)]
     edges: BTreeMap<String, EdgeShape>,
     #[serde(default)]
-    environments: BTreeMap<String, EnvShape>,
+    variants: BTreeMap<String, EnvShape>,
 }
 
 const HEADER: &str = "\
@@ -180,17 +180,17 @@ impl Shape {
                 )
             })
             .collect();
-        let environments = g
-            .environments
+        let variants = g
+            .variants
             .iter()
             .map(|e| {
                 (
                     e.id.to_string(),
                     EnvShape {
-                        provider: e.provider.clone(),
-                        account: e.account.clone(),
-                        region: e.region.clone(),
-                        stage: e.stage.clone(),
+                        provider: e.provider().map(str::to_string),
+                        account: e.account().map(str::to_string),
+                        region: e.region().map(str::to_string),
+                        stage: e.stage().map(str::to_string),
                     },
                 )
             })
@@ -198,7 +198,7 @@ impl Shape {
         Shape {
             parts,
             edges,
-            environments,
+            variants,
         }
     }
 
@@ -226,8 +226,8 @@ impl Shape {
                 .collect(),
         );
         section(
-            "environments",
-            self.environments
+            "variants",
+            self.variants
                 .iter()
                 .map(|(k, v)| (k.clone(), inline(v)))
                 .collect(),
@@ -273,7 +273,7 @@ impl Shape {
         let s = Shape {
             parts: f.parts,
             edges,
-            environments: f.environments,
+            variants: f.variants,
         };
         if s.digest() != f.digest {
             return Err(Diagnostic::file(
@@ -284,7 +284,7 @@ impl Shape {
         Ok(s)
     }
 
-    /// The environments each part runs on.
+    /// The variants each part runs on.
     pub fn hosting(&self) -> BTreeMap<&str, Vec<&str>> {
         let mut out: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for k in self.edges.keys().filter(|k| k.is_hosting()) {

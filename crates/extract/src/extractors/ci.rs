@@ -362,8 +362,8 @@ impl Extractor for Ci {
                             Source::Declared,
                             &job_at,
                         );
-                        e.provider = Some(provider.into());
-                        e.stage = Some(stage);
+                        e.put("provider", Some(provider));
+                        e.put("stage", Some(stage));
                     }
                 }
 
@@ -559,7 +559,7 @@ jobs:
             assert!(edges.iter().any(|e| e == want), "{want} not in {edges:?}");
         }
         assert!(!edges.iter().any(|e| e.contains("svc:web")));
-        assert_eq!(f.graph.environments[0].id.as_str(), "env:aws-production");
+        assert_eq!(f.graph.variants[0].id.as_str(), "env:aws-production");
         assert_eq!(f.warnings[0].code, WarningCode::Inactive);
         assert!(
             f.graph
