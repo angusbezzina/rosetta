@@ -5,7 +5,7 @@
 import { clear, s } from "./dom";
 import { ENV_TEXT, activeLayers, envStatus, marks, partShown } from "./layers";
 import { type Layout, type Model, type Placed, center } from "./model";
-import { ARCH_LABEL, GLYPH } from "./palette";
+import { GLYPH } from "./palette";
 import { type State, type Store, stageOf } from "./state";
 import { getViewport, setViewport } from "./viewport";
 
@@ -157,7 +157,7 @@ export class MapView {
       "data-id": p.id,
       id: `part-${cssId(p.id)}`,
       role: "img",
-      "aria-label": `${name}, ${ARCH_LABEL[p.archetype].toLowerCase()}`,
+      "aria-label": `${name}, ${this.model.archLabel(p.archetype).toLowerCase()}`,
     });
     g.append(
       s("title", {}, `${name} (${p.id})`),
@@ -252,7 +252,7 @@ export class MapView {
       g.classList.toggle("env-only", env === "only");
       const n = this.model.node(id);
       const extra = [m?.title, env !== "neutral" && stage ? ENV_TEXT[env](stage) : ""].filter(Boolean).join("; ");
-      g.setAttribute("aria-label", `${n?.name ?? id}, ${ARCH_LABEL[p.archetype].toLowerCase()}${extra ? `; ${extra}` : ""}`);
+      g.setAttribute("aria-label", `${n?.name ?? id}, ${this.model.archLabel(p.archetype).toLowerCase()}${extra ? `; ${extra}` : ""}`);
       g.querySelector("title")!.textContent = `${n?.name ?? id} (${id})${extra ? `\n${extra}` : ""}`;
     }
   }

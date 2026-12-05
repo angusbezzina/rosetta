@@ -71,7 +71,7 @@ cargo test --workspace
 
 ## Architecture Overview
 
-One Rust binary (`crates/cli`, `rosetta`) over library crates: `ir` (graph IR v2, IDs, diagnostics) ←
+One Rust binary (`crates/cli`, `rosetta`) over library crates: `profile` (built-in vocabularies) ← `ir` (graph IR v3, IDs, diagnostics) ←
 `extract`, `link` (workspace merge), `overlay` (`.rosetta/` files), `check` (truth files, eval),
 `layout`, `render`, `serve`. TypeScript viewer in `viewer/`, typed from `schema/ir.schema.json`.
 Specs: `docs/ir.md`, `docs/overlay-schema.md`, `docs/truth-format.md`. Fixtures with ground truths in `fixtures/`.

@@ -10,6 +10,7 @@ build = "build.rs"
 
 [dependencies]
 rosetta-ir.workspace = true
+rosetta-profile.workspace = true
 rosetta-overlay.workspace = true
 rosetta-check.workspace = true
 rosetta-layout.workspace = true

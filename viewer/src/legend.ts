@@ -1,9 +1,10 @@
 // A legend for every encoding (E6.6): archetype colour and glyph, edge
 // styles, blast-radius fading, pins and note badges.
 import { h, s } from "./dom";
+import type { Archetype } from "./generated/bundle";
 import { ARCHETYPES, ARCH_LABEL, GLYPH } from "./palette";
 
-export function legend(): HTMLElement {
+export function legend(label: (a: Archetype) => string = (a) => ARCH_LABEL[a]): HTMLElement {
   const items = h("ul", { class: "legend-list" });
   for (const a of ARCHETYPES) {
     items.append(
@@ -11,7 +12,7 @@ export function legend(): HTMLElement {
         "li",
         {},
         swatch(s("g", { class: `part arch-${a}` }, s("rect", { class: "card", x: 0.05, y: 0.05, width: 0.9, height: 0.9, rx: 0.15 }), s("path", { class: "glyph", d: GLYPH[a], transform: "translate(.15 .15) scale(.7)" }))),
-        ARCH_LABEL[a],
+        label(a),
       ),
     );
   }

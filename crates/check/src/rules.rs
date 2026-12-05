@@ -208,6 +208,13 @@ pub fn check(input: &Input) -> Vec<Finding> {
         Some(Ok(o)) => *o,
     };
 
+    for e in g.outside_profiles(&overlay.atlas.value.product.profile_ids()) {
+        out.push(
+            "schema",
+            Diagnostic::file(&input.dir.join("atlas.toml"), e.to_string()),
+        );
+    }
+
     // empty: a map with nothing on it passes every other rule.
     if let Some(why) = empty_map(g) {
         out.push(

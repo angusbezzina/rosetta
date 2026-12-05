@@ -74,48 +74,17 @@
       ]
     },
     "EdgeKind": {
-      "description": "How two parts relate. Edges point in the direction of the action.",
-      "oneOf": [
-        {
-          "description": "Synchronous request: HTTP, gRPC, SDK call, webhook delivery.",
-          "type": "string",
-          "const": "calls"
-        },
-        {
-          "description": "Puts messages on a queue or topic.",
-          "type": "string",
-          "const": "publishes"
-        },
-        {
-          "description": "Takes messages from a queue or topic.",
-          "type": "string",
-          "const": "consumes"
-        },
-        {
-          "description": "Reads from a store.",
-          "type": "string",
-          "const": "reads"
-        },
-        {
-          "description": "Writes to a store.",
-          "type": "string",
-          "const": "writes"
-        },
-        {
-          "description": "Runs on an environment (target is an `env:` ID).",
-          "type": "string",
-          "const": "runs_on"
-        },
-        {
-          "description": "Delivery tooling ships the target.",
-          "type": "string",
-          "const": "deploys_to"
-        },
-        {
-          "description": "Owned by a team or actor.",
-          "type": "string",
-          "const": "owned_by"
-        }
+      "description": "How two parts relate: a connection kind one of the product's profiles declares, such as `calls` or `reads` in the software profile.",
+      "type": "string",
+      "enum": [
+        "calls",
+        "publishes",
+        "consumes",
+        "reads",
+        "writes",
+        "runs_on",
+        "deploys_to",
+        "owned_by"
       ]
     },
     "Environment": {
@@ -244,68 +213,21 @@
       "pattern": "^(actor|svc|store|ext|env):[a-z0-9][a-z0-9._-]*$|^(pkg|mod):[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
     },
     "Kind": {
-      "description": "What a part is. Twelve kinds; the kind decides the part's ID family.",
-      "oneOf": [
-        {
-          "description": "A person or system outside the product that starts interactions.",
-          "type": "string",
-          "const": "actor"
-        },
-        {
-          "description": "A way in that is not a UI: a CLI, an MCP server, a public API gateway.",
-          "type": "string",
-          "const": "entry"
-        },
-        {
-          "description": "A user interface: web app, desktop app, mobile app, browser extension.",
-          "type": "string",
-          "const": "frontend"
-        },
-        {
-          "description": "A long-running process that answers requests.",
-          "type": "string",
-          "const": "service"
-        },
-        {
-          "description": "A long-running process that does background work.",
-          "type": "string",
-          "const": "worker"
-        },
-        {
-          "description": "A serverless or scheduled function, or a one-off job.",
-          "type": "string",
-          "const": "function"
-        },
-        {
-          "description": "A database.",
-          "type": "string",
-          "const": "datastore"
-        },
-        {
-          "description": "A cache.",
-          "type": "string",
-          "const": "cache"
-        },
-        {
-          "description": "A queue, topic or stream.",
-          "type": "string",
-          "const": "queue"
-        },
-        {
-          "description": "Object or blob storage.",
-          "type": "string",
-          "const": "object_storage"
-        },
-        {
-          "description": "A third-party service the product depends on.",
-          "type": "string",
-          "const": "external"
-        },
-        {
-          "description": "A published package or module other parts consume.",
-          "type": "string",
-          "const": "package"
-        }
+      "description": "What a part is: a kind one of the product's profiles declares, such as `service` or `datastore` in the software profile.",
+      "type": "string",
+      "enum": [
+        "actor",
+        "entry",
+        "frontend",
+        "service",
+        "worker",
+        "function",
+        "datastore",
+        "cache",
+        "queue",
+        "object_storage",
+        "external",
+        "package"
       ]
     },
     "Node": {

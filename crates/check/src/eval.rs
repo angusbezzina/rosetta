@@ -30,7 +30,7 @@ pub fn group(kind: Kind) -> Group {
         }
         Kind::Datastore | Kind::Cache | Kind::Queue | Kind::ObjectStorage => Group::Stores,
         Kind::External => Group::Externals,
-        Kind::Actor | Kind::Package => Group::Other,
+        _ => Group::Other,
     }
 }
 

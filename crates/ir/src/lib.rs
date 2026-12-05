@@ -1,4 +1,4 @@
-//! Rosetta graph IR v2.
+//! Rosetta graph IR v3.
 //!
 //! The contract every other crate builds on: twelve part [`Kind`]s, typed
 //! [`EdgeKind`]s, [`Provenance`] with evidence on every claim, and stable

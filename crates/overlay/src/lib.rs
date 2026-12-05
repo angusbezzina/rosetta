@@ -222,12 +222,31 @@ fn validate_atlas(a: &Loaded<AtlasFile>, diags: &mut Vec<Diagnostic>) {
     for h in &a.value.view.hidden {
         check_id(a, h, diags);
     }
+    let profiles = &a.value.product.profiles;
+    if profiles.is_empty() {
+        diags.push(
+            a.diag(
+                find_key(&a.source, "profiles"),
+                "`profiles` is empty: name at least one, or leave it out for `[\"software\"]`"
+                    .to_string(),
+            ),
+        );
+    }
+    for p in profiles {
+        if rosetta_profile::get(p.get_ref()).is_none() {
+            let known: Vec<&str> = rosetta_profile::all()
+                .iter()
+                .map(|p| p.id.as_str())
+                .collect();
+            diags.push(a.diag(
+                Some(p.span()),
+                format!("`{}` is not a profile ({})", p.get_ref(), known.join(", ")),
+            ));
+        }
+    }
     let c = &a.value.check;
     for f in &c.why_required {
-        if !rosetta_ir::Family::ALL
-            .iter()
-            .any(|x| x.prefix() == f.get_ref())
-        {
+        if !rosetta_ir::Family::all().any(|x| x.prefix() == f.get_ref()) {
             diags.push(a.diag(
                 Some(f.span()),
                 format!(

@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.2.0 (unreleased)
+
+Schema v3 (`docs/schema-v3.md`). Breaking: graphs and bundles from 0.1 are
+not read.
+
+- **Profiles.** Kinds of part, kinds of connection and ID families are no
+  longer fixed in the code: a profile declares them
+  (`crates/profile/data/software.toml`). A product selects profiles with
+  `[product] profiles` in `atlas.toml`; the default is `["software"]`.
+  Software maps are unchanged. See `docs/profiles.md`.
+
 ## v0.1.1 (2026-12-04)
 
 - **Products nothing hosts are mapped.** A CLI, a GitHub Action, a web,

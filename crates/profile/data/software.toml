@@ -1,0 +1,159 @@
+# The software profile: hosted and shipped software products.
+# Order matters: kinds, connections and families sort in the order given.
+id = "software"
+name = "Software"
+
+# ── ID families ────────────────────────────────────────────────────────────
+[[family]]
+id = "actor"
+
+[[family]]
+id = "svc"
+
+[[family]]
+id = "store"
+
+[[family]]
+id = "ext"
+
+[[family]]
+id = "env"
+variant = true
+
+[[family]]
+id = "pkg"
+segments = true
+
+[[family]]
+id = "mod"
+segments = true
+
+# ── Part kinds ─────────────────────────────────────────────────────────────
+[[kind]]
+id = "actor"
+family = "actor"
+archetype = "gate"
+label = "Actor"
+height = 1.5
+
+[[kind]]
+id = "entry"
+family = "svc"
+archetype = "gate"
+label = "Entry point"
+height = 1.3
+
+[[kind]]
+id = "frontend"
+family = "svc"
+archetype = "interface"
+label = "Frontend"
+height = 1.7
+
+[[kind]]
+id = "service"
+family = "svc"
+archetype = "compute"
+label = "Service"
+height = 2.4
+
+[[kind]]
+id = "worker"
+family = "svc"
+archetype = "compute"
+label = "Worker"
+height = 2.0
+
+[[kind]]
+id = "function"
+family = "svc"
+archetype = "function"
+label = "Function or job"
+height = 1.0
+
+[[kind]]
+id = "datastore"
+family = "store"
+archetype = "store"
+label = "Database"
+height = 1.4
+
+[[kind]]
+id = "cache"
+family = "store"
+archetype = "store"
+label = "Cache"
+height = 0.9
+
+[[kind]]
+id = "queue"
+family = "store"
+archetype = "stream"
+label = "Queue or stream"
+height = 0.6
+
+[[kind]]
+id = "object_storage"
+aliases = ["object-storage"]
+family = "store"
+archetype = "blob"
+label = "Object storage"
+height = 1.1
+
+[[kind]]
+id = "external"
+family = "ext"
+archetype = "external"
+label = "External service"
+height = 1.2
+
+[[kind]]
+id = "package"
+aliases = ["module"]
+family = "pkg"
+archetype = "library"
+label = "Package"
+height = 0.7
+
+# ── What each archetype is called in this profile's legend ─────────────────
+[legend]
+interface = "Frontend"
+compute = "Service or worker"
+function = "Function or job"
+stream = "Queue or stream"
+store = "Database or cache"
+blob = "Object storage"
+library = "Package"
+external = "External service"
+gate = "Actor or entry point"
+
+# ── Connection kinds ───────────────────────────────────────────────────────
+[[connection]]
+id = "calls"
+flow = true
+
+[[connection]]
+id = "publishes"
+flow = true
+
+[[connection]]
+id = "consumes"
+flow = true
+
+[[connection]]
+id = "reads"
+flow = true
+
+[[connection]]
+id = "writes"
+flow = true
+
+[[connection]]
+id = "runs_on"
+to_variant = true
+
+[[connection]]
+id = "deploys_to"
+
+[[connection]]
+id = "owned_by"

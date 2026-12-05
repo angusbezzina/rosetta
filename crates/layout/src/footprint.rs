@@ -4,60 +4,18 @@
 //! grouped resources it holds), never on its edges, so adding a connection
 //! somewhere else can never make it grow and push its neighbours around.
 
-use rosetta_ir::{Kind, Node};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use rosetta_ir::Node;
 
-/// A skin-neutral shape class. Skins decide how each one looks.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum Archetype {
-    /// Frontends.
-    Interface,
-    /// Services and workers.
-    Compute,
-    /// Functions and jobs.
-    Function,
-    /// Queues, topics and streams.
-    Stream,
-    /// Databases and caches.
-    Store,
-    /// Object storage.
-    Blob,
-    /// Packages.
-    Library,
-    /// Third-party services (docks).
-    External,
-    /// Actors and entry points (gates).
-    Gate,
-}
+pub use rosetta_profile::Archetype;
 
-impl Archetype {
-    pub fn of(kind: Kind) -> Archetype {
-        match kind {
-            Kind::Frontend => Archetype::Interface,
-            Kind::Service | Kind::Worker => Archetype::Compute,
-            Kind::Function => Archetype::Function,
-            Kind::Queue => Archetype::Stream,
-            Kind::Datastore | Kind::Cache => Archetype::Store,
-            Kind::ObjectStorage => Archetype::Blob,
-            Kind::Package => Archetype::Library,
-            Kind::External => Archetype::External,
-            Kind::Actor | Kind::Entry => Archetype::Gate,
-        }
-    }
-
-    /// Ground taken at the smallest size bucket, in lots.
-    fn base(self) -> (i32, i32) {
-        match self {
-            Archetype::Interface | Archetype::Compute | Archetype::Store => (2, 2),
-            // Docks and gates stand in single file: wide enough for a name.
-            Archetype::External | Archetype::Gate => (3, 1),
-            Archetype::Stream | Archetype::Blob => (2, 1),
-            Archetype::Function | Archetype::Library => (1, 1),
-        }
+/// Ground an archetype takes at the smallest size bucket, in lots.
+fn base(arch: Archetype) -> (i32, i32) {
+    match arch {
+        Archetype::Interface | Archetype::Compute | Archetype::Store => (2, 2),
+        // Docks and gates stand in single file: wide enough for a name.
+        Archetype::External | Archetype::Gate => (3, 1),
+        Archetype::Stream | Archetype::Blob => (2, 1),
+        Archetype::Function | Archetype::Library => (1, 1),
     }
 }
 
@@ -79,8 +37,8 @@ pub struct Footprint {
 
 impl Footprint {
     pub fn of(node: &Node) -> Footprint {
-        let arch = Archetype::of(node.kind);
-        let (w, h) = arch.base();
+        let arch = node.kind.archetype();
+        let (w, h) = base(arch);
         // Docks and gates sit in a single file: one size for all.
         let grow = match arch {
             Archetype::External | Archetype::Gate => 0,
@@ -99,7 +57,7 @@ impl Footprint {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rosetta_ir::Id;
+    use rosetta_ir::{Id, Kind};
 
     #[test]
     fn footprints_grow_with_members_only() {

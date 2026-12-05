@@ -22,6 +22,9 @@ pub struct Bundle {
     /// Always 1.
     pub schema: u32,
     pub product: ProductInfo,
+    /// The vocabulary of each profile the product selects: its kinds,
+    /// connection kinds and legend. The views draw from this.
+    pub profiles: Vec<rosetta_profile::Profile>,
     pub view: ViewInfo,
     pub graph: Graph,
     pub layouts: Layouts,
@@ -232,6 +235,10 @@ pub fn build(graph: Graph, layouts: Layouts, i: &Inputs) -> Bundle {
                 .unwrap_or_else(|| "product".into()),
             description: None,
         },
+        profiles: rosetta_profile::get(rosetta_profile::DEFAULT)
+            .into_iter()
+            .cloned()
+            .collect(),
         view: ViewInfo {
             default: ViewMode::Map,
             projection: rosetta_layout::Projection::Logical,
@@ -256,6 +263,13 @@ pub fn build(graph: Graph, layouts: Layouts, i: &Inputs) -> Bundle {
         name: a.product.name.clone(),
         description: a.product.description.clone(),
     };
+    b.profiles = a
+        .product
+        .profiles
+        .iter()
+        .filter_map(|p| rosetta_profile::get(p.get_ref()))
+        .cloned()
+        .collect();
     b.view = ViewInfo {
         default: a.view.default,
         projection: match a.view.projection {

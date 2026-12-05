@@ -180,6 +180,22 @@ pub struct Product {
     pub name: String,
     #[serde(default)]
     pub description: Option<String>,
+    /// The profiles this product is mapped with: the vocabularies and
+    /// extractors that apply. Defaults to `["software"]`.
+    #[serde(default = "default_profiles")]
+    #[schemars(with = "Vec<String>")]
+    pub profiles: Vec<S<String>>,
+}
+
+fn default_profiles() -> Vec<S<String>> {
+    vec![S::new(0..0, rosetta_profile::DEFAULT.to_string())]
+}
+
+impl Product {
+    /// The selected profiles' IDs.
+    pub fn profile_ids(&self) -> Vec<String> {
+        self.profiles.iter().map(|p| p.get_ref().clone()).collect()
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]

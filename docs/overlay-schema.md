@@ -48,6 +48,7 @@ schema = 1                      # optional, must be 1
 [product]
 name = "Acme"                   # required
 description = "Invoices for small teams."
+profiles = ["software"]         # the vocabularies and extractors that apply (docs/profiles.md); this is the default
 
 [view]
 default = "map"                 # map | city | outline   (D5: map)

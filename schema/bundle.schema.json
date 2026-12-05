@@ -40,6 +40,13 @@
     "product": {
       "$ref": "#/$defs/ProductInfo"
     },
+    "profiles": {
+      "description": "The vocabulary of each profile the product selects: its kinds,\nconnection kinds and legend. The views draw from this.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Profile"
+      }
+    },
     "schema": {
       "description": "Always 1.",
       "type": "integer",
@@ -77,6 +84,7 @@
   "required": [
     "schema",
     "product",
+    "profiles",
     "view",
     "graph",
     "layouts",
@@ -182,6 +190,27 @@
         "to"
       ]
     },
+    "ConnectionDef": {
+      "description": "A kind of connection.",
+      "type": "object",
+      "properties": {
+        "flow": {
+          "description": "Carries requests or data: counts for reach, data flow and boundaries.",
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "to_variant": {
+          "description": "Points at a variant (an environment), and only this kind may.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
     "DecisionState": {
       "type": "string",
       "enum": [
@@ -256,48 +285,17 @@
       ]
     },
     "EdgeKind": {
-      "description": "How two parts relate. Edges point in the direction of the action.",
-      "oneOf": [
-        {
-          "description": "Synchronous request: HTTP, gRPC, SDK call, webhook delivery.",
-          "type": "string",
-          "const": "calls"
-        },
-        {
-          "description": "Puts messages on a queue or topic.",
-          "type": "string",
-          "const": "publishes"
-        },
-        {
-          "description": "Takes messages from a queue or topic.",
-          "type": "string",
-          "const": "consumes"
-        },
-        {
-          "description": "Reads from a store.",
-          "type": "string",
-          "const": "reads"
-        },
-        {
-          "description": "Writes to a store.",
-          "type": "string",
-          "const": "writes"
-        },
-        {
-          "description": "Runs on an environment (target is an `env:` ID).",
-          "type": "string",
-          "const": "runs_on"
-        },
-        {
-          "description": "Delivery tooling ships the target.",
-          "type": "string",
-          "const": "deploys_to"
-        },
-        {
-          "description": "Owned by a team or actor.",
-          "type": "string",
-          "const": "owned_by"
-        }
+      "description": "How two parts relate: a connection kind one of the product's profiles declares, such as `calls` or `reads` in the software profile.",
+      "type": "string",
+      "enum": [
+        "calls",
+        "publishes",
+        "consumes",
+        "reads",
+        "writes",
+        "runs_on",
+        "deploys_to",
+        "owned_by"
       ]
     },
     "Environment": {
@@ -402,6 +400,27 @@
         "file"
       ]
     },
+    "FamilyDef": {
+      "description": "An ID family: the prefix of a global ID.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "segments": {
+          "description": "Whether the slug may contain `/`-separated segments.",
+          "type": "boolean"
+        },
+        "variant": {
+          "description": "Whether IDs in this family name variants (such as environments),\nnot parts.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
     "FindingInfo": {
       "type": "object",
       "properties": {
@@ -497,68 +516,62 @@
       "pattern": "^(actor|svc|store|ext|env):[a-z0-9][a-z0-9._-]*$|^(pkg|mod):[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
     },
     "Kind": {
-      "description": "What a part is. Twelve kinds; the kind decides the part's ID family.",
-      "oneOf": [
-        {
-          "description": "A person or system outside the product that starts interactions.",
-          "type": "string",
-          "const": "actor"
+      "description": "What a part is: a kind one of the product's profiles declares, such as `service` or `datastore` in the software profile.",
+      "type": "string",
+      "enum": [
+        "actor",
+        "entry",
+        "frontend",
+        "service",
+        "worker",
+        "function",
+        "datastore",
+        "cache",
+        "queue",
+        "object_storage",
+        "external",
+        "package"
+      ]
+    },
+    "KindDef": {
+      "description": "A kind of part.",
+      "type": "object",
+      "properties": {
+        "aliases": {
+          "description": "Other spellings accepted when reading.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
-        {
-          "description": "A way in that is not a UI: a CLI, an MCP server, a public API gateway.",
-          "type": "string",
-          "const": "entry"
+        "archetype": {
+          "description": "The shape the viewer draws it as.",
+          "$ref": "#/$defs/Archetype"
         },
-        {
-          "description": "A user interface: web app, desktop app, mobile app, browser extension.",
-          "type": "string",
-          "const": "frontend"
+        "family": {
+          "description": "The ID family parts of this kind belong to.",
+          "type": "string"
         },
-        {
-          "description": "A long-running process that answers requests.",
-          "type": "string",
-          "const": "service"
+        "height": {
+          "description": "Building height in the 3D view, in storeys.",
+          "type": "number",
+          "format": "double"
         },
-        {
-          "description": "A long-running process that does background work.",
-          "type": "string",
-          "const": "worker"
+        "id": {
+          "type": "string"
         },
-        {
-          "description": "A serverless or scheduled function, or a one-off job.",
-          "type": "string",
-          "const": "function"
-        },
-        {
-          "description": "A database.",
-          "type": "string",
-          "const": "datastore"
-        },
-        {
-          "description": "A cache.",
-          "type": "string",
-          "const": "cache"
-        },
-        {
-          "description": "A queue, topic or stream.",
-          "type": "string",
-          "const": "queue"
-        },
-        {
-          "description": "Object or blob storage.",
-          "type": "string",
-          "const": "object_storage"
-        },
-        {
-          "description": "A third-party service the product depends on.",
-          "type": "string",
-          "const": "external"
-        },
-        {
-          "description": "A published package or module other parts consume.",
-          "type": "string",
-          "const": "package"
+        "label": {
+          "description": "What a reader calls it.",
+          "type": "string"
         }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "family",
+        "archetype",
+        "label",
+        "height"
       ]
     },
     "Layout": {
@@ -885,6 +898,51 @@
       },
       "required": [
         "name"
+      ]
+    },
+    "Profile": {
+      "description": "One subject's vocabulary.",
+      "type": "object",
+      "properties": {
+        "connection": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConnectionDef"
+          }
+        },
+        "family": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FamilyDef"
+          }
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KindDef"
+          }
+        },
+        "legend": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "family",
+        "kind",
+        "connection"
       ]
     },
     "Projection": {

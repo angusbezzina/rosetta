@@ -4,7 +4,6 @@
 import { clear, h } from "./dom";
 import type { Layout, Model } from "./model";
 import { ENV_TEXT, activeLayers, envStatus, partShown } from "./layers";
-import { ARCH_LABEL } from "./palette";
 import { type State, type Store, stageOf } from "./state";
 
 /** A row of the outline: a group (region) or a part. */
@@ -89,7 +88,7 @@ export function rows(model: Model, layout: Layout, st?: State): Row[] {
           level: level + 1,
           part: p.id,
           label: n?.name ?? p.id,
-          kind: ARCH_LABEL[p.archetype],
+          kind: model.archLabel(p.archetype),
           hosting: hosts.join(", "),
           links: `${inn} in, ${outn} out`,
           children: [],

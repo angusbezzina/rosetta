@@ -5,7 +5,7 @@
  */
 export type Id = string;
 /**
- * How two parts relate. Edges point in the direction of the action.
+ * How two parts relate: a connection kind one of the product's profiles declares, such as `calls` or `reads` in the software profile.
  */
 export type EdgeKind = "calls" | "publishes" | "consumes" | "reads" | "writes" | "runs_on" | "deploys_to" | "owned_by";
 /**
@@ -13,7 +13,7 @@ export type EdgeKind = "calls" | "publishes" | "consumes" | "reads" | "writes" |
  */
 export type Source = "declared" | "inferred" | "observed" | "curated" | "agent";
 /**
- * What a part is. Twelve kinds; the kind decides the part's ID family.
+ * What a part is: a kind one of the product's profiles declares, such as `service` or `datastore` in the software profile.
  */
 export type Kind =
   | "actor"
