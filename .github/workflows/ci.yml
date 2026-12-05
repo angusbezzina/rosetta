@@ -30,6 +30,18 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
+  # A real robot description, downloaded at a pinned commit and never
+  # stored here (fixtures/ur5-real/README.md). Its own job, so an outage
+  # upstream is visible as what it is.
+  real-robot:
+    name: real robot (UR5, downloaded)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: ./scripts/real-robot.sh
+
   types:
     name: schema, viewer types and viewer
     runs-on: ubuntu-latest

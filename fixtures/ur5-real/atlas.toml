@@ -1,0 +1,21 @@
+schema = 1
+
+[product]
+name = "UR5"
+profiles = ["robot"]
+
+# The UR5's published payload is 5 kg at the wrist; its three wrist joints
+# are the small ones, rated well under the shoulder's.
+[[limit]]
+id = "wrist-torque"
+text = "The wrist joints use the small gearbox, rated to 28 N·m."
+select = { ids = ["joint:ur5/wrist-1-joint", "joint:ur5/wrist-2-joint", "joint:ur5/wrist-3-joint"] }
+attr = "effort"
+max = "28 N·m"
+
+[[limit]]
+id = "arm-mass"
+text = "No single link weighs more than 10 kg."
+select = { kind = "link" }
+attr = "mass"
+max = "10 kg"

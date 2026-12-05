@@ -1,0 +1,222 @@
+# Ground truth for a real robot: the UR5 description in
+# Gepetto/example-robot-data (BSD-3-Clause). The file itself is not in this
+# repo; `scripts/real-robot.sh` downloads it at a pinned commit and scores
+# Rosetta against this truth. Names are the file's own: one part per link
+# and joint, and the chain as `parent link carries joint`, `joint moves
+# child link`.
+
+[meta]
+repo = "fixtures/ur5-real"
+grouping = "one part per link and joint; all inside the robot"
+
+[[node]]
+id = "ur5"
+kind = "robot"
+conf = "seen"
+note = "the root: a six-axis industrial arm"
+
+[[node]]
+id = "ur5/base-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/shoulder-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/upper-arm-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/forearm-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/wrist-1-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/wrist-2-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/wrist-3-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/ee-link"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/base"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/tool0"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/world"
+kind = "link"
+conf = "seen"
+
+[[node]]
+id = "ur5/shoulder-pan-joint"
+kind = "joint"
+conf = "seen"
+
+[[node]]
+id = "ur5/shoulder-lift-joint"
+kind = "joint"
+conf = "seen"
+
+[[node]]
+id = "ur5/elbow-joint"
+kind = "joint"
+conf = "seen"
+
+[[node]]
+id = "ur5/wrist-1-joint"
+kind = "joint"
+conf = "seen"
+
+[[node]]
+id = "ur5/wrist-2-joint"
+kind = "joint"
+conf = "seen"
+
+[[node]]
+id = "ur5/wrist-3-joint"
+kind = "joint"
+conf = "seen"
+
+[[node]]
+id = "ur5/ee-fixed-joint"
+kind = "joint"
+conf = "seen"
+
+[[node]]
+id = "ur5/base-link-base-fixed-joint"
+kind = "joint"
+conf = "seen"
+
+[[node]]
+id = "ur5/wrist-3-link-tool0-fixed-joint"
+kind = "joint"
+conf = "seen"
+
+[[node]]
+id = "ur5/world-joint"
+kind = "joint"
+conf = "seen"
+
+[[edge]]
+from = "ur5/base-link"
+to = "ur5/shoulder-pan-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/shoulder-pan-joint"
+to = "ur5/shoulder-link"
+kind = "moves"
+
+[[edge]]
+from = "ur5/shoulder-link"
+to = "ur5/shoulder-lift-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/shoulder-lift-joint"
+to = "ur5/upper-arm-link"
+kind = "moves"
+
+[[edge]]
+from = "ur5/upper-arm-link"
+to = "ur5/elbow-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/elbow-joint"
+to = "ur5/forearm-link"
+kind = "moves"
+
+[[edge]]
+from = "ur5/forearm-link"
+to = "ur5/wrist-1-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/wrist-1-joint"
+to = "ur5/wrist-1-link"
+kind = "moves"
+
+[[edge]]
+from = "ur5/wrist-1-link"
+to = "ur5/wrist-2-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/wrist-2-joint"
+to = "ur5/wrist-2-link"
+kind = "moves"
+
+[[edge]]
+from = "ur5/wrist-2-link"
+to = "ur5/wrist-3-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/wrist-3-joint"
+to = "ur5/wrist-3-link"
+kind = "moves"
+
+[[edge]]
+from = "ur5/wrist-3-link"
+to = "ur5/ee-fixed-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/ee-fixed-joint"
+to = "ur5/ee-link"
+kind = "moves"
+
+[[edge]]
+from = "ur5/base-link"
+to = "ur5/base-link-base-fixed-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/base-link-base-fixed-joint"
+to = "ur5/base"
+kind = "moves"
+
+[[edge]]
+from = "ur5/wrist-3-link"
+to = "ur5/wrist-3-link-tool0-fixed-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/wrist-3-link-tool0-fixed-joint"
+to = "ur5/tool0"
+kind = "moves"
+
+[[edge]]
+from = "ur5/world"
+to = "ur5/world-joint"
+kind = "carries"
+
+[[edge]]
+from = "ur5/world-joint"
+to = "ur5/base-link"
+kind = "moves"
+

@@ -95,6 +95,18 @@ arm.srdf:1: error[limit]: pose `up` sets joint:arm/elbow to 1.5 rad, over its up
 A joint a pose names that no URDF here defines is a warning. Poses written
 by hand in `.rosetta/` are not supported yet.
 
+## Tested on a real robot
+
+`fixtures/robot-arm` (Heron) is written for the tests. A real one, the UR5
+description from Gepetto/example-robot-data, is tested too without being
+copied here: `./scripts/real-robot.sh` downloads the one file at a pinned
+commit and scores Rosetta against `fixtures/ur5-real/truth.toml`. CI runs
+it as its own job.
+
+Real descriptions give most links as meshes. Rosetta names the mesh and
+never opens it, so in the body views those links are small marks at the
+right places, not their true outlines.
+
 ## What it does not read
 
 - **xacro.** Only plain URDF is read. For a `.xacro` file with no `.urdf`

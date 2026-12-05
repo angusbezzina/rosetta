@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Tested on a real robot.** CI downloads the UR5 description at a pinned
+  commit, without storing it, and scores Rosetta against
+  `fixtures/ur5-real/truth.toml` (`scripts/real-robot.sh`).
+
 ## v0.2.0 (2026-12-04)
 
 Schema v3 (`docs/schema-v3.md`). Breaking: graphs and bundles from 0.1 are
