@@ -166,10 +166,13 @@ In a given layout each part has a `pose` (`at`: its origin in the unit,
 `rot`: a unit quaternion `[w, x, y, z]` rounded to six places) and still
 has a `rect`: its bounding rectangle seen from the side (x across, z up),
 so the Map, picking and exported images work unchanged. The root is the
-frame around its parts; everything else has slot `inside`. A part with no
+frame around its parts; everything else has slot `inside`. Each part also
+has an `outline`: the convex polygon of its shape in that plane, so a
+tilted link is drawn tilted and `rect` is only its bounding box. A part with no
 shape, or a mesh (which Rosetta never opens), is a 40 mm mark. The bundle
-carries the layout as `layouts.body`; it is absent when no selected
-profile gives positions.
+carries the layout as `layouts.body`, and one more per named pose in
+`layouts.poses` (by variant ID); both are absent when no selected profile
+gives positions.
 
 ## Guarantees (E5.4)
 

@@ -247,6 +247,9 @@ enum AtlasCmd {
         out: Option<PathBuf>,
         #[arg(long, value_enum, default_value = "logical")]
         projection: ProjectionArg,
+        /// With `--projection body`: the named pose to draw (SVG and PNG).
+        #[arg(long)]
+        pose: Option<String>,
         /// Dark theme (SVG and PNG).
         #[arg(long)]
         dark: bool,
@@ -1043,6 +1046,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 format,
                 out,
                 projection,
+                pose,
                 dark,
                 edges,
                 redact,
@@ -1052,6 +1056,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                     format,
                     out,
                     projection: projection.into(),
+                    pose,
                     dark,
                     edges,
                     redact,

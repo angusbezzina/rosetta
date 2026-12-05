@@ -740,6 +740,7 @@ pub fn layout_cmd(
             logical: logical(),
             deployment: rosetta_layout::deployment(&g, &o),
             body: rosetta_layout::body(&g, &o),
+            poses: rosetta_layout::poses(&g, &o),
         })?,
         Some(rosetta_layout::Projection::Logical) => logical().to_json(),
         Some(rosetta_layout::Projection::Deployment) => {
@@ -838,6 +839,7 @@ pub struct ExportArgs {
     pub format: ExportFormat,
     pub out: Option<PathBuf>,
     pub projection: rosetta_layout::Projection,
+    pub pose: Option<String>,
     pub dark: bool,
     pub edges: bool,
     pub redact: bool,
@@ -865,11 +867,30 @@ pub fn export_cmd(root: &Path, a: &ExportArgs) -> Result<ExitCode> {
             let layout = match a.projection {
                 rosetta_layout::Projection::Logical => &b.layouts.logical,
                 rosetta_layout::Projection::Deployment => &b.layouts.deployment,
-                rosetta_layout::Projection::Body => match &b.layouts.body {
-                    Some(l) => l,
-                    None => bail!(
+                rosetta_layout::Projection::Body => match (&b.layouts.body, &a.pose) {
+                    (None, _) => bail!(
                         "this product has no body projection: no selected profile gives positions"
                     ),
+                    (Some(l), None) => l,
+                    // A pose by its name or its ID.
+                    (Some(_), Some(want)) => {
+                        let found = b.graph.variants.iter().find(|v| {
+                            v.axis == "pose" && (v.name == *want || v.id.as_str() == want)
+                        });
+                        match found.and_then(|v| b.layouts.poses.get(v.id.as_str())) {
+                            Some(l) => l,
+                            None => {
+                                let known: Vec<&str> = b
+                                    .graph
+                                    .variants
+                                    .iter()
+                                    .filter(|v| v.axis == "pose")
+                                    .map(|v| v.name.as_str())
+                                    .collect();
+                                bail!("no pose `{want}`; this product has: {}", known.join(", "))
+                            }
+                        }
+                    }
                 },
             };
             let svg = rosetta_render::svg::map_svg(

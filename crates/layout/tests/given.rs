@@ -2,7 +2,7 @@
 //! numbers.
 
 use rosetta_ir::{Form, Graph, Id};
-use rosetta_layout::{Layout, Options, Projection, Slot, body, logical};
+use rosetta_layout::{Layout, Options, Projection, Slot, body, logical, poses};
 use std::path::Path;
 
 fn id(s: &str) -> Id {
@@ -132,4 +132,55 @@ fn software_has_no_body_and_a_robot_still_has_its_structure() {
     let l = logical(&g, &Options::default(), None);
     assert!(l.unit.is_none());
     assert!(l.parts.iter().all(|p| p.pose.is_none()));
+}
+
+#[test]
+fn each_named_pose_has_a_layout_and_a_tilted_link_a_tilted_outline() {
+    let g = heron();
+    let o = Options::default();
+    let rest = body(&g, &o).unwrap();
+    let all = poses(&g, &o);
+    assert_eq!(
+        all.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["pose:heron/home", "pose:heron/open", "pose:heron/reach"]
+    );
+    // At rest the forearm lies along x: its outline is its rectangle.
+    let flat = rest.part(&id("link:heron/forearm-link")).unwrap();
+    assert_eq!(flat.outline.len(), 4);
+    assert_eq!(i64::from(flat.rect.w) * i64::from(flat.rect.h), 380 * 70);
+    // Reaching, it is tilted: still a 380 x 70 mm quadrilateral, inside a
+    // much larger bounding rectangle.
+    let tilted = all["pose:heron/reach"]
+        .part(&id("link:heron/forearm-link"))
+        .unwrap();
+    assert_eq!(tilted.outline.len(), 4);
+    let area: i64 = (0..4)
+        .map(|i| {
+            let (a, b) = (tilted.outline[i], tilted.outline[(i + 1) % 4]);
+            i64::from(a[0]) * i64::from(b[1]) - i64::from(b[0]) * i64::from(a[1])
+        })
+        .sum::<i64>()
+        .abs()
+        / 2;
+    assert!((area - 380 * 70).abs() < 700, "{area}");
+    assert!(i64::from(tilted.rect.w) * i64::from(tilted.rect.h) > 2 * area);
+    for p in &tilted.outline {
+        assert!(p[0] >= tilted.rect.x && p[0] <= tilted.rect.right());
+    }
+    // Opening the gripper moves only the fingers.
+    let open = &all["pose:heron/open"];
+    assert_eq!(
+        open.part(&id("link:heron/wrist-link")),
+        rest.part(&id("link:heron/wrist-link"))
+    );
+    assert_ne!(
+        open.part(&id("link:heron/finger-left")),
+        rest.part(&id("link:heron/finger-left"))
+    );
+    // Software has no poses.
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/small-product/repo");
+    let sw = rosetta_extract::extract_repo(&repo, None, &[])
+        .unwrap()
+        .graph;
+    assert!(poses(&sw, &o).is_empty());
 }

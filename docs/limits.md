@@ -79,6 +79,10 @@ its `max`, and a duplicate id are errors in the file itself.
 api/Dockerfile:1: error[limit]: svc:shop-api: `ports` is 8080, over the limit of 1023 (`low-ports`): The proxy only forwards ports below 1024.
 ```
 
+The robot profile adds one check of its own to the same rule: a named
+pose that sets a joint outside the `lower` and `upper` its URDF declares
+(`docs/extractors/urdf.md`).
+
 ## Evidence anchors
 
 Evidence may carry an `anchor`: a position in the source's own terms.

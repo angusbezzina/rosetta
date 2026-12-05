@@ -443,6 +443,47 @@ pub fn check(input: &Input) -> Vec<Finding> {
         }
     }
 
+    // limit, the robot profile's own: a pose that sets a joint outside the
+    // range its URDF declares.
+    for v in g.variants.iter().filter(|v| v.axis == "pose") {
+        for (joint, values) in &v.set {
+            let (Some(n), Some(at)) = (
+                g.node(joint),
+                values
+                    .get("position")
+                    .and_then(|p| rosetta_ir::Quantity::parse(p)),
+            ) else {
+                continue;
+            };
+            for (key, wrong, word) in [
+                ("upper", std::cmp::Ordering::Greater, "over"),
+                ("lower", std::cmp::Ordering::Less, "under"),
+            ] {
+                let Some(bound) = n.attrs.get(key).and_then(|b| b.quantity()) else {
+                    continue;
+                };
+                if at.compare(&bound) != Some(wrong) {
+                    continue;
+                }
+                let msg = format!(
+                    "pose `{}` sets {} to {at}, {word} its {key} limit of {bound}",
+                    v.name, n.id
+                );
+                let d = v
+                    .provenance
+                    .iter()
+                    .flat_map(|p| &p.evidence)
+                    .next()
+                    .map(|ev| Diagnostic {
+                        message: msg.clone(),
+                        ..ev_diag(input.dir, ev)
+                    })
+                    .unwrap_or_else(|| Diagnostic::file(&a.path, msg));
+                out.push("limit", d);
+            }
+        }
+    }
+
     // limit
     for l in &a.value.limits {
         let name = l.id.get_ref();

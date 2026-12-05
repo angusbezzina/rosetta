@@ -52,6 +52,12 @@ export interface Layouts {
   body?: Layout | null;
   deployment: Layout;
   logical: Layout;
+  /**
+   * The body in each named pose, by the pose's variant ID.
+   */
+  poses?: {
+    [k: string]: Layout;
+  };
 }
 /**
  * One projection of the map: the document the viewer draws.
@@ -102,6 +108,11 @@ export interface Placed {
   archetype: Archetype;
   id: Id;
   kind: Kind;
+  /**
+   * In a given layout: the part's outline in the plane the Map draws,
+   * as a convex polygon. `rect` is its bounding rectangle.
+   */
+  outline?: [number, number][];
   /**
    * Placed where the overlay pins it.
    */

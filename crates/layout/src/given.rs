@@ -178,10 +178,11 @@ fn axis(n: &Node) -> V3 {
 /// Smallest drawn size, so a part with no shape can still be picked.
 const MARK: f64 = 0.04;
 
-/// The side-on bounding rectangle (x across, z up, so y on the Map runs
-/// down) of a box of half-extent `half` centred on `frame`.
-fn side_rect(frame: &Frame, half: V3) -> Rect {
-    let (mut x0, mut x1, mut z0, mut z1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+/// The outline, seen from the side (x across, z up, so y on the Map runs
+/// down), of a box of half-extent `half` centred on `frame`: the convex
+/// hull of its corners, in whole millimetres.
+fn side_outline(frame: &Frame, half: V3) -> Vec<[i32; 2]> {
+    let mut pts: Vec<[i32; 2]> = Vec::with_capacity(8);
     for sx in [-1.0, 1.0] {
         for sy in [-1.0, 1.0] {
             for sz in [-1.0, 1.0] {
@@ -189,15 +190,50 @@ fn side_rect(frame: &Frame, half: V3) -> Rect {
                     frame.at,
                     apply(&frame.rot, [sx * half[0], sy * half[1], sz * half[2]]),
                 );
-                x0 = x0.min(p[0]);
-                x1 = x1.max(p[0]);
-                z0 = z0.min(p[2]);
-                z1 = z1.max(p[2]);
+                pts.push([mm(p[0]), mm(-p[2])]);
             }
         }
     }
-    let (x, y) = (mm(x0), mm(-z1));
-    Rect::new(x, y, (mm(x1) - x).max(1), (mm(-z0) - y).max(1))
+    hull(pts)
+}
+
+/// Convex hull (monotone chain), starting from the lowest x then y.
+fn hull(mut pts: Vec<[i32; 2]>) -> Vec<[i32; 2]> {
+    pts.sort();
+    pts.dedup();
+    if pts.len() < 3 {
+        return pts;
+    }
+    let cross = |o: [i32; 2], a: [i32; 2], b: [i32; 2]| {
+        i64::from(a[0] - o[0]) * i64::from(b[1] - o[1])
+            - i64::from(a[1] - o[1]) * i64::from(b[0] - o[0])
+    };
+    let mut out: Vec<[i32; 2]> = Vec::new();
+    for pass in 0..2 {
+        let start = out.len();
+        let iter: Box<dyn Iterator<Item = &[i32; 2]>> = if pass == 0 {
+            Box::new(pts.iter())
+        } else {
+            Box::new(pts.iter().rev())
+        };
+        for p in iter {
+            while out.len() >= start + 2 && cross(out[out.len() - 2], out[out.len() - 1], *p) <= 0 {
+                out.pop();
+            }
+            out.push(*p);
+        }
+        out.pop();
+    }
+    out
+}
+
+/// The bounding rectangle of an outline, at least 1 mm each way.
+fn bounds(outline: &[[i32; 2]]) -> Rect {
+    let x0 = outline.iter().map(|p| p[0]).min().unwrap_or(0);
+    let x1 = outline.iter().map(|p| p[0]).max().unwrap_or(0);
+    let y0 = outline.iter().map(|p| p[1]).min().unwrap_or(0);
+    let y1 = outline.iter().map(|p| p[1]).max().unwrap_or(0);
+    Rect::new(x0, y0, (x1 - x0).max(1), (y1 - y0).max(1))
 }
 
 /// Whether the graph has anything a given layout can place.
@@ -301,13 +337,15 @@ pub(crate) fn body(graph: &Graph, options: &Options) -> Layout {
                 ),
                 None => (frame, [MARK / 2.0; 3]),
             };
+            let outline = side_outline(&drawn, half);
             parts.push(Placed {
                 id: n.id.clone(),
                 kind: n.kind,
                 archetype: n.kind.archetype(),
                 slot: Slot::Inside,
                 region: n.parent.as_ref().unwrap_or(&robot.id).to_string(),
-                rect: side_rect(&drawn, half),
+                rect: bounds(&outline),
+                outline,
                 pinned: false,
                 pose: Some(Pose {
                     at: [mm(frame.at[0]), mm(frame.at[1]), mm(frame.at[2])],
@@ -319,7 +357,7 @@ pub(crate) fn body(graph: &Graph, options: &Options) -> Layout {
             .iter()
             .map(|p| p.rect)
             .reduce(|a, b| a.union(&b))
-            .unwrap_or_else(|| side_rect(&base, [MARK / 2.0; 3]));
+            .unwrap_or_else(|| bounds(&side_outline(&base, [MARK / 2.0; 3])));
         // The robot itself is the box around its parts, with a margin.
         let pad = 20;
         let rect = Rect::new(
@@ -335,6 +373,7 @@ pub(crate) fn body(graph: &Graph, options: &Options) -> Layout {
             slot: Slot::Lot,
             region: String::new(),
             rect,
+            outline: Vec::new(),
             pinned: false,
             pose: Some(Pose {
                 at: [mm(base.at[0]), 0, 0],
