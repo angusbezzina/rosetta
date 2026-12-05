@@ -35,6 +35,8 @@ await esbuild.build({
   ...common,
   entryPoints: { app: "src/styles.css" },
   outdir: "dist",
+  // The lettering face travels inside the stylesheet: an export is one file.
+  loader: { ".woff2": "dataurl" },
 });
 
 if (process.argv.includes("--tests")) {

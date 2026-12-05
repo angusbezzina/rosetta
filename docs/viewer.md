@@ -39,30 +39,42 @@ same body from the side.
 
 The 3D City ([city.md](city.md)) is a separate chunk that loads only when
 the City opens. The Map needs no WebGL. The initial load (`dist/app.js` and `dist/app.css`) is
-about 13 KB gzipped against a 250 KB budget, which CI enforces with
-`npm run size`.
+about 147 KB gzipped against a 250 KB budget, which CI enforces with
+`npm run size`. Most of that is the lettering face, which travels inside
+the stylesheet so that an export stays one file.
 
 Keyboard: `/` searches, `m` opens the Map, `o` the Outline and `c` the
 City.
 
 ## The 2D Map (E6.2)
 
-The Map is flat SVG drawn on the shared layout, in lots.
+The Map is flat SVG drawn on the shared layout, in lots. It is drawn as
+a map inked by hand on parchment: one indigo ink, no colour for kind.
 
-- **Districts:** one per domain (or nested provider › account › region
-  regions when grouped by where it runs), each part a card.
-- **Cards:** a coloured stripe, a glyph per archetype and the name,
-  wrapped onto two lines at a separator on tall cards. Colour is never
-  the only cue.
+- **Wings:** one per domain (or nested provider › account › region
+  regions when grouped by where it runs), inside a wall ruled twice.
+- **Rooms:** each part is a room: a wall ruled by hand, the symbol of its
+  kind and its name, wrapped onto two lines at a separator on tall
+  rooms. The symbols are [Lucide](https://lucide.dev) icons
+  (`viewer/src/palette.ts` maps each kind to one; a kind without its own
+  takes its archetype's). Kind is told by the symbol, never by colour.
+- **The title and the compass:** the product's name sits on a ribbon top
+  right with what the map is drawn by. The compass rose bottom right
+  fits the whole map; the buttons beside it zoom.
 - **Edges:** external services line the right edge as docks, and actors
   and entry points the left edge as gates.
 - **Edges on demand:** the selection's connections by default, all of
-  them, or none. Declared edges are solid; inferred ones are dashed with
-  their confidence (`calls ~85%`). A label that would overlap another is
-  left off, and the panel lists them all.
-- **Blast radius:** selecting a part keeps everything within three hops
-  over request and data edges (up, down or both) at full strength,
-  fading by hop, and fades the rest.
+  them, or none. The selection's are walked in footprints from source to
+  target: filled when declared, open when inferred, with the confidence
+  (`calls ~85%`). With all of them shown, each is a fine trail: solid
+  when declared, dotted when inferred. Trails run under the rooms, so a
+  name is never walked over. A label that would overlap another, or
+  whose trail is too short to hold it, is left off; the panel lists them
+  all.
+- **Blast radius:** the selected room is flooded with ink, its lettering
+  reversed out. Everything within three hops over request and data edges
+  (up, down or both) is hatched, more finely with each hop, and the rest
+  fades.
 - **Zoom and pan:** wheel, drag and double-click. Labels hide when zoomed
   far out.
 - **Keyboard:** the arrow keys move to the nearest part in that
@@ -70,8 +82,12 @@ The Map is flat SVG drawn on the shared layout, in lots.
   pan, `+` and `-` zoom, `0` fits, Enter opens the details panel and
   Escape clears the selection.
 
-Light and dark themes follow the system unless chosen. Print uses the
-light theme on A4 landscape, with the details panel on the next page.
+There are two sheets, day (indigo ink on parchment) and night (pale ink
+on indigo); the viewer follows the system unless one is chosen. Print
+uses the day sheet on A4 landscape, with the details panel on the next
+page. Headings and the map's lettering are set in IM Fell English (SIL
+Open Font License, `viewer/assets/fonts/`); body text uses the system's
+old-style serif.
 
 ## The Outline (E6.3)
 
@@ -117,7 +133,9 @@ never carry local paths.
 script and styles are inline, and the bundle is embedded as JSON. It
 opens offline in any browser: nothing is fetched, and there is no City.
 `--format svg|png` draws the Map in Rust with no browser, in the viewer's
-colours; a test keeps the two palettes equal.
+colours; a test keeps the two palettes equal. These images still draw
+plain cards with the earlier glyphs; the hand-inked drawing is the
+viewer's only, for now.
 
 `rosetta atlas diff BASE.. --images DIR` writes `before` and `after`
 images (SVG and PNG). Removed, added and changed parts are outlined in
@@ -152,8 +170,8 @@ regions, accounts or hostnames survive.
 |---|---|---|---|
 | Text contrast ≥ 4.5:1 on page, regions and cards | ✓ | ✓ | `viewer/test/palette.test.ts` |
 | Part colours, edges and outlines ≥ 3:1 | ✓ | ✓ | `palette.test.ts` |
-| Colour-blind-safe hues (Okabe-Ito) plus a distinct glyph per archetype | ✓ | ✓ | `palette.test.ts` (unique glyphs) |
-| Inferred vs declared shown by line style, not colour | ✓ | ✓ | `map.ts`, legend |
+| Kind shown by a distinct symbol per archetype, never by colour | ✓ | ✓ | `palette.test.ts` (unique symbols) |
+| Inferred vs declared shown by line and footprint style, not colour | ✓ | ✓ | `map.ts`, legend |
 | A legend for every encoding: archetypes, edges, reach, pins, badges | ✓ | ✓ | `legend.ts` |
 | No axe violations in the Map and the Outline | ✓ | ✓ | `viewer/test/app.test.ts` (axe-core in jsdom) |
 | Every Map task by keyboard: select, move, zoom, search, details, switch view | ✓ | ✓ | `app.test.ts` |

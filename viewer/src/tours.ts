@@ -1,7 +1,9 @@
 // Tours (E9.4): narrated paths through the map, authored in the overlay or
 // recorded here. Playback drives the shared selection, so the Map and the
 // City both follow each step.
+import { ArrowLeft, ArrowRight } from "lucide";
 import { clear, h } from "./dom";
+import { iconSvg } from "./ink";
 import { postEdit } from "./live";
 import type { Model } from "./model";
 import type { State, Store } from "./state";
@@ -98,8 +100,8 @@ export class Tours {
       h(
         "div",
         { class: "tour-nav" },
-        h("button", { type: "button", class: "icon-btn", disabled: i === 0, onclick: () => this.go(-1) }, "← Back"),
-        h("button", { type: "button", class: "icon-btn", disabled: i === t.steps.length - 1, onclick: () => this.go(1) }, "Next →"),
+        h("button", { type: "button", class: "icon-btn", disabled: i === 0, onclick: () => this.go(-1) }, iconSvg(ArrowLeft, 14), " Back"),
+        h("button", { type: "button", class: "icon-btn", disabled: i === t.steps.length - 1, onclick: () => this.go(1) }, "Next ", iconSvg(ArrowRight, 14)),
         h("button", { type: "button", class: "icon-btn", onclick: () => this.store.set({ tour: null, step: 0 }) }, "End tour"),
       ),
     );
