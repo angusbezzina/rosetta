@@ -1,7 +1,7 @@
 /* Generated from schema/bundle.schema.json by scripts/gen-types.sh. Do not edit. */
 
 /**
- * How two parts relate. Edges point in the direction of the action.
+ * How two parts relate: a connection kind one of the product's profiles declares, such as `calls` or `reads` in the software profile.
  */
 export type EdgeKind = "calls" | "publishes" | "consumes" | "reads" | "writes" | "runs_on" | "deploys_to" | "owned_by";
 export type Severity = "error" | "warn" | "off";
@@ -14,7 +14,7 @@ export type Id = string;
  */
 export type Source = "declared" | "inferred" | "observed" | "curated" | "agent";
 /**
- * What a part is. Twelve kinds; the kind decides the part's ID family.
+ * What a part is: a kind one of the product's profiles declares, such as `service` or `datastore` in the software profile.
  */
 export type Kind =
   | "actor"
@@ -78,6 +78,11 @@ export interface Bundle {
    */
   notes: Note[];
   product: ProductInfo;
+  /**
+   * The vocabulary of each profile the product selects: its kinds,
+   * connection kinds and legend. The views draw from this.
+   */
+  profiles: Profile[];
   /**
    * Always 1.
    */
@@ -427,6 +432,74 @@ export interface Note {
 export interface ProductInfo {
   description?: string | null;
   name: string;
+}
+/**
+ * One subject's vocabulary.
+ */
+export interface Profile {
+  connection: ConnectionDef[];
+  family: FamilyDef[];
+  id: string;
+  kind: KindDef[];
+  legend?: {
+    [k: string]: string;
+  };
+  name: string;
+}
+/**
+ * A kind of connection.
+ */
+export interface ConnectionDef {
+  /**
+   * Carries requests or data: counts for reach, data flow and boundaries.
+   */
+  flow?: boolean;
+  id: string;
+  /**
+   * Points at a variant (an environment), and only this kind may.
+   */
+  to_variant?: boolean;
+}
+/**
+ * An ID family: the prefix of a global ID.
+ */
+export interface FamilyDef {
+  id: string;
+  /**
+   * Whether the slug may contain `/`-separated segments.
+   */
+  segments?: boolean;
+  /**
+   * Whether IDs in this family name variants (such as environments),
+   * not parts.
+   */
+  variant?: boolean;
+}
+/**
+ * A kind of part.
+ */
+export interface KindDef {
+  /**
+   * Other spellings accepted when reading.
+   */
+  aliases?: string[];
+  /**
+   * A skin-neutral shape class. Skins decide how each one looks.
+   */
+  archetype: "interface" | "compute" | "function" | "stream" | "store" | "blob" | "library" | "external" | "gate";
+  /**
+   * The ID family parts of this kind belong to.
+   */
+  family: string;
+  /**
+   * Building height in the 3D view, in storeys.
+   */
+  height: number;
+  id: string;
+  /**
+   * What a reader calls it.
+   */
+  label: string;
 }
 export interface SourceInfo {
   /**

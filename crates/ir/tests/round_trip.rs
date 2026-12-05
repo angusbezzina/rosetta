@@ -104,12 +104,12 @@ fn canonical_form_is_order_independent() {
 
 #[test]
 fn every_kind_and_edge_kind_round_trips() {
-    for k in Kind::ALL {
+    for k in Kind::all() {
         let s = serde_json::to_string(&k).unwrap();
         assert_eq!(s, format!("\"{}\"", k.as_str()));
         assert_eq!(serde_json::from_str::<Kind>(&s).unwrap(), k);
     }
-    for k in EdgeKind::ALL {
+    for k in EdgeKind::all() {
         let s = serde_json::to_string(&k).unwrap();
         assert_eq!(serde_json::from_str::<EdgeKind>(&s).unwrap(), k);
     }
@@ -117,7 +117,7 @@ fn every_kind_and_edge_kind_round_trips() {
         serde_json::from_str::<Kind>("\"object-storage\"").unwrap(),
         Kind::ObjectStorage
     );
-    assert_eq!(Kind::ALL.len(), 12);
+    assert_eq!(Kind::all().count(), 12);
 }
 
 #[test]

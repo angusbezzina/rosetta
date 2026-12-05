@@ -284,7 +284,7 @@ pub(crate) fn collect<'a>(graph: &'a Graph, options: &Options) -> Collected<'a> 
         if hidden.contains(&node.id) {
             continue;
         }
-        let arch = Archetype::of(node.kind);
+        let arch = node.kind.archetype();
         let e = Entry {
             node,
             fp: Footprint::of(node),

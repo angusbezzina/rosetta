@@ -94,7 +94,7 @@ impl EdgeKey {
     pub fn parse(s: &str) -> Option<EdgeKey> {
         let mut it = s.split(' ');
         let (from, kind, to) = (it.next()?, it.next()?, it.next()?);
-        if it.next().is_some() || EdgeKind::ALL.iter().all(|k| k.as_str() != kind) {
+        if it.next().is_some() || EdgeKind::parse(kind).is_none() {
             return None;
         }
         Some(EdgeKey {

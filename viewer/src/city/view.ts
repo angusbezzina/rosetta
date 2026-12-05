@@ -10,7 +10,6 @@ import { h } from "../dom";
 import { nearest } from "../map";
 import type { Model } from "../model";
 import { activeLayers, envStatus, marks, partShown } from "../layers";
-import { ARCH_LABEL } from "../palette";
 import { type State, type Store, stageOf } from "../state";
 import { getViewport, setViewport } from "../viewport";
 import { channels } from "./channels";
@@ -315,7 +314,7 @@ export class CityView implements ViewHandle {
       if (n && b) {
         const r = this.el.getBoundingClientRect();
         this.tip.hidden = false;
-        this.tip.textContent = `${n.name} · ${ARCH_LABEL[b.archetype]}${b.provider ? ` · on ${b.provider}` : ""}${b.runtime ? ` · ${b.runtime}` : ""}`;
+        this.tip.textContent = `${n.name} · ${this.model.archLabel(b.archetype)}${b.provider ? ` · on ${b.provider}` : ""}${b.runtime ? ` · ${b.runtime}` : ""}`;
         this.tip.style.transform = `translate(${e.clientX - r.left + 12}px, ${e.clientY - r.top + 12}px)`;
       } else this.tip.hidden = true;
     });

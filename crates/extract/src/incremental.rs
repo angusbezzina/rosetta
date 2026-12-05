@@ -40,7 +40,7 @@ pub struct Pass {
 
 impl Incremental {
     pub fn new(root: &Path, repo: Option<String>, ignore: &[String]) -> Incremental {
-        let extractors = extractors::all();
+        let extractors = extractors::for_profiles(&extractors::profiles_of(root));
         let n = extractors.len();
         Incremental {
             root: root.to_path_buf(),

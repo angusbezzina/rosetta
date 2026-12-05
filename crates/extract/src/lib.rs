@@ -385,7 +385,7 @@ pub fn extract_repo(
     ignore: &[String],
 ) -> Result<Extraction, ExtractError> {
     let cx = Context::scan(root, repo, ignore)?;
-    let all = extractors::all();
+    let all = extractors::for_profiles(&extractors::profiles_of(root));
     let refs: Vec<&dyn Extractor> = all.iter().map(|b| b.as_ref()).collect();
     run(&cx, &refs)
 }

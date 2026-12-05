@@ -116,48 +116,17 @@
       "additionalProperties": false
     },
     "EdgeKind": {
-      "description": "How two parts relate. Edges point in the direction of the action.",
-      "oneOf": [
-        {
-          "description": "Synchronous request: HTTP, gRPC, SDK call, webhook delivery.",
-          "type": "string",
-          "const": "calls"
-        },
-        {
-          "description": "Puts messages on a queue or topic.",
-          "type": "string",
-          "const": "publishes"
-        },
-        {
-          "description": "Takes messages from a queue or topic.",
-          "type": "string",
-          "const": "consumes"
-        },
-        {
-          "description": "Reads from a store.",
-          "type": "string",
-          "const": "reads"
-        },
-        {
-          "description": "Writes to a store.",
-          "type": "string",
-          "const": "writes"
-        },
-        {
-          "description": "Runs on an environment (target is an `env:` ID).",
-          "type": "string",
-          "const": "runs_on"
-        },
-        {
-          "description": "Delivery tooling ships the target.",
-          "type": "string",
-          "const": "deploys_to"
-        },
-        {
-          "description": "Owned by a team or actor.",
-          "type": "string",
-          "const": "owned_by"
-        }
+      "description": "How two parts relate: a connection kind one of the product's profiles declares, such as `calls` or `reads` in the software profile.",
+      "type": "string",
+      "enum": [
+        "calls",
+        "publishes",
+        "consumes",
+        "reads",
+        "writes",
+        "runs_on",
+        "deploys_to",
+        "owned_by"
       ]
     },
     "LayoutPin": {
@@ -256,6 +225,16 @@
         },
         "name": {
           "type": "string"
+        },
+        "profiles": {
+          "description": "The profiles this product is mapped with: the vocabularies and\nextractors that apply. Defaults to `[\"software\"]`.",
+          "type": "array",
+          "default": [
+            "software"
+          ],
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false,

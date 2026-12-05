@@ -10,7 +10,7 @@ export type Archetype =
  */
 export type Id = string;
 /**
- * What a part is. Twelve kinds; the kind decides the part's ID family.
+ * What a part is: a kind one of the product's profiles declares, such as `service` or `datastore` in the software profile.
  */
 export type Kind =
   | "actor"

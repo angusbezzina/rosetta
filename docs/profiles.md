@@ -1,0 +1,65 @@
+# Profiles
+
+A **profile** is everything about a subject that Rosetta does not assume:
+the kinds of part and connection it has, the ID families they use, how
+each kind is drawn, and the extractors that read it. Software is the first
+profile. The design is in `docs/schema-v3.md`.
+
+## Selecting profiles
+
+```toml
+# .rosetta/atlas.toml
+[product]
+name = "Acme"
+profiles = ["software"]   # the default when left out
+```
+
+Only the selected profiles' extractors run. `rosetta check` reports a part
+whose kind belongs to a profile the product does not select (rule
+`schema`), and an unknown profile name is an error in `atlas.toml`.
+
+## What a profile declares
+
+The vocabulary is a TOML file compiled into the binary:
+`crates/profile/data/<id>.toml`.
+
+| Table | Fields | Meaning |
+|---|---|---|
+| `[[family]]` | `id`, `segments`, `variant` | An ID prefix. `segments` allows `/` in the slug; `variant` marks IDs that name environments, not parts |
+| `[[kind]]` | `id`, `aliases`, `family`, `archetype`, `label`, `height` | A kind of part: its ID family, the shape it is drawn as, what a reader calls it, and its height in the 3D view |
+| `[[connection]]` | `id`, `flow`, `to_variant` | A kind of connection. `flow` counts for reach and data flow; `to_variant` points at an environment |
+| `[legend]` | one entry per archetype | What each of the nine shapes is called in this profile |
+
+A name means one thing across all profiles: no two may declare the same
+kind, connection kind or family. Kinds, connections and families sort in
+the order declared.
+
+## Archetypes
+
+The views draw nine fixed shapes: `interface`, `compute`, `function`,
+`stream`, `store`, `blob`, `library`, `external`, `gate`. Each kind maps to
+one. Their colours and glyphs are tested for contrast once, in both
+themes, so a profile cannot bring its own.
+
+## In the code
+
+- `rosetta_ir::Kind`, `EdgeKind` and `Family` are names checked against
+  the registry. Reading an undeclared name fails. The software profile's
+  names are also constants (`Kind::Service`), so software code matches on
+  them as before; a `match` on a kind needs a `_` arm.
+- The JSON Schemas list every name the built-in profiles declare, and the
+  viewer's types are generated from them.
+- The bundle carries the selected profiles' vocabulary (`profiles`). The
+  viewer takes legend words, 3D heights and flow kinds from it.
+- Extractors are registered per profile in
+  `crates/extract/src/extractors/mod.rs`.
+
+## Adding a profile
+
+1. Write `crates/profile/data/<id>.toml` and add it to `SOURCES` in
+   `crates/profile/src/lib.rs`.
+2. Add its extractors and register them in `for_profiles`.
+3. Regenerate schemas and types: `./scripts/gen-types.sh`.
+
+Not yet per profile (later E15 tasks): projections, linker rules, check
+rules and the glossary's generic-word list.

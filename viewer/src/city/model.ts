@@ -37,22 +37,6 @@ export interface Ground {
 export const PLINTH = 0.16;
 const INSET = 0.12;
 
-/** Building height by kind, in lots, at the smallest size. */
-export const HEIGHT: Record<Kind, number> = {
-  service: 2.4,
-  worker: 2.0,
-  frontend: 1.7,
-  function: 1.0,
-  entry: 1.3,
-  actor: 1.5,
-  datastore: 1.4,
-  cache: 0.9,
-  queue: 0.6,
-  object_storage: 1.1,
-  external: 1.2,
-  package: 0.7,
-};
-
 /** Boxes for every visible part of a layout. */
 export function boxes(model: Model, layout: Layout): Box[] {
   const out: Box[] = [];
@@ -70,7 +54,7 @@ export function boxes(model: Model, layout: Layout): Box[] {
       z: p.rect.y + INSET,
       w: p.rect.w - 2 * INSET,
       d: p.rect.h - 2 * INSET,
-      h: HEIGHT[p.kind] * Math.max(1, grow),
+      h: model.kindHeight(p.kind) * Math.max(1, grow),
       provider: hosts.map((e) => e.provider ?? null).find((x) => x) ?? null,
       runtime: n?.attrs?.runtime ?? n?.attrs?.framework ?? null,
     });

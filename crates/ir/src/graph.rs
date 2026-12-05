@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Version of the IR this crate reads and writes.
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// Where a claim about a part or edge came from.
 #[derive(
@@ -242,6 +242,14 @@ impl Default for Graph {
 /// A structural problem in a graph.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum GraphError {
+    #[error(
+        "{id} is a {kind}, a kind of the `{profile}` profile, which this product does not select (`[product] profiles` in atlas.toml)"
+    )]
+    Profile {
+        id: Id,
+        kind: Kind,
+        profile: &'static str,
+    },
     #[error("unsupported IR schema version {0} (expected {SCHEMA_VERSION})")]
     Version(u32),
     #[error("duplicate ID `{0}`")]
@@ -272,6 +280,19 @@ pub enum GraphError {
 impl Graph {
     pub fn node(&self, id: &Id) -> Option<&Node> {
         self.nodes.iter().find(|n| &n.id == id)
+    }
+
+    /// Parts whose kind none of the selected profiles declares.
+    pub fn outside_profiles(&self, profiles: &[String]) -> Vec<GraphError> {
+        self.nodes
+            .iter()
+            .filter(|n| !profiles.iter().any(|p| p == n.kind.profile()))
+            .map(|n| GraphError::Profile {
+                id: n.id.clone(),
+                kind: n.kind,
+                profile: n.kind.profile(),
+            })
+            .collect()
     }
 
     /// Check the graph's structure. Returns every problem found.

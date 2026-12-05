@@ -14,9 +14,15 @@ import type {
   Projection,
 } from "./generated/bundle";
 
+import type { Archetype } from "./generated/bundle";
+import { ARCH_LABEL } from "./palette";
+
 export type { Bundle, Edge, Layout, Node, Note, Placed, Projection };
 
-/** Edges that carry requests or data; hosting and ownership are not flows. */
+/**
+ * The software profile's flow kinds: the fallback for a bundle that
+ * carries no vocabulary.
+ */
 export const FLOW_KINDS: ReadonlySet<EdgeKind> = new Set<EdgeKind>([
   "calls",
   "publishes",
@@ -36,10 +42,17 @@ export class Model {
   readonly hidden: ReadonlySet<string>;
   private readonly notes = new Map<string, Note[]>();
   private readonly aliases = new Map<string, string>();
+  /** Connection kinds that carry requests or data, from the profiles. */
+  private readonly flowKinds: ReadonlySet<string>;
+  private readonly heights = new Map<string, number>();
 
   constructor(bundle: Bundle) {
     this.bundle = bundle;
     this.hidden = new Set(bundle.view.hidden);
+    const profiles = bundle.profiles ?? [];
+    const flows = profiles.flatMap((p) => p.connection.filter((c) => c.flow).map((c) => c.id));
+    this.flowKinds = profiles.length > 0 ? new Set(flows) : FLOW_KINDS;
+    for (const p of profiles) for (const k of p.kind) this.heights.set(k.id, k.height);
     for (const n of bundle.graph.nodes) {
       this.nodes.set(n.id, n);
       for (const a of n.aliases ?? []) this.aliases.set(a, n.id);
@@ -89,7 +102,21 @@ export class Model {
   /** Flow edges into or out of a part. */
   flows(id: string, dir: Direction): Edge[] {
     const list = dir === "down" ? this.out.get(id) : this.in.get(id);
-    return (list ?? []).filter((e) => FLOW_KINDS.has(e.kind));
+    return (list ?? []).filter((e) => this.flowKinds.has(e.kind));
+  }
+
+  /**
+   * What an archetype is called: the profiles' legend words, or the
+   * built-in ones for a bundle with no vocabulary.
+   */
+  archLabel(a: Archetype): string {
+    const words = (this.bundle.profiles ?? []).map((p) => p.legend?.[a]).filter((w): w is string => !!w);
+    return words.length > 0 ? [...new Set(words)].join(" / ") : ARCH_LABEL[a];
+  }
+
+  /** Building height of a kind in the 3D view, in storeys. */
+  kindHeight(kind: string): number {
+    return this.heights.get(kind) ?? 1;
   }
 
   /**

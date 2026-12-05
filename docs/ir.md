@@ -1,4 +1,4 @@
-# Graph IR v2
+# Graph IR v3
 
 The IR is the contract between extractors, the linker, the overlay, the
 renderers and the viewer. It lives in `crates/ir`; its JSON Schema is
@@ -6,11 +6,15 @@ renderers and the viewer. It lives in `crates/ir`; its JSON Schema is
 `viewer/src/generated/ir.ts` are generated from that schema
 (`scripts/gen-types.sh`, checked in CI).
 
+Kinds of part, kinds of connection and ID families are declared by
+**profiles** (`docs/profiles.md`), not fixed here. The ones below belong to
+the software profile, the default.
+
 ## Graph
 
 ```json
 {
-  "schema": 2,
+  "schema": 3,
   "nodes": [ { "id": "svc:portal", "kind": "service", "name": "Portal", "provenance": [ ... ] } ],
   "edges": [ { "from": "ext:stripe", "to": "svc:portal", "kind": "calls", "label": "webhook" } ],
   "environments": [ { "id": "env:gcp-staging", "name": "GCP staging", "provider": "gcp", "account": "acme-staging", "region": "europe-west1", "stage": "staging" } ]

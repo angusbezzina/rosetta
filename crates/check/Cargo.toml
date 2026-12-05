@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 rosetta-ir.workspace = true
+rosetta-profile.workspace = true
 rosetta-overlay.workspace = true
 serde_spanned.workspace = true
 serde.workspace = true

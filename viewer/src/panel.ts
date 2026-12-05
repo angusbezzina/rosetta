@@ -5,7 +5,6 @@
 import { clear, h } from "./dom";
 import { postEdit } from "./live";
 import { type Model, type Note, editorLink } from "./model";
-import { ARCH_LABEL } from "./palette";
 import type { State, Store } from "./state";
 
 export class Panel {
@@ -50,7 +49,7 @@ export class Panel {
       return;
     }
     const placed = this.model.layout(st.proj).parts.find((p) => p.id === id);
-    const arch = placed ? ARCH_LABEL[placed.archetype] : n.kind;
+    const arch = placed ? this.model.archLabel(placed.archetype) : n.kind;
     const domain = this.model.bundle.domains.find((d) => d.id === n.domain);
     const hosts = this.model.hosts(id);
     this.el.append(
