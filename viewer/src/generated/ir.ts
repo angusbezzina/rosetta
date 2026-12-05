@@ -168,6 +168,12 @@ export interface Node {
    */
   name: string;
   /**
+   * The part this one is inside, when it is nested. The ID does not
+   * encode the parent, so moving a part keeps its ID. A nested part
+   * belongs to its root's domain.
+   */
+  parent?: Id | null;
+  /**
    * Main source directory, relative to the repo root.
    */
   path?: string | null;

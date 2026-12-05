@@ -37,7 +37,7 @@ struct Sited<'a> {
 }
 
 pub(crate) fn layout(graph: &Graph, options: &Options, previous: Option<&LayoutLock>) -> Layout {
-    let c = collect(graph, options);
+    let c = collect(graph, options, previous);
     let pins: BTreeMap<&Id, (i32, i32)> = options.pins.iter().map(|p| (&p.part, p.at)).collect();
     let mut warnings = Vec::new();
     for p in &options.pins {
@@ -125,13 +125,15 @@ pub(crate) fn layout(graph: &Graph, options: &Options, previous: Option<&LayoutL
     regions.extend(r);
     parts.extend(p);
     warnings.sort();
+    let mut parts: Vec<Placed> = parts.into_iter().collect();
+    c.tree.place(&mut parts);
     Layout {
         schema: SCHEMA_VERSION,
         projection: Projection::Logical,
         width,
         bounds: Rect::default(),
         regions,
-        parts: parts.into_iter().collect::<Vec<Placed>>(),
+        parts,
         warnings,
     }
     .finish()

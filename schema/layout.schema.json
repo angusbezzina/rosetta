@@ -312,6 +312,11 @@
           "description": "An actor or entry point, on the west edge.",
           "type": "string",
           "const": "gate"
+        },
+        {
+          "description": "Inside another part; `region` is that part's ID.",
+          "type": "string",
+          "const": "inside"
         }
       ]
     }

@@ -1,0 +1,7 @@
+schema = 1
+
+[product]
+name = "Larder"
+
+[view]
+depth = 2   # open each part into its code modules

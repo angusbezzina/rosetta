@@ -294,6 +294,17 @@
           "description": "Display name.",
           "type": "string"
         },
+        "parent": {
+          "description": "The part this one is inside, when it is nested. The ID does not\nencode the parent, so moving a part keeps its ID. A nested part\nbelongs to its root's domain.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "path": {
           "description": "Main source directory, relative to the repo root.",
           "type": [

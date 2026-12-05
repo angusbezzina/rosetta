@@ -11,11 +11,13 @@
 pub mod domains;
 pub mod glossary;
 pub mod linker;
+pub mod nesting;
 pub mod triage;
 pub mod workspace;
 
 pub use domains::assign_domains;
 pub use linker::{LinkReport, image_name, link, link_key, link_with};
+pub use nesting::{inherit_domains, nest_modules};
 
 use rosetta_ir::{Edge, Graph, Id, Node, Variant};
 use std::collections::BTreeMap;

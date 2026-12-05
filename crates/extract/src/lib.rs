@@ -212,6 +212,12 @@ pub(crate) fn finish(
                 .and_then(|p| p.file_name().map(|f| f.to_string_lossy().to_string()))
         })
         .unwrap_or_else(|| "product".into());
+    if overlay
+        .as_ref()
+        .is_some_and(|o| o.atlas.value.view.depth() >= 2)
+    {
+        rosetta_link::nest_modules(&mut merged.graph, &records);
+    }
     rosetta_link::assign_domains(&mut merged.graph, &records, overlay.as_ref(), &product);
     records.sort();
     records.dedup();

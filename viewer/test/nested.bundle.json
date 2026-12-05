@@ -1,0 +1,872 @@
+{
+ "schema": 1,
+ "product": {
+  "name": "Larder"
+ },
+ "profiles": [
+  {
+   "id": "software",
+   "name": "Software",
+   "family": [
+    {
+     "id": "actor"
+    },
+    {
+     "id": "svc"
+    },
+    {
+     "id": "store"
+    },
+    {
+     "id": "ext"
+    },
+    {
+     "id": "env"
+    },
+    {
+     "id": "channel"
+    },
+    {
+     "id": "pkg",
+     "segments": true
+    },
+    {
+     "id": "mod",
+     "segments": true
+    }
+   ],
+   "kind": [
+    {
+     "id": "actor",
+     "family": "actor",
+     "archetype": "gate",
+     "label": "Actor",
+     "height": 1.5
+    },
+    {
+     "id": "entry",
+     "family": "svc",
+     "archetype": "gate",
+     "label": "Entry point",
+     "height": 1.3
+    },
+    {
+     "id": "frontend",
+     "family": "svc",
+     "archetype": "interface",
+     "label": "Frontend",
+     "height": 1.7
+    },
+    {
+     "id": "service",
+     "family": "svc",
+     "archetype": "compute",
+     "label": "Service",
+     "height": 2.4
+    },
+    {
+     "id": "worker",
+     "family": "svc",
+     "archetype": "compute",
+     "label": "Worker",
+     "height": 2.0
+    },
+    {
+     "id": "function",
+     "family": "svc",
+     "archetype": "function",
+     "label": "Function or job",
+     "height": 1.0
+    },
+    {
+     "id": "datastore",
+     "family": "store",
+     "archetype": "store",
+     "label": "Database",
+     "height": 1.4
+    },
+    {
+     "id": "cache",
+     "family": "store",
+     "archetype": "store",
+     "label": "Cache",
+     "height": 0.9
+    },
+    {
+     "id": "queue",
+     "family": "store",
+     "archetype": "stream",
+     "label": "Queue or stream",
+     "height": 0.6
+    },
+    {
+     "id": "object_storage",
+     "aliases": [
+      "object-storage"
+     ],
+     "family": "store",
+     "archetype": "blob",
+     "label": "Object storage",
+     "height": 1.1
+    },
+    {
+     "id": "external",
+     "family": "ext",
+     "archetype": "external",
+     "label": "External service",
+     "height": 1.2
+    },
+    {
+     "id": "package",
+     "aliases": [
+      "module"
+     ],
+     "family": "pkg",
+     "archetype": "library",
+     "label": "Package",
+     "height": 0.7
+    }
+   ],
+   "connection": [
+    {
+     "id": "calls",
+     "flow": true
+    },
+    {
+     "id": "publishes",
+     "flow": true
+    },
+    {
+     "id": "consumes",
+     "flow": true
+    },
+    {
+     "id": "reads",
+     "flow": true
+    },
+    {
+     "id": "writes",
+     "flow": true
+    },
+    {
+     "id": "runs_on",
+     "to_axis": "stage"
+    },
+    {
+     "id": "ships_to",
+     "to_axis": "channel"
+    },
+    {
+     "id": "deploys_to"
+    },
+    {
+     "id": "owned_by"
+    }
+   ],
+   "axis": [
+    {
+     "id": "stage",
+     "family": "env",
+     "label": "Environment",
+     "default": [
+      "prod",
+      "production",
+      "live"
+     ]
+    },
+    {
+     "id": "channel",
+     "family": "channel",
+     "label": "Release channel"
+    }
+   ],
+   "legend": {
+    "interface": "Frontend",
+    "compute": "Service or worker",
+    "function": "Function or job",
+    "stream": "Queue or stream",
+    "store": "Database or cache",
+    "blob": "Object storage",
+    "library": "Package",
+    "external": "External service",
+    "gate": "Actor or entry point"
+   }
+  }
+ ],
+ "view": {
+  "default": "map",
+  "projection": "logical",
+  "layers": {},
+  "hidden": []
+ },
+ "graph": {
+  "schema": 3,
+  "nodes": [
+   {
+    "id": "ext:stripe",
+    "kind": "external",
+    "name": "Stripe",
+    "domain": "larder",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "api/package.json",
+        "line": 1
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "api/src/billing/index.js",
+        "line": 3
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "category": "payments",
+     "docs": "https://docs.stripe.com",
+     "domain_from": "product"
+    }
+   },
+   {
+    "id": "store:db",
+    "kind": "datastore",
+    "name": "db",
+    "domain": "larder",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "compose",
+      "evidence": [
+       {
+        "file": "docker-compose.yml",
+        "line": 2
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "product",
+     "image": "postgres:16"
+    }
+   },
+   {
+    "id": "svc:larder-api",
+    "kind": "service",
+    "name": "larder-api",
+    "path": "api",
+    "domain": "larder",
+    "fingerprint": {
+     "digest": "4335c53d14eac542f4c6bb4cf7ba0c1003d461fba46c024188afc7c8861f87bd",
+     "simhash": "662100c3007d1a34"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "dockerfile",
+      "evidence": [
+       {
+        "file": "api/Dockerfile",
+        "line": 1
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "api/Dockerfile",
+        "line": 1
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "api/Dockerfile",
+        "line": 1
+       }
+      ]
+     },
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "api/fly.toml",
+        "line": 1
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "base_image": "node:22",
+     "domain_from": "product",
+     "ports": "8080",
+     "region": "lhr",
+     "technologies": "PostgreSQL"
+    }
+   },
+   {
+    "id": "mod:larder-api/src",
+    "kind": "package",
+    "name": "src",
+    "description": "1 source file",
+    "domain": "larder",
+    "parent": "svc:larder-api",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "code",
+      "evidence": [
+       {
+        "file": "api/src/index.js"
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent"
+    }
+   },
+   {
+    "id": "mod:larder-api/src/billing",
+    "kind": "package",
+    "name": "billing",
+    "description": "1 source file",
+    "domain": "larder",
+    "parent": "svc:larder-api",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "code",
+      "evidence": [
+       {
+        "file": "api/src/billing/index.js"
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent"
+    }
+   },
+   {
+    "id": "mod:larder-api/src/orders",
+    "kind": "package",
+    "name": "orders",
+    "description": "2 source files",
+    "domain": "larder",
+    "parent": "svc:larder-api",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "code",
+      "evidence": [
+       {
+        "file": "api/src/orders/index.js"
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent"
+    }
+   },
+   {
+    "id": "mod:larder-api/src/shared",
+    "kind": "package",
+    "name": "shared",
+    "description": "1 source file",
+    "domain": "larder",
+    "parent": "svc:larder-api",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "code",
+      "evidence": [
+       {
+        "file": "api/src/shared/db.js"
+       }
+      ]
+     }
+    ],
+    "attrs": {
+     "domain_from": "parent"
+    }
+   }
+  ],
+  "edges": [
+   {
+    "from": "store:db",
+    "to": "env:compose",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "compose",
+      "evidence": [
+       {
+        "file": "docker-compose.yml",
+        "line": 2
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:larder-api",
+    "to": "ext:stripe",
+    "kind": "calls",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "env",
+      "evidence": [
+       {
+        "file": "api/src/billing/index.js",
+        "line": 3
+       }
+      ]
+     },
+     {
+      "source": "inferred",
+      "by": "manifests",
+      "evidence": [
+       {
+        "file": "api/src/billing/index.js",
+        "line": 2
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "from": "svc:larder-api",
+    "to": "store:db",
+    "kind": "reads",
+    "provenance": [
+     {
+      "source": "inferred",
+      "by": "linker",
+      "evidence": [
+       {
+        "file": "api/src/orders/index.js",
+        "line": 4
+       }
+      ],
+      "confidence": 65
+     }
+    ]
+   },
+   {
+    "from": "svc:larder-api",
+    "to": "env:fly",
+    "kind": "runs_on",
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "api/fly.toml",
+        "line": 1
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "variants": [
+   {
+    "id": "env:compose",
+    "axis": "stage",
+    "name": "docker compose",
+    "attrs": {
+     "provider": "compose"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "compose",
+      "evidence": [
+       {
+        "file": "docker-compose.yml"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "env:fly",
+    "axis": "stage",
+    "name": "Fly.io",
+    "attrs": {
+     "provider": "fly",
+     "region": "lhr"
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "platform",
+      "evidence": [
+       {
+        "file": "api/fly.toml",
+        "line": 1
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "layouts": {
+  "logical": {
+   "schema": 1,
+   "projection": "logical",
+   "width": 9,
+   "bounds": {
+    "x": 0,
+    "y": 0,
+    "w": 14,
+    "h": 8
+   },
+   "regions": [
+    {
+     "id": "docks:payments",
+     "label": "payments",
+     "kind": "docks",
+     "rect": {
+      "x": 11,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "domain:larder",
+     "label": "larder",
+     "kind": "district",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 7,
+      "h": 8
+     },
+     "used": 40
+    }
+   ],
+   "parts": [
+    {
+     "id": "ext:stripe",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:payments",
+     "rect": {
+      "x": 11,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "mod:larder-api/src",
+     "kind": "package",
+     "archetype": "library",
+     "slot": "inside",
+     "region": "svc:larder-api",
+     "rect": {
+      "x": 1,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "mod:larder-api/src/billing",
+     "kind": "package",
+     "archetype": "library",
+     "slot": "inside",
+     "region": "svc:larder-api",
+     "rect": {
+      "x": 1,
+      "y": 2,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "mod:larder-api/src/orders",
+     "kind": "package",
+     "archetype": "library",
+     "slot": "inside",
+     "region": "svc:larder-api",
+     "rect": {
+      "x": 1,
+      "y": 3,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "mod:larder-api/src/shared",
+     "kind": "package",
+     "archetype": "library",
+     "slot": "inside",
+     "region": "svc:larder-api",
+     "rect": {
+      "x": 1,
+      "y": 4,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "store:db",
+     "kind": "datastore",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "domain:larder",
+     "rect": {
+      "x": 0,
+      "y": 6,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "svc:larder-api",
+     "kind": "service",
+     "archetype": "compute",
+     "slot": "lot",
+     "region": "domain:larder",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 6,
+      "h": 6
+     }
+    }
+   ]
+  },
+  "deployment": {
+   "schema": 1,
+   "projection": "deployment",
+   "width": 13,
+   "bounds": {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 21
+   },
+   "regions": [
+    {
+     "id": "account:compose/~any",
+     "label": "(any account)",
+     "kind": "account",
+     "parent": "provider:compose",
+     "rect": {
+      "x": 1,
+      "y": 1,
+      "w": 8,
+      "h": 6
+     },
+     "used": 0
+    },
+    {
+     "id": "account:fly/~any",
+     "label": "(any account)",
+     "kind": "account",
+     "parent": "provider:fly",
+     "rect": {
+      "x": 1,
+      "y": 10,
+      "w": 11,
+      "h": 10
+     },
+     "used": 0
+    },
+    {
+     "id": "docks:payments",
+     "label": "payments",
+     "kind": "docks",
+     "rect": {
+      "x": 15,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     "used": 3
+    },
+    {
+     "id": "provider:compose",
+     "label": "compose",
+     "kind": "provider",
+     "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 10,
+      "h": 8
+     },
+     "used": 0
+    },
+    {
+     "id": "provider:fly",
+     "label": "fly",
+     "kind": "provider",
+     "rect": {
+      "x": 0,
+      "y": 9,
+      "w": 13,
+      "h": 12
+     },
+     "used": 0
+    },
+    {
+     "id": "region:compose/~any/~any",
+     "label": "(any region)",
+     "kind": "region",
+     "parent": "account:compose/~any",
+     "rect": {
+      "x": 2,
+      "y": 2,
+      "w": 6,
+      "h": 4
+     },
+     "used": 4
+    },
+    {
+     "id": "region:fly/~any/lhr",
+     "label": "lhr",
+     "kind": "region",
+     "parent": "account:fly/~any",
+     "rect": {
+      "x": 2,
+      "y": 11,
+      "w": 9,
+      "h": 8
+     },
+     "used": 36
+    }
+   ],
+   "parts": [
+    {
+     "id": "ext:stripe",
+     "kind": "external",
+     "archetype": "external",
+     "slot": "dock",
+     "region": "docks:payments",
+     "rect": {
+      "x": 15,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "mod:larder-api/src",
+     "kind": "package",
+     "archetype": "library",
+     "slot": "inside",
+     "region": "svc:larder-api",
+     "rect": {
+      "x": 4,
+      "y": 13,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "mod:larder-api/src/billing",
+     "kind": "package",
+     "archetype": "library",
+     "slot": "inside",
+     "region": "svc:larder-api",
+     "rect": {
+      "x": 4,
+      "y": 14,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "mod:larder-api/src/orders",
+     "kind": "package",
+     "archetype": "library",
+     "slot": "inside",
+     "region": "svc:larder-api",
+     "rect": {
+      "x": 4,
+      "y": 15,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "mod:larder-api/src/shared",
+     "kind": "package",
+     "archetype": "library",
+     "slot": "inside",
+     "region": "svc:larder-api",
+     "rect": {
+      "x": 4,
+      "y": 16,
+      "w": 3,
+      "h": 1
+     }
+    },
+    {
+     "id": "store:db",
+     "kind": "datastore",
+     "archetype": "store",
+     "slot": "lot",
+     "region": "region:compose/~any/~any",
+     "rect": {
+      "x": 3,
+      "y": 3,
+      "w": 2,
+      "h": 2
+     }
+    },
+    {
+     "id": "svc:larder-api",
+     "kind": "service",
+     "archetype": "compute",
+     "slot": "lot",
+     "region": "region:fly/~any/lhr",
+     "rect": {
+      "x": 3,
+      "y": 12,
+      "w": 6,
+      "h": 6
+     }
+    }
+   ]
+  }
+ },
+ "domains": [],
+ "notes": [],
+ "terms": [],
+ "tours": [],
+ "findings": [
+  {
+   "rule": "generated",
+   "severity": "error",
+   "message": "missing; run `rosetta atlas build` and commit it",
+   "file": "fixtures/nested/repo/.rosetta/atlas.lock",
+   "line": 0
+  }
+ ]
+}

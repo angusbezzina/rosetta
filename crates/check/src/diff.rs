@@ -290,6 +290,9 @@ fn describe_part(p: &PartShape) -> String {
     if let Some(l) = &p.layer {
         s.push_str(&format!(", {l} layer"));
     }
+    if let Some(i) = &p.inside {
+        s.push_str(&format!(", inside {i}"));
+    }
     s
 }
 
@@ -442,6 +445,12 @@ pub fn diff(base: &Atlas, head: &Atlas) -> MapDiff {
             &mut what,
         );
         field("layer", old.layer.as_deref(), p.layer.as_deref(), &mut what);
+        field(
+            "inside",
+            old.inside.as_deref(),
+            p.inside.as_deref(),
+            &mut what,
+        );
         if !what.is_empty() {
             d.parts.push(Change {
                 op: Op::Changed,

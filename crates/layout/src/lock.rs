@@ -61,7 +61,7 @@ impl LayoutLock {
             parts: layout
                 .parts
                 .iter()
-                .filter(|p| p.slot == Slot::Lot)
+                .filter(|p| matches!(p.slot, Slot::Lot | Slot::Inside))
                 .map(|p| (p.id.to_string(), p.rect))
                 .collect(),
         }

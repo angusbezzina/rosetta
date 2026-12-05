@@ -4,7 +4,7 @@
 //! added, removed or changed.
 
 use rosetta_ir::Graph;
-use rosetta_layout::{Archetype, Layout, Placed, RegionKind};
+use rosetta_layout::{Archetype, Layout, Placed, RegionKind, Slot};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -246,7 +246,28 @@ pub fn map_svg(layout: &Layout, graph: &Graph, opts: &Options) -> String {
     // Past this many parts, part names are too small to read at this scale
     // (as on the Map zoomed out); regions keep their labels.
     let labels = layout.parts.len() <= LABEL_LIMIT;
-    for p in &layout.parts {
+    // A part with parts inside it is drawn first, so they sit on top.
+    let open: std::collections::BTreeSet<&str> = layout
+        .parts
+        .iter()
+        .filter(|p| p.slot == Slot::Inside)
+        .map(|p| p.region.as_str())
+        .collect();
+    let by_id: BTreeMap<&str, &Placed> = layout.parts.iter().map(|p| (p.id.as_str(), p)).collect();
+    let depth = |p: &Placed| {
+        let (mut d, mut at) = (0, p);
+        while at.slot == Slot::Inside && d < 40 {
+            d += 1;
+            match by_id.get(at.region.as_str()) {
+                Some(up) => at = up,
+                None => break,
+            }
+        }
+        d
+    };
+    let mut order: Vec<&Placed> = layout.parts.iter().collect();
+    order.sort_by_key(|p| depth(p));
+    for p in order {
         part(
             &mut s,
             p,
@@ -254,6 +275,7 @@ pub fn map_svg(layout: &Layout, graph: &Graph, opts: &Options) -> String {
             labels,
             c,
             opts.marks.get(p.id.as_str()),
+            open.contains(p.id.as_str()),
         );
     }
     if opts.edges {
@@ -277,6 +299,8 @@ fn part(
     labels: bool,
     c: &Colors,
     mark: Option<&Mark>,
+    // Has parts inside it: the glyph and name keep to the top border.
+    open: bool,
 ) {
     let (x, y, w, h) = (
         f64::from(p.rect.x),
@@ -300,20 +324,32 @@ fn part(
         y + inset,
         h - 2.0 * inset,
     );
-    let gs = if h >= 2.0 { 0.7 } else { 0.55 };
+    let gs = if open {
+        0.5
+    } else if h >= 2.0 {
+        0.7
+    } else {
+        0.55
+    };
     let gx = x + 0.28;
-    let gy = y + if h >= 2.0 { 0.25 } else { (h - gs) / 2.0 };
+    let gy = y + if open || h >= 2.0 {
+        0.25
+    } else {
+        (h - gs) / 2.0
+    };
     let _ = write!(
         s,
         r#"<path d="{}" transform="translate({gx} {gy}) scale({gs})" fill="none" stroke="{col}" stroke-width="0.09" stroke-linecap="round" stroke-linejoin="round"/>"#,
         glyph(p.archetype)
     );
     if labels && w >= 2.0 {
-        let beside = h < 2.0;
+        let beside = h < 2.0 || open;
         let tx = if beside { gx + gs + 0.12 } else { x + 0.3 };
         let room = if beside { x + w - tx - 0.1 } else { w - 0.5 };
         let lines = label_lines(name, room, !beside);
-        let last = if beside {
+        let last = if open {
+            y + 0.63
+        } else if beside {
             y + h / 2.0 + 0.13
         } else {
             y + h - 0.35

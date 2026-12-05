@@ -416,6 +416,16 @@
           "$ref": "#/$defs/ViewMode",
           "default": "map"
         },
+        "depth": {
+          "description": "How many levels of parts the map shows. 1 (the default) shows\nparts; 2 opens software parts into their code modules.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        },
         "hidden": {
           "description": "Parts hidden from every view, by ID.",
           "type": "array",

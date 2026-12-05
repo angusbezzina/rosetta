@@ -40,6 +40,19 @@ joined in by the linker.
 - duplicate edges
 - `runs_on` edges that don't point at an environment, and other edges that do
 
+## Parts inside parts
+
+A part may carry `parent`, the ID of the part it is inside. That gives a
+tree of any depth. `Graph::validate` rejects a parent that is not a part
+and a cycle. The ID does not encode the parent, so moving a part keeps its
+ID. A nested part belongs to its root's domain; the overlay lists only
+roots as domain members. `members` are still names, not parts.
+
+Software parts nest only when a view asks: with `[view] depth = 2` in
+`atlas.toml`, each code module becomes a `mod:<unit>/<module>` part inside
+its unit. With the default, 1, modules stay records and the map is as
+before.
+
 ## Part kinds (12)
 
 | Kind | Family | Meaning |

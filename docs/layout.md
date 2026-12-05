@@ -136,6 +136,18 @@ shape, colour and label. The deployment projection is a pure function of
 the graph and has no lock. Grouping by hosting is the one sanctioned
 change of structure.
 
+## Parts inside parts
+
+A part with parts inside it is a small district of its own. Its footprint
+is what its children need, packed in the stable order (archetype, then
+ID), plus a border of one lot; a child is at least three lots wide, room
+for its name. Children are placed with slot `inside` and `region` set to
+the parent's ID, in both projections. `layout.lock` records them, and a
+rebuild keeps each child on its lot inside its parent: adding a child
+moves no sibling, and moves nothing inside any other parent. A parent that
+grows is handled as any part whose footprint changed. Docks and gates
+stand in single file and do not open.
+
 ## Guarantees (E5.4)
 
 `crates/layout/tests/stability.rs` checks these properties over 200

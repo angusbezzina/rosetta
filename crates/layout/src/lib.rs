@@ -22,6 +22,7 @@ mod deployment;
 pub mod footprint;
 mod lock;
 mod logical;
+mod nest;
 pub mod pack;
 mod perimeter;
 
@@ -135,6 +136,8 @@ pub enum Slot {
     Dock,
     /// An actor or entry point, on the west edge.
     Gate,
+    /// Inside another part; `region` is that part's ID.
+    Inside,
 }
 
 /// A part's place on the map.
@@ -268,26 +271,36 @@ impl Entry<'_> {
 /// The parts to place, split by slot, each list in its stable order:
 /// archetype, then ID.
 pub(crate) struct Collected<'a> {
+    pub tree: nest::Tree<'a>,
     pub lots: Vec<Entry<'a>>,
     pub docks: Vec<Entry<'a>>,
     pub gates: Vec<Entry<'a>>,
 }
 
-pub(crate) fn collect<'a>(graph: &'a Graph, options: &Options) -> Collected<'a> {
+pub(crate) fn collect<'a>(
+    graph: &'a Graph,
+    options: &Options,
+    previous: Option<&LayoutLock>,
+) -> Collected<'a> {
     let hidden: std::collections::BTreeSet<&Id> = options.hidden.iter().collect();
+    let tree = nest::Tree::of(graph, &hidden, previous);
+    let known: std::collections::BTreeSet<&Id> = graph.nodes.iter().map(|n| &n.id).collect();
     let mut c = Collected {
         lots: Vec::new(),
         docks: Vec::new(),
         gates: Vec::new(),
+        tree,
     };
     for node in &graph.nodes {
-        if hidden.contains(&node.id) {
+        // A nested part is placed inside its parent, not on a lot of its own.
+        let nested = node.parent.as_ref().is_some_and(|p| known.contains(p));
+        if hidden.contains(&node.id) || nested {
             continue;
         }
         let arch = node.kind.archetype();
         let e = Entry {
             node,
-            fp: Footprint::of(node),
+            fp: c.tree.footprint(node),
             arch,
         };
         match arch {

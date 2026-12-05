@@ -15,6 +15,12 @@ not read.
   (`env:` IDs, `runs_on`); release channels are the `channel` axis
   (`channel:` IDs, a new `ships_to` connection). A variant's provider,
   account, region and stage are in `attrs`. `atlas.lock` has `[variants]`.
+- **Parts inside parts.** A part may name a `parent`; the tree can be any
+  depth. A parent is drawn as a box around what is inside it on the Map,
+  in exported images and in `ATLAS.md`, and as a branch of the Outline; the
+  City shows the top level. `[view] depth = 2` opens each software part
+  into its code modules (`mod:` parts); the default, 1, is unchanged.
+  `atlas.lock` records `inside`.
 - **Typed attributes, on connections too.** `attrs` values are text,
   numbers or booleans, and a connection has `attrs` as a part does. They
   show in the details panel.
