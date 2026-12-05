@@ -143,6 +143,18 @@ export class Model {
     return !!this.bundle.layouts.body;
   }
 
+  /**
+   * How a part is drawn in the body when its source gives no shape Rosetta
+   * can draw: as a bar between its joints. Null when it has a real shape,
+   * or nothing to reach to.
+   */
+  bone(id: string): { mesh: string | null } | null {
+    const p = this.bundle.layouts.body?.parts.find((q) => q.id === id);
+    if (!p?.bones?.length) return null;
+    const shape = this.node(id)?.shape;
+    return { mesh: shape && "mesh" in shape ? (shape.mesh.file.split("/").pop() ?? null) : null };
+  }
+
   notesFor(id: string): Note[] {
     return this.notes.get(id) ?? [];
   }

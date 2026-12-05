@@ -934,6 +934,19 @@
         "archetype": {
           "$ref": "#/$defs/Archetype"
         },
+        "bones": {
+          "description": "In a given layout, for a part whose source gives no shape Rosetta\ncan draw (none, or a mesh): the points its bone runs to from\n`pose.at`, in the layout's unit. A bone is a bar between the part's\njoints: a schematic of where it reaches, not its outline.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "maxItems": 3,
+            "minItems": 3
+          }
+        },
         "id": {
           "$ref": "#/$defs/Id"
         },

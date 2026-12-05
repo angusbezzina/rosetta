@@ -53,6 +53,7 @@ export class Panel {
     const arch = placed ? this.model.archLabel(placed.archetype) : n.kind;
     const domain = this.model.bundle.domains.find((d) => d.id === n.domain);
     const hosts = this.model.hosts(id);
+    const bone = this.model.bone(id);
     this.el.append(
       ...compact(
       h("h2", {}, n.name),
@@ -72,6 +73,7 @@ export class Panel {
         ["Runs on", where(hosts.filter((e) => e.axis !== "channel"))],
         ["Released on", where(hosts.filter((e) => e.axis === "channel"))],
         ["Repo", n.repo ?? null],
+        ["Drawn as", bone ? `a bar between its joints, not its true outline${bone.mesh ? `: its shape is a mesh (${bone.mesh}), which Rosetta does not open` : ": the source gives it no shape"}` : null],
       ]),
       ),
     );

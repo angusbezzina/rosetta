@@ -47,10 +47,10 @@ test("the Map draws the body: outlines, joint marks, a scale bar", async () => {
   assert.equal(fromHash("#proj=body").proj, "body");
   mount(document.getElementById("app")!, fixture("robot-arm"), { city: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
   await new Promise((r) => setTimeout(r, 0));
-  const parts = [...document.querySelectorAll<SVGGElement>("g.part.given")];
+  const parts = [...document.querySelectorAll<SVGGElement>("svg.map g.part.given")];
   assert.equal(parts.length, 21);
-  assert.equal(document.querySelectorAll("g.part.given.root").length, 1);
-  assert.equal(document.querySelectorAll("g.part.given.mark circle").length, 9, "one mark per joint");
+  assert.equal(document.querySelectorAll("svg.map g.part.given.root").length, 1);
+  assert.equal(document.querySelectorAll("svg.map g.part.given.mark circle").length, 9, "one mark per joint");
   assert.match(document.querySelector(".scale-bar text")!.textContent!, /^\d+ mm$/);
   assert.ok([...document.querySelectorAll("select option")].some((o) => (o as HTMLOptionElement).value === "body"));
   // The root is drawn first, under everything.
@@ -94,7 +94,7 @@ test("a named pose redraws the body in place, at the same scale", async () => {
   assert.notEqual(points(), before);
   assert.equal(document.querySelector("svg.map")!.getAttribute("viewBox"), view, "the camera stays");
   assert.equal(sel.value, "pose:heron/reach");
-  assert.equal(document.querySelectorAll("g.part.given").length, 21);
+  assert.equal(document.querySelectorAll("svg.map g.part.given").length, 21);
 });
 
 test("the 3D Model's solids are the parts' real shapes in their frames", async () => {
@@ -159,4 +159,41 @@ test("a body has a 3D Model tab; software and single-file exports do not", async
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(tabs(), ["Map", "Outline"]);
   assert.equal(single.store.get().view, "map");
+});
+
+test("a link whose shape is a mesh is a bone: dashed on the Map, explained in the panel", async () => {
+  const { solids } = await import("../src/body/solids");
+  // Heron's links all have shapes; give its forearm a mesh, as real robots do.
+  const b = structuredClone(fixture("robot-arm"));
+  const fid = "link:heron/forearm-link";
+  b.graph.nodes.find((n) => n.id === fid)!.shape = { mesh: { file: "package://heron/meshes/forearm.dae" } };
+  const placed = b.layouts.body!.parts.find((p) => p.id === fid)!;
+  placed.bones = [[800, 70, 180]];
+  const m = new Model(b);
+  assert.deepEqual(m.bone(fid), { mesh: "forearm.dae" });
+  assert.equal(m.bone("link:heron/base-link"), null);
+  const s = solids(m).find((x) => x.id === fid)!;
+  assert.equal(s.form, "bone");
+  assert.deepEqual(s.to, [[0.8, 0.07, 0.18]]);
+  assert.ok(!solids(m).some((x) => x.form === "bone" && x.id !== fid));
+
+  installDom(`#proj=body&sel=${fid}`);
+  mount(document.getElementById("app")!, b, { remember: false });
+  await new Promise((r) => setTimeout(r, 0));
+  const bones = [...document.querySelectorAll("svg.map g.part.given.bone")];
+  assert.deepEqual(bones.map((g) => g.getAttribute("data-id")), [fid]);
+  assert.match(bones[0].getAttribute("aria-label")!, /drawn as a bar between its joints/);
+  // Joints are drawn after links, so a bone never hides one.
+  const ids = [...document.querySelectorAll("svg.map g.part.given")].map((g) => g.getAttribute("data-id")!);
+  const lastLink = Math.max(...ids.map((v, i) => (v.startsWith("link:") ? i : -1)));
+  const firstJoint = ids.findIndex((v) => v.startsWith("joint:"));
+  assert.ok(firstJoint > lastLink, "every joint mark comes after every link");
+  const panel = document.querySelector(".panel")!.textContent!;
+  assert.match(panel, /Drawn as/);
+  assert.match(panel, /not its true outline: its shape is a mesh \(forearm\.dae\), which Rosetta does not open/);
+  assert.match(document.querySelector(".legend")!.textContent!, /Dashed edge: a bar between the part's joints/);
+
+  installDom();
+  mount(document.getElementById("app")!, fixture(), { remember: false });
+  assert.doesNotMatch(document.querySelector(".legend")!.textContent!, /In its real shape/);
 });

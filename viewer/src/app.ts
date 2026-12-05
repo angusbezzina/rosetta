@@ -150,7 +150,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
   const panel = new Panel(model, store, !!opts.live);
   const announce = h("div", { class: "sr-only", "aria-live": "polite", id: "announce" });
   clear(root);
-  root.append(h("div", { class: "app" }, header, h("div", { class: "body" }, h("main", { class: "main" }, main, tours.bar), panel.el), h("footer", {}, legend((a) => model.archLabel(a))), announce));
+  root.append(h("div", { class: "app" }, header, h("div", { class: "body" }, h("main", { class: "main" }, main, tours.bar), panel.el), h("footer", {}, legend((a) => model.archLabel(a), model.hasBody)), announce));
 
   let current: { view: View; handle: ViewHandle } | null = null;
   let loading = 0;

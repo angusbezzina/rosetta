@@ -104,8 +104,9 @@ commit and scores Rosetta against `fixtures/ur5-real/truth.toml`. CI runs
 it as its own job.
 
 Real descriptions give most links as meshes. Rosetta names the mesh and
-never opens it, so in the body views those links are small marks at the
-right places, not their true outlines.
+never opens it, so those links are drawn as **bones**
+(`docs/layout.md`): the UR5 reads as an arm, with every joint in the right
+place, but its links are bars, not their true outlines.
 
 ## What it does not read
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Bones.** A link whose shape is a mesh, or missing, is drawn as a bar
+  between its joints, so a real robot reads as a robot. Bones are marked
+  as schematic: dashed on the Map and in images, see-through in the 3D
+  Model, and explained in the panel and the legend.
 - **Tested on a real robot.** CI downloads the UR5 description at a pinned
   commit, without storing it, and scores Rosetta against
   `fixtures/ur5-real/truth.toml` (`scripts/real-robot.sh`).

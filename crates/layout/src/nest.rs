@@ -153,6 +153,7 @@ impl<'a> Tree<'a> {
                     pinned: false,
                     pose: None,
                     outline: Vec::new(),
+                    bones: Vec::new(),
                 });
             }
         }

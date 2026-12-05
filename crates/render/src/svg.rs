@@ -218,6 +218,8 @@ fn given_svg(layout: &Layout, graph: &Graph, opts: &Options, c: &Colors) -> Stri
     order.sort_by_key(|p| {
         (
             p.slot == Slot::Inside,
+            // Joints are marks on the links, so they are drawn last.
+            p.kind.as_str() == "joint",
             std::cmp::Reverse(p.rect.area()),
             p.id.clone(),
         )
@@ -265,9 +267,15 @@ fn given_svg(layout: &Layout, graph: &Graph, opts: &Options, c: &Colors) -> Stri
                         )
                     })
                     .collect();
+                // A bone is a schematic, so its edge is dashed.
+                let dash = if p.bones.is_empty() {
+                    ""
+                } else {
+                    r#" stroke-dasharray="0.25 0.18""#
+                };
                 let _ = write!(
                     s,
-                    r#"<polygon points="{}" fill="{}" stroke="{col}" stroke-width="0.07" stroke-linejoin="round"/>"#,
+                    r#"<polygon points="{}" fill="{}" stroke="{col}" stroke-width="0.07" stroke-linejoin="round"{dash}/>"#,
                     pts.join(" "),
                     c.surface
                 );

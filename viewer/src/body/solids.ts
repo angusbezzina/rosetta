@@ -3,7 +3,7 @@
 // in the source's own axes (z up).
 import type { Model } from "../model";
 
-export type Form = "box" | "cylinder" | "sphere" | "mark";
+export type Form = "box" | "cylinder" | "sphere" | "mark" | "bone";
 
 export interface Solid {
   id: string;
@@ -18,6 +18,12 @@ export interface Solid {
   /** The shape's centre and roll, pitch, yaw in that frame. */
   offset: [number, number, number];
   rpy: [number, number, number];
+  /**
+   * For a bone: the points it runs to from `at`, in the body's axes. A
+   * bone is a bar between a part's joints, drawn where the source gives a
+   * mesh or no shape: a schematic, not the part's outline.
+   */
+  to?: [number, number, number][];
 }
 
 /** The side of the mark drawn for a part with no shape, or a mesh. */
@@ -46,6 +52,8 @@ export function solids(model: Model, pose: string | null = null): Solid[] {
       form = "sphere";
       size = [2 * shape.sphere.r, 2 * shape.sphere.r, 2 * shape.sphere.r];
     }
+    const to = form === "mark" ? (p.bones ?? []).map(([x, y, z]) => [x / perMetre, y / perMetre, z / perMetre] as [number, number, number]) : [];
+    if (to.length > 0) form = "bone";
     out.push({
       id: p.id,
       kind: p.kind,
@@ -56,6 +64,7 @@ export function solids(model: Model, pose: string | null = null): Solid[] {
       rot: p.pose.rot as [number, number, number, number],
       offset: shape?.xyz ?? [0, 0, 0],
       rpy: shape?.rpy ?? [0, 0, 0],
+      ...(to.length > 0 ? { to } : {}),
     });
   }
   return out;
