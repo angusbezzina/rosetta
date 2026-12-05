@@ -205,6 +205,14 @@ pub fn graph(g: &mut Graph) -> Redactions {
         }
     }
     for node in &mut g.nodes {
+        if let Some(new) = node
+            .parent
+            .as_ref()
+            .and_then(|p| r.ids.get(p.as_str()))
+            .and_then(|new| Id::parse(new).ok())
+        {
+            node.parent = Some(new);
+        }
         node.name = r.text(&node.name);
         node.description = node.description.as_deref().map(|d| r.text(d));
         node.attrs.retain(|k, _| KEEP_ATTRS.contains(&k.as_str()));

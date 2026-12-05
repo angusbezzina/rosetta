@@ -2,7 +2,7 @@
 // Groups follow the current projection's regions; every row is reachable
 // by keyboard and shares the selection with the other views.
 import { clear, h } from "./dom";
-import type { Layout, Model } from "./model";
+import type { Layout, Model, Placed } from "./model";
 import { ENV_TEXT, activeLayers, envStatus, partShown } from "./layers";
 import { type State, type Store, stageOf } from "./state";
 
@@ -57,6 +57,31 @@ export function rows(model: Model, layout: Layout, st?: State): Row[] {
     if (r.kind === "gates") return r.label === "actor" ? "Actors" : "Entry points";
     return r.label;
   };
+  const byPlace = (a: Placed, b: Placed) => a.rect.y - b.rect.y || a.rect.x - b.rect.x;
+  // A part, then the parts inside it (their region is the part's ID).
+  const addPart = (p: Placed, level: number, parent: string): string => {
+    const n = model.node(p.id);
+    const hosts = model.hosts(p.id).map((e) => e.name);
+    const inn = model.flows(p.id, "up").length;
+    const outn = model.flows(p.id, "down").length;
+    const row: Row = {
+      key: p.id,
+      level,
+      part: p.id,
+      label: n?.name ?? p.id,
+      kind: model.archLabel(p.archetype),
+      hosting: hosts.join(", "),
+      links: `${inn} in, ${outn} out`,
+      children: [],
+      parent,
+      extra: cols.map((c) => c.value(p.id)),
+    };
+    out.push(row);
+    if (level < 40) {
+      for (const k of [...(partsByRegion.get(p.id) ?? [])].sort(byPlace)) row.children.push(addPart(k, level + 1, p.id));
+    }
+    return p.id;
+  };
   const walk = (parent: string | undefined, level: number): string[] => {
     const regions = [...(byParent.get(parent) ?? [])].sort(
       (a, b) => (GROUP_ORDER[a.kind] ?? 9) - (GROUP_ORDER[b.kind] ?? 9) || a.rect.y - b.rect.y || a.rect.x - b.rect.x,
@@ -77,26 +102,8 @@ export function rows(model: Model, layout: Layout, st?: State): Row[] {
       out.push(row);
       keys.push(r.id);
       row.children.push(...walk(r.id, level + 1));
-      const parts = [...(partsByRegion.get(r.id) ?? [])].sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
-      for (const p of parts) {
-        const n = model.node(p.id);
-        const hosts = model.hosts(p.id).map((e) => e.name);
-        const inn = model.flows(p.id, "up").length;
-        const outn = model.flows(p.id, "down").length;
-        out.push({
-          key: p.id,
-          level: level + 1,
-          part: p.id,
-          label: n?.name ?? p.id,
-          kind: model.archLabel(p.archetype),
-          hosting: hosts.join(", "),
-          links: `${inn} in, ${outn} out`,
-          children: [],
-          parent: r.id,
-          extra: cols.map((c) => c.value(p.id)),
-        });
-        row.children.push(p.id);
-      }
+      const parts = [...(partsByRegion.get(r.id) ?? [])].sort(byPlace);
+      for (const p of parts) row.children.push(addPart(p, level + 1, r.id));
     }
     return keys;
   };
@@ -181,6 +188,7 @@ export class OutlineView {
     for (const r of vis) {
       const sib = siblings.get(r.parent) ?? [];
       const isGroup = !r.part;
+      const opens = isGroup || r.children.length > 0;
       const tr = h(
         "tr",
         {
@@ -188,7 +196,7 @@ export class OutlineView {
           "aria-level": r.level,
           "aria-setsize": sib.length,
           "aria-posinset": sib.indexOf(r) + 1,
-          "aria-expanded": isGroup ? String(!this.collapsed.has(r.key)) : null,
+          "aria-expanded": opens ? String(!this.collapsed.has(r.key)) : null,
           "aria-selected": r.part ? String(r.part === sel) : null,
           tabindex: r.key === this.focusKey ? 0 : -1,
           class: isGroup ? "group" : "part-row",
@@ -198,7 +206,22 @@ export class OutlineView {
         h(
           "td",
           { role: "gridcell", style: `padding-left: ${0.4 + (r.level - 1) * 1.2}em` },
-          isGroup ? h("span", { class: "twisty", "aria-hidden": "true" }, this.collapsed.has(r.key) ? "▸" : "▾") : null,
+          opens
+            ? h(
+                "span",
+                {
+                  class: "twisty",
+                  "aria-hidden": "true",
+                  // On a part the row selects, so the twisty alone opens and closes it.
+                  onclick: (ev: Event) => {
+                    if (isGroup) return;
+                    ev.stopPropagation();
+                    this.toggle(r);
+                  },
+                },
+                this.collapsed.has(r.key) ? "▸" : "▾",
+              )
+            : null,
           r.label,
         ),
         h("td", { role: "gridcell" }, isGroup ? `${r.children.length} item${r.children.length === 1 ? "" : "s"}` : r.kind),
@@ -235,10 +258,14 @@ export class OutlineView {
     if (r.part) {
       this.store.set({ sel: r.part });
     } else if (toggle) {
-      if (!this.collapsed.delete(r.key)) this.collapsed.add(r.key);
-      this.render();
-      this.focus(r.key);
+      this.toggle(r);
     }
+  }
+
+  private toggle(r: Row): void {
+    if (!this.collapsed.delete(r.key)) this.collapsed.add(r.key);
+    this.render();
+    this.focus(r.key);
   }
 
   private focus(key: string): void {
@@ -252,7 +279,8 @@ export class OutlineView {
     const i = vis.findIndex((r) => r.key === this.focusKey);
     if (i < 0) return;
     const r = vis[i];
-    const isGroup = !r.part;
+    // A group, or a part with parts inside it.
+    const isGroup = !r.part || r.children.length > 0;
     switch (ev.key) {
       case "ArrowDown":
         if (i + 1 < vis.length) this.focus(vis[i + 1].key);

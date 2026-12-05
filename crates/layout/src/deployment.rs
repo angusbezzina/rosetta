@@ -132,7 +132,8 @@ fn home(env: Option<&Variant>) -> (String, String, String) {
 }
 
 pub(crate) fn layout(graph: &Graph, options: &Options) -> Layout {
-    let c = collect(graph, options);
+    let c = collect(graph, options, None);
+    let nested = c.tree;
     let envs: BTreeMap<&Id, &Variant> = graph.variants.iter().map(|e| (&e.id, e)).collect();
     let mut hosts: BTreeMap<&Id, Vec<&Variant>> = BTreeMap::new();
     for e in &graph.edges {
@@ -219,6 +220,7 @@ pub(crate) fn layout(graph: &Graph, options: &Options) -> Layout {
     let (r, p) = perimeter::place(&c.docks, &c.gates, width);
     regions.extend(r);
     parts.extend(p);
+    nested.place(&mut parts);
     Layout {
         schema: SCHEMA_VERSION,
         projection: Projection::Deployment,

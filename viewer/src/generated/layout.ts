@@ -28,7 +28,7 @@ export type Kind =
 /**
  * Where a part sits.
  */
-export type Slot = "lot" | "dock" | "gate";
+export type Slot = "lot" | "dock" | "gate" | "inside";
 /**
  * Which grouping the layout shows.
  */

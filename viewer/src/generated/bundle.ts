@@ -42,7 +42,7 @@ export type Archetype =
 /**
  * Where a part sits.
  */
-export type Slot = "lot" | "dock" | "gate";
+export type Slot = "lot" | "dock" | "gate" | "inside";
 /**
  * Which grouping the layout shows.
  */
@@ -274,6 +274,12 @@ export interface Node {
    * Display name.
    */
   name: string;
+  /**
+   * The part this one is inside, when it is nested. The ID does not
+   * encode the parent, so moving a part keeps its ID. A nested part
+   * belongs to its root's domain.
+   */
+  parent?: Id | null;
   /**
    * Main source directory, relative to the repo root.
    */

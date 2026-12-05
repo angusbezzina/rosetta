@@ -137,6 +137,11 @@ pub struct Node {
     /// assigns one (see `rosetta_link::domains`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub domain: Option<String>,
+    /// The part this one is inside, when it is nested. The ID does not
+    /// encode the parent, so moving a part keeps its ID. A nested part
+    /// belongs to its root's domain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<Id>,
     /// Grouped resources folded into this part.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<String>,
@@ -165,6 +170,7 @@ impl Node {
             path: None,
             layer: None,
             domain: None,
+            parent: None,
             members: Vec::new(),
             stub: false,
             fingerprint: None,
@@ -380,6 +386,10 @@ pub enum GraphError {
         "edge {from} -{kind}-> {to}: only a connection kind that names an axis may point at a variant, and it must point at a variant on that axis"
     )]
     VariantEdge { from: Id, kind: EdgeKind, to: Id },
+    #[error("`{id}` is inside `{parent}`, which is not a part")]
+    UnknownParent { id: Id, parent: Id },
+    #[error("`{0}` is inside itself (its parents form a cycle)")]
+    ParentCycle(Id),
     #[error("duplicate edge {from} -{kind}-> {to}")]
     DuplicateEdge { from: Id, kind: EdgeKind, to: Id },
 }
@@ -387,6 +397,45 @@ pub enum GraphError {
 impl Graph {
     pub fn node(&self, id: &Id) -> Option<&Node> {
         self.nodes.iter().find(|n| &n.id == id)
+    }
+
+    /// The parts directly inside `id`, in graph order.
+    pub fn children<'a>(&'a self, id: &'a Id) -> impl Iterator<Item = &'a Node> {
+        self.nodes
+            .iter()
+            .filter(move |n| n.parent.as_ref() == Some(id))
+    }
+
+    /// The outermost part `id` is inside; `id` itself when it is not
+    /// nested. Stops at a missing parent or a cycle.
+    pub fn root_of<'a>(&'a self, id: &'a Id) -> &'a Id {
+        let parents: BTreeMap<&Id, &Id> = self
+            .nodes
+            .iter()
+            .filter_map(|n| Some((&n.id, n.parent.as_ref()?)))
+            .collect();
+        let mut at = id;
+        for _ in 0..self.nodes.len() {
+            match parents.get(at) {
+                Some(p) => at = p,
+                None => break,
+            }
+        }
+        at
+    }
+
+    /// How deep `id` is nested: 1 for a part with no parent.
+    pub fn depth_of(&self, id: &Id) -> usize {
+        let mut depth = 1;
+        let mut at = id;
+        while let Some(p) = self.node(at).and_then(|n| n.parent.as_ref()) {
+            depth += 1;
+            at = p;
+            if depth > self.nodes.len() {
+                break;
+            }
+        }
+        depth
     }
 
     /// Parts whose kind none of the selected profiles declares.
@@ -423,6 +472,32 @@ impl Graph {
                     kind: n.kind,
                     expected,
                 });
+            }
+        }
+        let parents: BTreeMap<&Id, &Id> = self
+            .nodes
+            .iter()
+            .filter_map(|n| Some((&n.id, n.parent.as_ref()?)))
+            .collect();
+        for (id, parent) in &parents {
+            if !seen.contains(parent) {
+                errs.push(GraphError::UnknownParent {
+                    id: (*id).clone(),
+                    parent: (*parent).clone(),
+                });
+                continue;
+            }
+            // Walk up; meeting this part again is a cycle.
+            let mut at = *parent;
+            for _ in 0..self.nodes.len() {
+                if at == *id {
+                    errs.push(GraphError::ParentCycle((*id).clone()));
+                    break;
+                }
+                match parents.get(at) {
+                    Some(p) => at = p,
+                    None => break,
+                }
             }
         }
         let mut variants: BTreeMap<&Id, &str> = BTreeMap::new();

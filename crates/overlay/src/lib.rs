@@ -222,6 +222,14 @@ fn validate_atlas(a: &Loaded<AtlasFile>, diags: &mut Vec<Diagnostic>) {
     for h in &a.value.view.hidden {
         check_id(a, h, diags);
     }
+    if let Some(d) = &a.value.view.depth
+        && !(1..=2).contains(d.get_ref())
+    {
+        diags.push(a.diag(
+            Some(d.span()),
+            "view.depth must be 1 (parts) or 2 (parts opened into their modules)",
+        ));
+    }
     let profiles = &a.value.product.profiles;
     if profiles.is_empty() {
         diags.push(

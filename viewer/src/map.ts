@@ -29,6 +29,9 @@ export class MapView {
   private readonly edgesLayer: SVGGElement;
   private readonly partsLayer: SVGGElement;
   private readonly cards = new Map<string, SVGGElement>();
+  /** Parts that have parts inside them, and every placed part by ID. */
+  private open = new Set<string>();
+  private byId = new Map<string, Placed>();
   private layout!: Layout;
   private cam: Camera = { x: 0, y: 0, w: 10, h: 10 };
   private proj: State["proj"] = "logical";
@@ -130,7 +133,15 @@ export class MapView {
       );
       this.regionsLayer.append(g);
     }
-    for (const p of this.layout.parts) {
+    // A part with parts inside it is drawn first, so they sit on top of it.
+    this.open = new Set(this.layout.parts.filter((p) => p.slot === "inside").map((p) => p.region));
+    const depth = (p: Placed): number => {
+      let d = 0;
+      for (let at: Placed | undefined = p; at?.slot === "inside" && d < 40; d += 1) at = this.byId.get(at.region);
+      return d;
+    };
+    this.byId = new Map(this.layout.parts.map((p) => [p.id, p]));
+    for (const p of [...this.layout.parts].sort((a, b) => depth(a) - depth(b))) {
       if (this.model.hidden.has(p.id)) continue;
       const card = this.card(p);
       this.cards.set(p.id, card);
@@ -153,7 +164,7 @@ export class MapView {
     const { x, y, w, h } = p.rect;
     const inset = 0.08;
     const g = s("g", {
-      class: `part arch-${p.archetype} slot-${p.slot}`,
+      class: `part arch-${p.archetype} slot-${p.slot}${this.open.has(p.id) ? " open" : ""}`,
       "data-id": p.id,
       id: `part-${cssId(p.id)}`,
       role: "img",
@@ -179,9 +190,12 @@ export class MapView {
     );
     // Glyph: top-left, half a lot; label beside it on wide short cards,
     // below it on tall ones.
-    const gs = h >= 2 ? 0.7 : 0.55;
+    // An open part keeps its glyph and name in its top border, clear of
+    // what is inside it.
+    const open = this.open.has(p.id);
+    const gs = open ? 0.5 : h >= 2 ? 0.7 : 0.55;
     const gx = x + 0.28;
-    const gy = y + (h >= 2 ? 0.25 : (h - gs) / 2);
+    const gy = y + (open ? 0.25 : h >= 2 ? 0.25 : (h - gs) / 2);
     g.append(
       s("path", {
         class: "glyph",
@@ -190,11 +204,11 @@ export class MapView {
       }),
     );
     if (w >= 2) {
-      const beside = h < 2;
+      const beside = h < 2 || open;
       const tx = beside ? gx + gs + 0.12 : x + 0.3;
       const room = beside ? x + w - tx - 0.1 : w - 0.5;
       const lines = labelLines(name, room, !beside);
-      const last = beside ? y + h / 2 + 0.13 : y + h - 0.35;
+      const last = open ? y + 0.63 : beside ? y + h / 2 + 0.13 : y + h - 0.35;
       lines.forEach((line, i) => {
         g.append(s("text", { class: "label", x: tx, y: last - (lines.length - 1 - i) * 0.4 }, line));
       });

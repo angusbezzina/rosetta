@@ -216,3 +216,54 @@ fn json_schema_agrees_with_serde() {
     bad_source["nodes"][0]["provenance"][0]["source"] = "guessed".into();
     assert!(!validator.is_valid(&bad_source));
 }
+
+#[test]
+fn parts_nest_and_the_tree_is_checked() {
+    let mut g = sample();
+    let mut auth = Node::new(id("mod:portal/auth"), Kind::Package, "auth");
+    auth.parent = Some(id("svc:portal"));
+    let mut tokens = Node::new(id("mod:portal/auth/tokens"), Kind::Package, "tokens");
+    tokens.parent = Some(id("mod:portal/auth"));
+    g.nodes.extend([auth, tokens]);
+    g.validate().unwrap();
+    let back = Graph::from_json(&g.to_json()).unwrap();
+    assert_eq!(back, g);
+    let leaf = id("mod:portal/auth/tokens");
+    assert_eq!(g.root_of(&leaf), &id("svc:portal"));
+    assert_eq!(g.depth_of(&leaf), 3);
+    assert_eq!(g.depth_of(&id("svc:portal")), 1);
+    let portal = id("svc:portal");
+    let kids: Vec<&str> = g.children(&portal).map(|n| n.id.as_str()).collect();
+    assert_eq!(kids, ["mod:portal/auth"]);
+
+    let mut cyc = g.clone();
+    cyc.nodes
+        .iter_mut()
+        .find(|n| n.id == id("svc:portal"))
+        .unwrap()
+        .parent = Some(leaf.clone());
+    let errs: Vec<String> = cyc
+        .validate()
+        .unwrap_err()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert!(
+        errs.iter().any(|e| e.contains("is inside itself")),
+        "{errs:?}"
+    );
+
+    let mut lost = g;
+    lost.nodes.last_mut().unwrap().parent = Some(id("svc:gone"));
+    let errs: Vec<String> = lost
+        .validate()
+        .unwrap_err()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert!(
+        errs.iter()
+            .any(|e| e.contains("`svc:gone`, which is not a part")),
+        "{errs:?}"
+    );
+}

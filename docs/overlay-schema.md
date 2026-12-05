@@ -55,6 +55,7 @@ default = "map"                 # map | city | outline   (D5: map)
 projection = "logical"          # logical | deployment   (D6)
 layers = { delivery = true }    # graph layers shown by default; unlisted layers are off
 hidden = ["svc:legacy-admin"]   # parts hidden from every view
+depth = 1                       # 1: parts. 2: each part opened into its code modules (nested `mod:` parts)
 
 [check]                         # what `rosetta check` enforces (docs/check.md)
 why_required = ["ext"]          # families where every part needs a why

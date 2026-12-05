@@ -185,6 +185,7 @@ pub fn assign_domains(g: &mut Graph, records: &[Record], overlay: Option<&Overla
         n.domain = Some(d);
         n.attrs.insert("domain_from".into(), from);
     }
+    crate::nesting::inherit_domains(g);
 }
 
 #[cfg(test)]

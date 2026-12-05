@@ -66,6 +66,7 @@ export class Panel {
       ),
       n.description ? h("p", {}, n.description) : null,
       dl([
+        ["Inside", n.parent ? (this.model.node(n.parent)?.name ?? n.parent) : null],
         ["Domain", this.model.domainName(n.domain)],
         ["Owners", domain?.owners?.join(", ") || null],
         ["Runs on", where(hosts.filter((e) => e.axis !== "channel"))],
@@ -74,6 +75,14 @@ export class Panel {
       ]),
       ),
     );
+    const inside = this.model.bundle.graph.nodes.filter((k) => k.parent === id);
+    if (inside.length) {
+      const ul = h("ul", {});
+      for (const k of inside) {
+        ul.append(h("li", {}, h("button", { type: "button", class: "link", onclick: () => this.store.set({ sel: k.id }) }, k.name), k.description ? h("span", { class: "muted small" }, ` ${k.description}`) : null));
+      }
+      this.el.append(h("section", { class: "links" }, h("h3", {}, `Parts inside (${inside.length})`), ul));
+    }
     const facts = Object.entries(n.attrs ?? {}).filter(([k]) => !INTERNAL_ATTRS.has(k));
     if (facts.length) {
       this.el.append(h("section", { class: "facts" }, h("h3", {}, "Facts"), dl(facts.map(([k, v]): [string, string] => [k.replace(/_/g, " "), String(v)]))));

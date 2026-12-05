@@ -49,6 +49,7 @@ fn fixtures_lay_out_deterministically() {
         for n in &g.nodes {
             let p = l.part(&n.id).unwrap();
             let want = match n.kind {
+                _ if n.parent.is_some() => Slot::Inside,
                 Kind::External => Slot::Dock,
                 Kind::Actor | Kind::Entry => Slot::Gate,
                 _ => Slot::Lot,

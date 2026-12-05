@@ -262,6 +262,18 @@ pub struct View {
     #[serde(default)]
     #[schemars(with = "Vec<String>")]
     pub hidden: Vec<S<String>>,
+    /// How many levels of parts the map shows. 1 (the default) shows
+    /// parts; 2 opens software parts into their code modules.
+    #[serde(default)]
+    #[schemars(with = "Option<u32>")]
+    pub depth: Option<S<u32>>,
+}
+
+impl View {
+    /// Levels of parts shown; 1 when the file does not say.
+    pub fn depth(&self) -> u32 {
+        self.depth.as_ref().map_or(1, |d| *d.get_ref())
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

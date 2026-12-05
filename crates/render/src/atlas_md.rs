@@ -65,6 +65,32 @@ fn shape(n: &Node, text: &str) -> String {
     }
 }
 
+/// Parts with each one's children straight after it, and how deep each
+/// is nested among the parts given. A part whose parent is not among them
+/// is a root.
+fn tree_order<'a>(parts: &[&'a Node]) -> Vec<(&'a Node, usize)> {
+    fn walk<'a>(n: &'a Node, depth: usize, parts: &[&'a Node], out: &mut Vec<(&'a Node, usize)>) {
+        out.push((n, depth));
+        if depth > 32 {
+            return;
+        }
+        for k in parts.iter().filter(|k| k.parent.as_ref() == Some(&n.id)) {
+            walk(k, depth + 1, parts, out);
+        }
+    }
+    let mut out = Vec::new();
+    for n in parts {
+        let root = n
+            .parent
+            .as_ref()
+            .is_none_or(|p| !parts.iter().any(|x| &x.id == p));
+        if root {
+            walk(n, 0, parts, &mut out);
+        }
+    }
+    out
+}
+
 struct Doc<'a> {
     b: &'a Bundle,
     shown: BTreeMap<&'a str, &'a Node>,
@@ -210,6 +236,38 @@ impl<'a> Doc<'a> {
         s
     }
 
+    /// One part of the containers diagram. A part with parts inside it is
+    /// a box around them.
+    fn container(&self, s: &mut String, n: &Node, all: &[&Node], indent: usize) {
+        let hosts = self.hosts(n.id.as_str());
+        let sub = [n.kind.as_str().replace('_', " ")]
+            .into_iter()
+            .chain(hosts.first().cloned())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let pad = "  ".repeat(indent);
+        let text = format!("{} [{sub}]", n.name);
+        let kids: Vec<&Node> = all
+            .iter()
+            .copied()
+            .filter(|k| k.parent.as_ref() == Some(&n.id))
+            .collect();
+        if kids.is_empty() || indent > 12 {
+            let _ = writeln!(s, "{pad}{}{}", mid(n.id.as_str()), shape(n, &text));
+            return;
+        }
+        let _ = writeln!(
+            s,
+            "{pad}subgraph {}[\"{}\"]",
+            mid(n.id.as_str()),
+            label(&text)
+        );
+        for k in kids {
+            self.container(s, k, all, indent + 1);
+        }
+        let _ = writeln!(s, "{pad}end");
+    }
+
     /// Domains and their parts, and how they connect.
     fn containers(&self) -> String {
         let mut s = String::from("flowchart LR\n");
@@ -235,19 +293,11 @@ impl<'a> Doc<'a> {
         };
         for (d, parts) in &by {
             let _ = writeln!(s, "  subgraph D_{}[\"{}\"]", mid(d), label(&name_of(d)));
-            for n in parts {
-                let hosts = self.hosts(n.id.as_str());
-                let sub = [n.kind.as_str().replace('_', " ")]
-                    .into_iter()
-                    .chain(hosts.first().cloned())
-                    .collect::<Vec<_>>()
-                    .join(" · ");
-                let _ = writeln!(
-                    s,
-                    "    {}{}",
-                    mid(n.id.as_str()),
-                    shape(n, &format!("{} [{sub}]", n.name))
-                );
+            for (n, depth) in tree_order(parts) {
+                // A part is drawn where its parent opens, not beside it.
+                if depth == 0 {
+                    self.container(&mut s, n, parts, 2);
+                }
             }
             s.push_str("  end\n");
         }
@@ -358,10 +408,11 @@ pub fn markdown(b: &Bundle) -> String {
             let _ = write!(s, "Owners: {}.\n\n", o.owners.join(", "));
         }
         s.push_str("| Part | Kind | Runs on | Why |\n|---|---|---|---|\n");
-        for n in parts {
+        for (n, depth) in tree_order(parts) {
             let _ = writeln!(
                 s,
-                "| {} (`{}`) | {} | {} | {} |",
+                "| {}{} (`{}`) | {} | {} | {} |",
+                "↳ ".repeat(depth),
                 cell(&n.name),
                 n.id,
                 n.kind.as_str().replace('_', " "),

@@ -41,7 +41,9 @@ const INSET = 0.12;
 export function boxes(model: Model, layout: Layout): Box[] {
   const out: Box[] = [];
   for (const p of layout.parts) {
-    if (model.hidden.has(p.id)) continue;
+    // The City shows the top level: a part's building stands for what is
+    // inside it. The Map and the Outline open it.
+    if (model.hidden.has(p.id) || p.slot === "inside") continue;
     const n = model.node(p.id);
     const hosts = model.hosts(p.id);
     const grow = Math.sqrt((p.rect.w * p.rect.h) / baseArea(p.archetype));

@@ -51,6 +51,9 @@ pub struct PartShape {
     pub domain: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layer: Option<String>,
+    /// The part this one is inside.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inside: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repo: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -162,6 +165,7 @@ impl Shape {
                         domain: n.domain.clone(),
                         layer: n.layer.clone(),
                         repo: n.repo.clone(),
+                        inside: n.parent.as_ref().map(Id::to_string),
                         aliases: n.aliases.iter().map(Id::to_string).collect(),
                         stub: n.stub,
                     },
@@ -332,6 +336,7 @@ fn inline<T: Serialize>(v: &T) -> String {
         "name",
         "domain",
         "layer",
+        "inside",
         "repo",
         "aliases",
         "stub",
