@@ -1517,7 +1517,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-check"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "rosetta-ir",
  "rosetta-overlay",
@@ -1533,7 +1533,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-cli"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1555,7 +1555,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-extract"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "hcl-rs",
  "ignore",
@@ -1576,7 +1576,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-ir"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "jsonschema",
  "rosetta-profile",
@@ -1590,7 +1590,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-layout"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "rosetta-extract",
  "rosetta-ir",
@@ -1603,7 +1603,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-link"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "rosetta-check",
  "rosetta-ir",
@@ -1617,7 +1617,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-overlay"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "rosetta-ir",
  "rosetta-profile",
@@ -1633,7 +1633,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-profile"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "schemars",
  "serde",
@@ -1642,7 +1642,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-render"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "resvg",
  "rosetta-ir",
@@ -1653,7 +1653,7 @@ dependencies = [
 
 [[package]]
 name = "rosetta-serve"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "axum",
  "http-body-util",

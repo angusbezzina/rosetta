@@ -19,7 +19,7 @@ Built in:
 | Profile | Reads | Parts | Connections |
 |---|---|---|---|
 | `software` | code, infrastructure, CI and platform config | 12 kinds, from actor to package | calls, reads, writes, runs_on, ships_to and more |
-| `robot` | URDF files (`docs/extractors/urdf.md`) | robot, link, joint, sensor | carries, moves |
+| `robot` | URDF files, and SRDF files for named poses (`docs/extractors/urdf.md`) | robot, link, joint, sensor | carries, moves |
 
 A product may select several. Only the selected profiles' extractors run. `rosetta check` reports a part
 whose kind belongs to a profile the product does not select (rule
@@ -41,6 +41,20 @@ The vocabulary is a TOML file compiled into the binary:
 A name means one thing across all profiles: no two may declare the same
 kind, connection kind or family. Kinds, connections and families sort in
 the order declared.
+
+## What a profile may also bring
+
+Beyond its vocabulary, a profile may use these parts of the general model
+(`docs/ir.md`). Software uses the first two; the robot profile uses all.
+
+| | What it is | Software | Robot |
+|---|---|---|---|
+| Nesting | a part inside a part, to any depth | code modules inside a part (`[view] depth = 2`) | links, joints and sensors inside the robot |
+| Variants | named versions of the product on an axis | hosting stages, release channels | named poses |
+| Quantities | attributes with units, compared by `[[limit]]` (`docs/limits.md`) | none read yet | masses, joint limits |
+| Shapes | a part's real form | none | each link's box, cylinder, sphere or mesh name |
+| Given placement | positions from the source, not assigned by Rosetta (`docs/layout.md`) | none | the `body` projection and the 3D Model |
+| Anchors | evidence that points inside a file, not only at a line | none | XML paths |
 
 ## Archetypes
 
@@ -69,6 +83,12 @@ themes, so a profile cannot bring its own.
 2. Add its extractors and register them in `for_profiles`.
 3. Regenerate schemas and types: `./scripts/gen-types.sh`.
 
-Not yet per profile: projections, linker rules, check rules, glyphs and
-the glossary's generic-word list. The robot profile is drawn with the
-software glyphs for its archetypes.
+4. Add a fixture with a ground truth under `fixtures/` and score it in
+   `crates/check/tests` (`docs/truth-format.md`). `fixtures/robot-arm` is
+   the model to copy.
+
+Still written in the code rather than declared by a profile: given
+placement (`crates/layout/src/given.rs` knows a robot's chain), the robot
+profile's pose check, linker rules, glyphs and the glossary's
+generic-word list. The robot profile is drawn with the software glyphs
+for its archetypes.
