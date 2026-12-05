@@ -1,7 +1,7 @@
 // Contrast checks for every encoding in both themes (E6.6).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ARCHETYPES, GLYPH, THEMES, contrast } from "../src/palette";
+import { ARCHETYPES, ICON, THEMES, contrast } from "../src/palette";
 
 for (const [name, t] of Object.entries(THEMES)) {
   test(`${name}: text meets 4.5:1 on cards, regions and the page`, () => {
@@ -26,7 +26,7 @@ for (const [name, t] of Object.entries(THEMES)) {
   });
 }
 
-test("every archetype has its own glyph", () => {
-  const glyphs = new Set(ARCHETYPES.map((a) => GLYPH[a]));
+test("every archetype has its own symbol", () => {
+  const glyphs = new Set(ARCHETYPES.map((a) => JSON.stringify(ICON[a])));
   assert.equal(glyphs.size, ARCHETYPES.length);
 });

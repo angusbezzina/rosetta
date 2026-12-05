@@ -3,6 +3,8 @@
 // links (infrastructure-as-code first). Stale and proposed reasons are
 // marked plainly.
 import { clear, h } from "./dom";
+import { iconSvg } from "./ink";
+import { iconFor } from "./palette";
 import { postEdit } from "./live";
 import type { Anchor } from "./generated/bundle";
 import { type Edge, type Model, type Note, editorLink } from "./model";
@@ -56,7 +58,7 @@ export class Panel {
     const bone = this.model.bone(id);
     this.el.append(
       ...compact(
-      h("h2", {}, n.name),
+      h("h2", {}, placed ? iconSvg(iconFor(n.kind, placed.archetype), 22) : null, n.name),
       h(
         "p",
         { class: "meta" },

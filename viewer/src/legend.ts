@@ -1,8 +1,10 @@
-// A legend for every encoding (E6.6): archetype colour and glyph, edge
-// styles, blast-radius fading, pins and note badges.
+// A legend for every encoding (E6.6): the symbol of each kind of part,
+// trails and footprints, ink and hatching for the selection and its reach,
+// pins and note badges.
 import { h, s } from "./dom";
+import { footprints, icon } from "./ink";
 import type { Archetype } from "./generated/bundle";
-import { ARCHETYPES, ARCH_LABEL, GLYPH } from "./palette";
+import { ARCHETYPES, ARCH_LABEL, ICON } from "./palette";
 
 export function legend(label: (a: Archetype) => string = (a) => ARCH_LABEL[a], body = false): HTMLElement {
   const items = h("ul", { class: "legend-list" });
@@ -11,21 +13,32 @@ export function legend(label: (a: Archetype) => string = (a) => ARCH_LABEL[a], b
       h(
         "li",
         {},
-        swatch(s("g", { class: `part arch-${a}` }, s("rect", { class: "card", x: 0.05, y: 0.05, width: 0.9, height: 0.9, rx: 0.15 }), s("path", { class: "glyph", d: GLYPH[a], transform: "translate(.15 .15) scale(.7)" }))),
+        swatch(s("g", { class: `part arch-${a}` }, icon(ICON[a], 0.1, 0.1, 0.8))),
         label(a),
       ),
     );
   }
   const line = (cls: string, label: string) =>
-    h("li", {}, swatch(s("g", { class: `edge ${cls}` }, s("line", { x1: 0.05, y1: 0.5, x2: 0.95, y2: 0.5 }))), label);
+    h("li", {}, wide(s("g", { class: `edge ${cls}` }, s("path", { class: "trail", d: "M.1 .5H2.3" }))), label);
+  const walk = (cls: string, label: string) => h("li", {}, wide(s("g", { class: `edge walked ${cls}` }, footprints(0, 0.32, 1.6, 0.32)), "0 0 1.6 0.64"), label);
+  const room = (cls: string, tone: string | null, label: string, extra?: SVGElement) =>
+    h(
+      "li",
+      {},
+      swatch(s("g", { class: `part arch-compute ${cls}` }, s("rect", { class: "card", x: 0.08, y: 0.08, width: 0.84, height: 0.84 }), tone ? s("rect", { class: "tone", x: 0.08, y: 0.08, width: 0.84, height: 0.84, fill: `url(#${tone})` }) : null, s("rect", { class: "wall", x: 0.08, y: 0.08, width: 0.84, height: 0.84 }), extra)),
+      label,
+    );
   const lines = h(
     "ul",
     { class: "legend-list" },
-    line("", "Declared connection (in config)"),
-    line("inferred", "Inferred connection, with confidence"),
-    h("li", {}, swatch(s("g", { class: "part arch-compute hop-1" }, s("rect", { class: "card", x: 0.05, y: 0.05, width: 0.9, height: 0.9, rx: 0.15 }))), "Within reach of the selection (1–3 hops)"),
-    h("li", {}, swatch(s("g", { class: "part arch-compute faded" }, s("rect", { class: "card", x: 0.05, y: 0.05, width: 0.9, height: 0.9, rx: 0.15 }))), "Out of reach (faded)"),
-    h("li", {}, swatch(s("g", { class: "part arch-compute" }, s("rect", { class: "card", x: 0.05, y: 0.05, width: 0.9, height: 0.9, rx: 0.15 }), s("circle", { class: "pin", cx: 0.75, cy: 0.25, r: 0.1 }))), "Pinned in place"),
+    walk("", "A connection of the selected part, walked from its source to its target"),
+    walk("inferred", "The same, inferred from code: open footprints, with confidence"),
+    line("", "With every connection shown: declared in config (the selection's are still walked)"),
+    line("inferred", "With every connection shown: inferred from code"),
+    room("selected", null, "The selected part: flooded with ink"),
+    room("hop-1", "hatch-1", "Within reach of the selection: hatched, finer with each of 3 hops"),
+    room("faded", null, "Out of reach (faded)"),
+    room("", null, "Pinned in place", s("circle", { class: "pin", cx: 0.72, cy: 0.28, r: 0.1 })),
   );
   const badges = h(
     "ul",
@@ -60,8 +73,12 @@ export function legend(label: (a: Archetype) => string = (a) => ARCH_LABEL[a], b
     "details",
     { class: "legend" },
     h("summary", {}, "Legend"),
-    h("div", { class: "legend-body" }, h("h3", {}, "Parts"), items, h("h3", {}, "Connections and focus"), lines, h("h3", {}, "Reasons"), badges, ...real, h("h3", {}, "In the City"), city, h("p", { class: "muted small" }, "External services line the right edge by category; actors and entry points the left.")),
+    h("div", { class: "legend-body" }, h("h3", {}, "Parts"), items, h("p", { class: "muted small" }, "A wall ruled twice is a domain. A dotted fence is not a domain: external services line the right edge by category, actors and entry points the left."), h("h3", {}, "Connections and focus"), lines, h("h3", {}, "Reasons"), badges, ...real, h("h3", {}, "In the City"), city),
   );
+}
+
+function wide(content: SVGElement, viewBox = "0 0 2.5 1"): SVGSVGElement {
+  return s("svg", { class: "swatch", viewBox, width: 55, height: 22, "aria-hidden": "true" }, content);
 }
 
 function swatch(content: SVGElement): SVGSVGElement {

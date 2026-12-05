@@ -1,7 +1,10 @@
 // The Outline (E6.3): the map as an accessible tree table (ARIA treegrid).
 // Groups follow the current projection's regions; every row is reachable
 // by keyboard and shares the selection with the other views.
+import { ChevronDown, ChevronRight } from "lucide";
 import { clear, h } from "./dom";
+import { iconSvg } from "./ink";
+import { iconFor } from "./palette";
 import type { Layout, Model, Placed } from "./model";
 import { ENV_TEXT, activeLayers, envStatus, partShown } from "./layers";
 import { type State, type Store, stageOf } from "./state";
@@ -123,6 +126,7 @@ export class OutlineView {
   private collapsed = new Set<string>();
   private trs = new Map<string, HTMLTableRowElement>();
   private focusKey: string | null = null;
+  private arch = new Map<string, Placed["archetype"]>();
 
   constructor(model: Model, store: Store) {
     this.model = model;
@@ -152,7 +156,9 @@ export class OutlineView {
   }
 
   private build(st: State): void {
-    this.rows = rows(this.model, this.model.grouped(st.proj), st);
+    const grouped = this.model.grouped(st.proj);
+    this.rows = rows(this.model, grouped, st);
+    this.arch = new Map(grouped.parts.map((p) => [p.id, p.archetype]));
     clear(this.head);
     for (const t of ["Name", "Kind", "Runs on", "Connections", ...extraColumns(this.model, st).map((c) => c.title)]) {
       this.head.append(h("th", { scope: "col" }, t));
@@ -219,9 +225,11 @@ export class OutlineView {
                     this.toggle(r);
                   },
                 },
-                this.collapsed.has(r.key) ? "▸" : "▾",
+                iconSvg(this.collapsed.has(r.key) ? ChevronRight : ChevronDown, 14),
               )
             : null,
+          // A part carries the symbol of its kind here as on the Map.
+          r.part && this.arch.has(r.key) ? iconSvg(iconFor(this.model.node(r.key)?.kind, this.arch.get(r.key)!), 15) : null,
           r.label,
         ),
         h("td", { role: "gridcell" }, isGroup ? `${r.children.length} item${r.children.length === 1 ? "" : "s"}` : r.kind),

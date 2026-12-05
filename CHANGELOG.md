@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.3.0 (2026-12-05)
+
+- **The viewer is redrawn as a map inked on parchment.** One indigo ink
+  on paper by day, pale ink on indigo by night; these replace the light
+  and dark themes. Parts are rooms with hand-ruled walls, domains are
+  wings, and the selection's connections are walked in footprints. The
+  selected part is flooded with ink and what it reaches is hatched.
+- **Lucide symbols.** Each kind of part is shown by a Lucide icon instead
+  of a colour and a hand-made glyph.
+- **A title and a compass.** The product's name sits on a ribbon on the
+  Map; the compass rose fits the whole map and zooms.
+- Static images (`--format svg|png`, ATLAS.md) take the new colours but
+  not yet the new drawing.
+- Known rough edges: long names are cut short in small rooms, trails
+  can bunch where several leave one room, and the robot's "Real shape"
+  view is not yet redrawn.
+
 ## v0.2.1 (2026-12-05)
 
 - **Bones.** A link whose shape is a mesh, or missing, is drawn as a bar

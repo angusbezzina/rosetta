@@ -2,10 +2,12 @@
 // kind glyphs, the docks and gates on the edges, edges on demand, blast
 // radius by hop, zoom and pan, keyboard navigation. Coordinates are layout
 // lots; the SVG viewBox is the camera.
-import { clear, s } from "./dom";
+import { Minus, Plus } from "lucide";
+import { clear, h, s } from "./dom";
+import { arc, cartouche, footprints, icon, iconSvg, rose, ruled } from "./ink";
 import { ENV_TEXT, activeLayers, envStatus, marks, partShown } from "./layers";
 import { type Layout, type Model, type Placed, center } from "./model";
-import { GLYPH } from "./palette";
+import { iconFor } from "./palette";
 import { type State, type Store, stageOf } from "./state";
 import { getViewport, setViewport } from "./viewport";
 
@@ -19,14 +21,23 @@ interface Camera {
 /** Labels hide past this many lots across, so a big map stays legible. */
 const FAR = 140;
 const MARGIN = 2;
+/** How wide a letter of the map's hand runs, in lots: narrower than the images' sans. */
+const PER = 0.168;
 
 export class MapView {
   readonly el: SVGSVGElement;
+  /** What sits over the sheet and does not move with it: the title and the compass. */
+  readonly overlay: HTMLElement;
+  private readonly title: HTMLElement;
   private model: Model;
   private readonly store: Store;
   private readonly world: SVGGElement;
   private readonly regionsLayer: SVGGElement;
   private readonly edgesLayer: SVGGElement;
+  /** Wing names, above the trails so none is walked over. */
+  private readonly namesLayer: SVGGElement;
+  /** What each walked trail is, above the rooms so it can be read. */
+  private readonly trailNames: SVGGElement;
   private readonly partsLayer: SVGGElement;
   private readonly cards = new Map<string, SVGGElement>();
   /** Parts that have parts inside them, and every placed part by ID. */
@@ -62,15 +73,36 @@ export class MapView {
           markerHeight: 6,
           orient: "auto-start-reverse",
         },
-        s("path", { d: "M0 0L10 5L0 10z", class: "arrowhead" }),
+        s("path", { d: "M1 1.5L9 5L1 8.5", class: "arrowhead" }),
       ),
     );
     this.world = s("g", { class: "world" });
     this.regionsLayer = s("g", { class: "regions" });
     this.edgesLayer = s("g", { class: "edges", "aria-hidden": "true" });
     this.partsLayer = s("g", { class: "parts" });
-    this.world.append(this.regionsLayer, this.partsLayer, this.edgesLayer);
+    this.namesLayer = s("g", { class: "names", "aria-hidden": "true" });
+    // Trails run under the rooms and the wing names, so no name is walked over.
+    this.trailNames = s("g", { class: "trail-names", "aria-hidden": "true" });
+    this.world.append(this.regionsLayer, this.edgesLayer, this.partsLayer, this.namesLayer, this.trailNames);
     this.el.append(defs, this.world);
+    this.title = h("div", { class: "map-title" });
+    const btn = (label: string, child: Node, act: () => void, cls: string) => {
+      const b = h("button", { type: "button", class: cls, "aria-label": label, title: label, onclick: act });
+      b.append(child);
+      return b;
+    };
+    this.overlay = h(
+      "div",
+      { class: "map-furniture" },
+      this.title,
+      h(
+        "div",
+        { class: "compass", role: "group", "aria-label": "Zoom" },
+        btn("Zoom out", iconSvg(Minus, 16), () => this.zoom(1.25), "compass-step"),
+        btn("Fit the whole map", rose(), () => this.fit(), "compass-fit"),
+        btn("Zoom in", iconSvg(Plus, 16), () => this.zoom(0.8), "compass-step"),
+      ),
+    );
     this.listen();
     this.build(store.get());
     this.update(store.get(), null);
@@ -108,25 +140,28 @@ export class MapView {
     this.layout = this.model.layout(st.proj, st.pose);
     clear(this.regionsLayer);
     clear(this.partsLayer);
+    clear(this.namesLayer);
     this.cards.clear();
     for (const r of this.layout.regions) {
       const nested = r.kind === "account" || r.kind === "region";
       const pad = r.kind === "docks" || r.kind === "gates" ? 0.2 : 0;
       const g = s("g", { class: `region region-${r.kind}`, "data-id": r.id });
-      g.append(
-        s("rect", {
-          x: r.rect.x - pad,
-          y: r.rect.y - pad,
-          width: r.rect.w + 2 * pad,
-          height: r.rect.h + 2 * pad,
-          rx: nested ? 0.2 : 0.35,
-        }),
+      const [rx, ry, rw, rh] = [r.rect.x - pad, r.rect.y - pad, r.rect.w + 2 * pad, r.rect.h + 2 * pad];
+      g.append(s("rect", { x: rx, y: ry, width: rw, height: rh }));
+      // A wing's wall is ruled twice: a heavy line outside, a fine one within.
+      if (pad === 0) {
+        const out = nested ? 0 : 0.12;
+        g.append(s("path", { class: "wall", d: ruled(rx - out, ry - out, rw + 2 * out, rh + 2 * out, r.id) }));
+        if (!nested) g.append(s("path", { class: "wall inner", d: ruled(rx, ry, rw, rh, `${r.id}/in`) }));
+      }
+      this.namesLayer.append(
         s(
           "text",
           {
-            x: r.rect.x + (nested ? 0.25 : 0),
-            y: nested ? r.rect.y + 0.55 : r.rect.y - 0.3 - pad,
-            class: "region-label",
+            x: r.rect.x + (nested ? 0.3 : 0.05),
+            y: nested ? r.rect.y + 0.6 : r.rect.y - 0.4 - pad,
+            class: `region-label region-label-${r.kind}`,
+            "data-region": r.id,
           },
           r.kind === "district" ? this.model.domainName(r.label === "Unassigned" ? null : r.label) : r.label,
         ),
@@ -152,6 +187,9 @@ export class MapView {
     }
     if (given) this.regionsLayer.append(this.scaleBar());
     this.proj = st.proj;
+    const by = st.proj === "body" ? "drawn in its real shape" : st.proj === "deployment" ? "drawn by where each part runs" : "drawn by domain";
+    clear(this.title);
+    this.title.append(cartouche(this.model.bundle.product.name, by));
     if (keepCamera) return;
     // Open where the City (or an earlier Map) was looking (E7.7).
     const v = getViewport(st.proj);
@@ -189,7 +227,7 @@ export class MapView {
       // The part's true outline: a tilted link looks tilted.
       g.append(s("polygon", { class: "card", points: p.outline.map(([px, py]) => `${px},${py}`).join(" ") }));
     } else {
-      g.append(s("rect", { class: "card", x, y, width: w, height: h, rx: root ? 0.3 : 0.08 }));
+      g.append(s("rect", { class: "card", x, y, width: w, height: h, rx: 0 }));
     }
     if (root) {
       g.append(s("text", { class: "label root-label", x, y: y - 0.3 }, name));
@@ -230,41 +268,33 @@ export class MapView {
         y: y + inset,
         width: w - 2 * inset,
         height: h - 2 * inset,
-        rx: 0.18,
       }),
-      s("rect", {
-        class: "stripe",
-        x: x + inset,
-        y: y + inset,
-        width: 0.12,
-        height: h - 2 * inset,
-      }),
+      // Tone: hatching laid over the room when it is within reach.
+      s("rect", { class: "tone", x: x + inset, y: y + inset, width: w - 2 * inset, height: h - 2 * inset, fill: "none" }),
+      s("path", { class: "wall", d: ruled(x + inset, y + inset, w - 2 * inset, h - 2 * inset, p.id) }),
     );
     // Glyph: top-left, half a lot; label beside it on wide short cards,
     // below it on tall ones.
     // An open part keeps its glyph and name in its top border, clear of
     // what is inside it.
     const open = this.open.has(p.id);
-    const gs = open ? 0.5 : h >= 2 ? 0.7 : 0.55;
-    const gx = x + 0.28;
+    const gs = open ? 0.5 : h >= 2 ? 0.62 : 0.56;
+    const gx = x + 0.26;
     const gy = y + (open ? 0.25 : h >= 2 ? 0.25 : (h - gs) / 2);
-    g.append(
-      s("path", {
-        class: "glyph",
-        d: GLYPH[p.archetype],
-        transform: `translate(${gx} ${gy}) scale(${gs})`,
-      }),
-    );
+    g.append(icon(iconFor(n?.kind, p.archetype), gx, gy, gs));
     if (w >= 2) {
       const beside = h < 2 || open;
-      const tx = beside ? gx + gs + 0.12 : x + 0.3;
+      const tx = beside ? gx + gs + 0.14 : x + 0.3;
       const room = beside ? x + w - tx - 0.1 : w - 0.5;
-      const lines = labelLines(name, room, !beside);
+      const lines = labelLines(name, room, !beside, PER);
       const last = open ? y + 0.63 : beside ? y + h / 2 + 0.13 : y + h - 0.35;
       lines.forEach((line, i) => {
         g.append(s("text", { class: "label", x: tx, y: last - (lines.length - 1 - i) * 0.4 }, line));
       });
     }
+    // A room too narrow for its name carries it beside the door, so no
+    // room goes unnamed.
+    if (w < 2) g.append(s("text", { class: "label beside", x: x + w + 0.18, y: y + h / 2 + 0.13 }, fit(name, 3.2, PER)));
     if (p.pinned) {
       g.append(s("circle", { class: "pin", cx: x + w - 0.3, cy: y + 0.3, r: 0.09 }));
     }
@@ -289,6 +319,7 @@ export class MapView {
       const id = g.getAttribute("data-id") ?? "";
       const hasParts = this.layout.parts.some((p) => p.region === id) || this.layout.regions.some((r) => r.parent === id);
       g.classList.toggle("layer-off", hasParts && !live.has(id));
+      for (const t of this.namesLayer.children) if (t.getAttribute("data-region") === id) t.classList.toggle("layer-off", hasParts && !live.has(id));
     }
     for (const [id, g] of this.cards) {
       const p = this.layout.parts.find((x) => x.id === id);
@@ -337,6 +368,7 @@ export class MapView {
       g.classList.toggle("selected", id === sel);
       g.classList.toggle("faded", !!hops && hop === undefined);
       for (const k of [1, 2, 3]) g.classList.toggle(`hop-${k}`, hop === k);
+      g.querySelector(".tone")?.setAttribute("fill", hop === 1 || hop === 2 || hop === 3 ? `url(#hatch-${hop})` : "none");
     }
     this.drawEdges(st, sel);
     if (sel && prev && prev.sel !== st.sel) this.reveal(sel);
@@ -344,10 +376,11 @@ export class MapView {
 
   private drawEdges(st: State, sel: string | undefined): void {
     clear(this.edgesLayer);
+    clear(this.trailNames);
     // A `lines` layer draws its own lines, whatever the edge mode.
     const layerLines = activeLayers(st).flatMap((l) => l.lines?.(this.model) ?? []);
     const shown = (id: string) => partShown(this.model, st, id);
-    const own =
+    const drawn =
       st.edges === "none"
         ? []
         : st.edges === "all"
@@ -356,7 +389,7 @@ export class MapView {
             ? [...this.model.flows(sel, "down"), ...this.model.flows(sel, "up")]
             : [];
     const seen = new Set<string>();
-    const edges = [...own, ...layerLines].filter((e) => {
+    const edges = [...drawn, ...layerLines].filter((e) => {
       const k = `${e.from} ${e.kind} ${e.to}`;
       if (seen.has(k) || !shown(e.from) || !shown(e.to)) return false;
       seen.add(k);
@@ -376,18 +409,26 @@ export class MapView {
       const [x1, y1] = anchor(a, b);
       const [x2, y2] = anchor(b, a);
       const inferred = (e.provenance ?? []).length > 0 && (e.provenance ?? []).every((p) => p.source === "inferred" || p.source === "agent");
-      const g = s("g", { class: `edge edge-${e.kind}${inferred ? " inferred" : ""}` });
-      g.append(s("line", { x1, y1, x2, y2, "marker-end": "url(#arrow)" }));
+      // The selection's own connections are always walked, even among all the others.
+      const own = !!sel && (e.from === sel || e.to === sel);
+      const walked = st.edges === "selection" || (st.edges === "all" && own);
+      const g = s("g", { class: `edge edge-${e.kind}${inferred ? " inferred" : ""}${walked ? " walked" : sel ? " other" : ""}` });
+      const trail = arc(x1, y1, x2, y2);
+      // The selection's connections are walked in footprints; with every
+      // connection shown, each is a fine trail.
+      g.append(s("path", { class: "trail", d: trail.d, "marker-end": "url(#arrow)" }));
+      if (walked) g.append(footprints(x1, y1, x2, y2));
       const conf = inferred ? Math.max(0, ...(e.provenance ?? []).map((p) => p.confidence ?? 0)) : 0;
       const label = inferred && conf ? `${e.kind} ~${conf}%` : e.kind;
       g.append(s("title", {}, `${e.from} ${label} ${e.to}`));
-      if (st.edges === "selection") {
-        const lx = (x1 + x2) / 2;
-        const ly = (y1 + y2) / 2 - 0.12;
+      if (walked) {
+        const [mx, my] = trail.at(0.5);
+        const lx = mx;
+        const ly = my - 0.2;
         const lw = label.length * 0.15;
-        if (fits(lx, ly, lw)) {
+        if (Math.hypot(x2 - x1, y2 - y1) >= 2.2 && fits(lx, ly, lw)) {
           placedLabels.push([lx, ly, lw]);
-          g.append(s("text", { class: "edge-label", x: lx, y: ly }, label));
+          this.trailNames.append(s("text", { class: "edge-label", x: lx, y: ly }, label));
         }
       }
       this.edgesLayer.append(g);
@@ -585,10 +626,10 @@ export function nearest(parts: Placed[], from: string, dx: number, dy: number): 
  * separator where possible. Kept equal to `label_lines` in
  * crates/render/src/svg.rs.
  */
-export function labelLines(text: string, room: number, tall: boolean): string[] {
-  const max = Math.max(1, Math.floor(room / 0.18));
+export function labelLines(text: string, room: number, tall: boolean, per = 0.18): string[] {
+  const max = Math.max(1, Math.floor(room / per));
   const chars = [...text];
-  if (chars.length <= max || !tall) return [fit(text, room)];
+  if (chars.length <= max || !tall) return [fit(text, room, per)];
   // Break after a separator; a single long word is truncated instead.
   // A separator just past the line also works: it is dropped.
   let at = -1;
@@ -598,15 +639,15 @@ export function labelLines(text: string, room: number, tall: boolean): string[] 
       break;
     }
   }
-  if (at < 0) return [fit(text, room)];
+  if (at < 0) return [fit(text, room, per)];
   const first = chars.slice(0, Math.min(at + 1, max)).join("").trimEnd();
   const rest = chars.slice(at + 1).join("").trimStart();
-  return [first, fit(rest, room)];
+  return [first, fit(rest, room, per)];
 }
 
 /** Truncate a label to fit `room` lots at the label font size. */
-export function fit(text: string, room: number): string {
-  const max = Math.max(1, Math.floor(room / 0.18));
+export function fit(text: string, room: number, per = 0.18): string {
+  const max = Math.max(1, Math.floor(room / per));
   const chars = [...text];
   return chars.length <= max ? text : `${chars.slice(0, Math.max(1, max - 1)).join("")}…`;
 }

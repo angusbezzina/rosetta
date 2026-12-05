@@ -1,8 +1,28 @@
-// Colours and glyphs for every encoding (E6.6). Archetype colours derive
-// from the Okabe-Ito colour-blind-safe palette, darkened or lightened per
-// theme so each keeps 3:1 against the card surface; every archetype also
-// has its own glyph, so colour is never the only cue. Contrast is checked
-// in test/palette.test.ts.
+// Colours and symbols for every encoding (E6.6). The viewer is drawn as one
+// ink on paper: indigo on parchment by day, pale ink on deep indigo by
+// night. A part's kind is told by its symbol (a Lucide icon), never by
+// colour alone; the pigments below colour the 3D views and the washes a
+// layer lays over a room. Contrast is checked in test/palette.test.ts.
+import {
+  AppWindow,
+  Archive,
+  Bone,
+  Bot,
+  CircleDot,
+  Cloud,
+  Cog,
+  Database,
+  DatabaseZap,
+  DoorOpen,
+  Folder,
+  type IconNode,
+  Package,
+  Radar,
+  Rows3,
+  Server,
+  SquareFunction,
+  User,
+} from "lucide";
 import type { Archetype } from "./generated/bundle";
 
 export type ThemeName = "light" | "dark";
@@ -20,46 +40,48 @@ export interface ThemeColors {
 }
 
 export const THEMES: Record<ThemeName, ThemeColors> = {
+  // Day: indigo ink on parchment; the accent is a rubricator's red.
   light: {
-    bg: "#f6f8fa",
-    surface: "#ffffff",
-    fg: "#1f2328",
-    muted: "#59636e",
-    region: "#eef1f4",
-    regionStroke: "#6e7781",
-    edge: "#424a53",
-    accent: "#0969da",
+    bg: "#e6d9bd",
+    surface: "#efe5cd",
+    fg: "#1c1e45",
+    muted: "#4a4766",
+    region: "#dfd0ae",
+    regionStroke: "#55527a",
+    edge: "#1c1e45",
+    accent: "#8c2b1d",
     arch: {
-      interface: "#a35c00",
-      compute: "#0063a0",
-      function: "#00758a",
-      stream: "#a3407d",
-      store: "#00785a",
-      blob: "#7a6a00",
-      library: "#666666",
-      external: "#b84400",
-      gate: "#3b3b3b",
+      interface: "#8a5a00",
+      compute: "#2b3a8c",
+      function: "#1d6b63",
+      stream: "#9a3b6e",
+      store: "#2f6b3a",
+      blob: "#6e5a1e",
+      library: "#5d554a",
+      external: "#a33a1c",
+      gate: "#2a2a3a",
     },
   },
+  // Night: the same sheet read by lamplight, pale ink on indigo.
   dark: {
-    bg: "#0d1117",
-    surface: "#1f2328",
-    fg: "#e6edf3",
-    muted: "#9da7b3",
-    region: "#161b22",
-    regionStroke: "#6e7681",
-    edge: "#b1bac4",
-    accent: "#4493f8",
+    bg: "#121430",
+    surface: "#1a1d40",
+    fg: "#ece2c8",
+    muted: "#b9b09a",
+    region: "#20244c",
+    regionStroke: "#8f8aa8",
+    edge: "#d9cfb5",
+    accent: "#e2b55c",
     arch: {
-      interface: "#e69f00",
-      compute: "#56b4e9",
-      function: "#5fd3c7",
-      stream: "#e08bc0",
-      store: "#2bc497",
-      blob: "#f0e442",
-      library: "#a8a8a8",
-      external: "#ff8a4c",
-      gate: "#c9c9c9",
+      interface: "#e3b04a",
+      compute: "#8fa2ff",
+      function: "#63cfc2",
+      stream: "#e795c4",
+      store: "#7fd08c",
+      blob: "#d8c56a",
+      library: "#b5ad9f",
+      external: "#f08e68",
+      gate: "#d8d3e6",
     },
   },
 };
@@ -88,18 +110,43 @@ export const ARCH_LABEL: Record<Archetype, string> = {
   gate: "Actor or entry point",
 };
 
-/** Stroked glyphs in a unit box. */
-export const GLYPH: Record<Archetype, string> = {
-  interface: "M.12 .2h.76v.6h-.76z M.12 .36h.76",
-  compute: "M.15 .14h.7v.3h-.7z M.15 .56h.7v.3h-.7z M.27 .29h.01 M.27 .71h.01",
-  function: "M.22 .16h.2l.38 .7 M.5 .44l-.26 .42",
-  stream: "M.1 .32h.62 M.58 .18l.14 .14-.14 .14 M.28 .68h.62 M.42 .54l-.14 .14.14 .14",
-  store: "M.2 .26a.3 .1 0 1 0 .6 0a.3 .1 0 1 0-.6 0v.48a.3 .1 0 0 0 .6 0v-.48",
-  blob: "M.18 .24h.64l-.08 .62h-.48z M.18 .24l.06 .1h.52l.06-.1",
-  library: "M.2 .3l.3-.15.3 .15v.4l-.3 .15-.3-.15z M.2 .3l.3 .15.3-.15 M.5 .45v.4",
-  external: "M.26 .72h.48a.16 .16 0 0 0 0-.32a.2 .2 0 0 0-.38-.06a.16 .16 0 0 0-.1 .38z",
-  gate: "M.5 .18a.12 .12 0 1 0 .001 0z M.28 .86v-.22a.22 .22 0 0 1 .44 0v.22",
+/** The symbol of each archetype: a Lucide icon, drawn in the map's ink. */
+export const ICON: Record<Archetype, IconNode> = {
+  interface: AppWindow,
+  compute: Server,
+  function: SquareFunction,
+  stream: Rows3,
+  store: Database,
+  blob: Archive,
+  library: Package,
+  external: Cloud,
+  gate: DoorOpen,
 };
+
+/** Kinds with a symbol of their own; any other kind takes its archetype's. */
+const KIND_ICON: Record<string, IconNode> = {
+  actor: User,
+  entry: DoorOpen,
+  frontend: AppWindow,
+  service: Server,
+  worker: Cog,
+  function: SquareFunction,
+  datastore: Database,
+  cache: DatabaseZap,
+  queue: Rows3,
+  object_storage: Archive,
+  external: Cloud,
+  package: Package,
+  module: Folder,
+  robot: Bot,
+  link: Bone,
+  joint: CircleDot,
+  sensor: Radar,
+};
+
+export function iconFor(kind: string | undefined, archetype: Archetype): IconNode {
+  return (kind && KIND_ICON[kind]) || ICON[archetype];
+}
 
 /** WCAG relative luminance of `#rrggbb`. */
 export function luminance(hex: string): number {

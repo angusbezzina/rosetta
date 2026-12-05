@@ -52,36 +52,36 @@ pub(crate) struct Colors {
 
 // Kept equal to viewer/src/palette.ts; a test checks.
 pub(crate) const LIGHT: Colors = Colors {
-    bg: "#f6f8fa",
-    surface: "#ffffff",
-    fg: "#1f2328",
-    muted: "#59636e",
-    region: "#eef1f4",
-    region_stroke: "#6e7781",
-    edge: "#424a53",
+    bg: "#e6d9bd",
+    surface: "#efe5cd",
+    fg: "#1c1e45",
+    muted: "#4a4766",
+    region: "#dfd0ae",
+    region_stroke: "#55527a",
+    edge: "#1c1e45",
     added: "#1a7f37",
     removed: "#cf222e",
     changed: "#9a6700",
     arch: [
-        "#a35c00", "#0063a0", "#00758a", "#a3407d", "#00785a", "#7a6a00", "#666666", "#b84400",
-        "#3b3b3b",
+        "#8a5a00", "#2b3a8c", "#1d6b63", "#9a3b6e", "#2f6b3a", "#6e5a1e", "#5d554a", "#a33a1c",
+        "#2a2a3a",
     ],
 };
 
 pub(crate) const DARK: Colors = Colors {
-    bg: "#0d1117",
-    surface: "#1f2328",
-    fg: "#e6edf3",
-    muted: "#9da7b3",
-    region: "#161b22",
-    region_stroke: "#6e7681",
-    edge: "#b1bac4",
+    bg: "#121430",
+    surface: "#1a1d40",
+    fg: "#ece2c8",
+    muted: "#b9b09a",
+    region: "#20244c",
+    region_stroke: "#8f8aa8",
+    edge: "#d9cfb5",
     added: "#3fb950",
     removed: "#f85149",
     changed: "#d29922",
     arch: [
-        "#e69f00", "#56b4e9", "#5fd3c7", "#e08bc0", "#2bc497", "#f0e442", "#a8a8a8", "#ff8a4c",
-        "#c9c9c9",
+        "#e3b04a", "#8fa2ff", "#63cfc2", "#e795c4", "#7fd08c", "#d8c56a", "#b5ad9f", "#f08e68",
+        "#d8d3e6",
     ],
 };
 

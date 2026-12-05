@@ -1,5 +1,42 @@
-/* Rosetta viewer. Colours come from CSS custom properties that app.ts
-   writes from src/palette.ts (light, dark, print). */
+/* Rosetta viewer: one ink on paper. Colours come from CSS custom
+   properties that app.ts writes from src/palette.ts (day, night, print);
+   the paper, the pen and the lettering are set here. */
+
+@font-face {
+  font-family: "IM Fell English";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/im-fell-english-400-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IM Fell English";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/im-fell-english-400-italic-latin.woff2") format("woff2");
+}
+
+:root {
+  --display: "IM Fell English", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --text: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  /* Mottled paper: slow blotches under a fine grain. */
+  --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .011' numOctaves='5' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .14 0.8 .3 0 0 -.5'/%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .12 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='600' height='600' filter='url(%23b)'/%3E%3Crect width='600' height='600' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sheet-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--fg), 0 14px 28px -12px rgb(28 30 69 / 0.45);
+}
+
+:root[data-theme="dark"] {
+  --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .011' numOctaves='5' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .32 0 0 0 0 .62 .45 .2 0 0 -.29'/%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .7 0 0 0 0 .7 0 0 0 0 .9 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='600' height='600' filter='url(%23b)'/%3E%3Crect width='600' height='600' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sheet-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--fg), 0 14px 28px -12px rgb(0 0 0 / 0.7);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .011' numOctaves='5' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .32 0 0 0 0 .62 .45 .2 0 0 -.29'/%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .7 0 0 0 0 .7 0 0 0 0 .9 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='600' height='600' filter='url(%23b)'/%3E%3Crect width='600' height='600' filter='url(%23g)'/%3E%3C/svg%3E");
+    --sheet-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--fg), 0 14px 28px -12px rgb(0 0 0 / 0.7);
+  }
+}
 
 *,
 *::before,
@@ -11,16 +48,31 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
+  background: var(--bg) var(--paper);
   color: var(--fg);
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 15px/1.5 var(--text);
+  caret-color: var(--accent);
+  scrollbar-color: var(--region-stroke) transparent;
+  scrollbar-width: thin;
+}
+
+::selection {
+  background: var(--fg);
+  color: var(--bg);
 }
 
 button,
 select,
-input {
+input,
+textarea {
   font: inherit;
   color: inherit;
+}
+
+a,
+button.link {
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
 }
 
 :focus-visible {
@@ -37,18 +89,31 @@ input {
   white-space: nowrap;
 }
 
+.ink-defs {
+  position: absolute;
+}
+
 .muted {
   color: var(--muted);
 }
 
 .small {
-  font-size: 0.86em;
+  font-size: 0.88em;
+}
+
+.ico {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ── shell ─────────────────────────────────────────────────────────────── */
 
 .app {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   height: 100vh;
 }
@@ -57,34 +122,48 @@ input {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.9rem;
-  padding: 0.5rem 0.9rem;
-  border-bottom: 1px solid var(--region-stroke);
-  background: var(--surface);
+  gap: 0.45rem 0.6rem;
+  padding: 0.5rem 0.95rem;
+  border-bottom: 3px double var(--fg);
+  font-size: 0.92rem;
+  position: relative;
+  z-index: 5;
 }
 
 .bar h1 {
-  font-size: 1.05rem;
-  margin: 0 0.4rem 0 0;
+  font: 400 1.45rem/1 var(--display);
+  letter-spacing: 0.01em;
+  margin: 0 0.5rem 0 0;
 }
 
 .tabs {
   display: flex;
-  border: 1px solid var(--region-stroke);
-  border-radius: 6px;
-  overflow: hidden;
+  border: 1px solid var(--fg);
+  border-radius: 2px;
 }
 
 .tabs [role="tab"] {
   border: 0;
   background: transparent;
-  padding: 0.3rem 0.8rem;
+  padding: 0.32rem 0.85rem 0.26rem;
+  font: 400 0.8rem/1.3 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   cursor: pointer;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+
+.tabs [role="tab"] + [role="tab"] {
+  border-left: 1px solid var(--fg);
+}
+
+.tabs [role="tab"]:hover {
+  background: var(--region);
 }
 
 .tabs [role="tab"][aria-selected="true"] {
-  background: var(--accent);
-  color: var(--surface);
+  background: var(--fg);
+  color: var(--bg);
 }
 
 .control {
@@ -92,16 +171,29 @@ input {
   gap: 0.35rem;
   align-items: center;
   color: var(--muted);
+  font-style: italic;
 }
 
 .control select,
 .icon-btn,
 .search input {
-  background: var(--surface);
-  border: 1px solid var(--region-stroke);
-  border-radius: 6px;
-  padding: 0.25rem 0.5rem;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border: 1px solid var(--fg);
+  border-radius: 2px;
+  padding: 0.22rem 0.5rem;
   color: var(--fg);
+  font-style: normal;
+  transition: background-color 160ms ease-out;
+}
+
+.control select:hover,
+.icon-btn:hover {
+  background: var(--region);
+}
+
+.icon-btn:active {
+  background: var(--fg);
+  color: var(--bg);
 }
 
 .icon-btn {
@@ -110,10 +202,19 @@ input {
 
 .search {
   position: relative;
+  flex: 1 1 8rem;
+  min-width: 8rem;
+  max-width: 15rem;
 }
 
 .search input {
-  width: 15rem;
+  width: 100%;
+}
+
+.search input::placeholder {
+  color: var(--muted);
+  font-style: italic;
+  opacity: 1;
 }
 
 .results {
@@ -122,25 +223,26 @@ input {
   top: 100%;
   left: 0;
   min-width: 100%;
-  margin: 0.2rem 0 0;
-  padding: 0.2rem;
+  margin: 0.55rem 0 0;
+  padding: 0.25rem;
   list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--region-stroke);
-  border-radius: 6px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  background: var(--surface) var(--paper);
+  box-shadow: var(--sheet-shadow);
 }
 
 .results li {
-  padding: 0.25rem 0.45rem;
-  border-radius: 4px;
+  padding: 0.25rem 0.5rem;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .results li[aria-selected="true"] {
-  background: var(--region);
-  outline: 1px solid var(--accent);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.results li[aria-selected="true"] .muted {
+  color: inherit;
 }
 
 .body {
@@ -151,6 +253,7 @@ input {
 
 .main {
   display: grid;
+  position: relative;
   min-width: 0;
   min-height: 0;
 }
@@ -162,37 +265,68 @@ input {
   overflow: hidden;
 }
 
+/* The sheet darkens towards its edges, as old paper does. */
+.view:has(> svg.map)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 58%, color-mix(in srgb, var(--fg) 13%, transparent) 100%);
+}
+
 .panel {
   overflow: auto;
-  padding: 0.9rem 1rem 3rem;
-  border-left: 1px solid var(--region-stroke);
-  background: var(--surface);
+  padding: 1rem 1.15rem 3rem;
+  border-left: 3px double var(--fg);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
 }
 
 .panel h2 {
-  margin: 0 0 0.2rem;
-  font-size: 1.2rem;
+  margin: 0 0 0.15rem;
+  font: 400 1.7rem/1.15 var(--display);
+  text-wrap: balance;
+}
+
+.panel h2 .ico,
+.outline-table td .ico {
+  margin-right: 0.45em;
+  vertical-align: -0.12em;
+  stroke-width: 1.7;
+}
+
+.twisty .ico {
+  vertical-align: -0.15em;
 }
 
 .panel h3 {
-  margin: 1.2rem 0 0.4rem;
-  font-size: 0.95rem;
+  margin: 1.5rem 0 0.4rem;
+  padding-bottom: 0.15rem;
+  border-bottom: 1px solid var(--region-stroke);
+  font: 400 0.82rem/1.3 var(--display);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
 }
 
 .panel .meta {
   margin: 0 0 0.6rem;
   color: var(--muted);
+  font-style: italic;
+}
+
+.panel p {
+  max-width: 68ch;
 }
 
 .panel dl {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.2rem 0.8rem;
+  gap: 0.2rem 0.9rem;
   margin: 0.6rem 0;
 }
 
 .panel dt {
   color: var(--muted);
+  font-style: italic;
 }
 
 .panel dd {
@@ -205,12 +339,13 @@ input {
 }
 
 .panel a {
-  color: var(--accent);
+  color: var(--fg);
 }
 
 .note {
-  border-left: 3px solid var(--region-stroke);
-  padding: 0.2rem 0 0.2rem 0.7rem;
+  border: 1px solid var(--region-stroke);
+  background: color-mix(in srgb, var(--region) 55%, transparent);
+  padding: 0.45rem 0.75rem;
   margin: 0.6rem 0;
 }
 
@@ -219,11 +354,11 @@ input {
 }
 
 .note.is-proposed {
-  border-left-style: dashed;
+  border-style: dashed;
 }
 
 .note.is-stale {
-  border-left-color: var(--arch-interface);
+  border-color: var(--arch-interface);
 }
 
 .stale-why {
@@ -235,10 +370,10 @@ input {
   display: inline-block;
   margin-left: 0.4rem;
   padding: 0 0.4rem;
-  border-radius: 999px;
+  border-radius: 2px;
   border: 1px solid currentColor;
   font-size: 0.78em;
-  font-weight: 600;
+  font-style: italic;
   vertical-align: 1px;
 }
 
@@ -264,32 +399,39 @@ button.link {
   border: 0;
   padding: 0;
   background: none;
-  color: var(--accent);
+  color: var(--fg);
   text-decoration: underline;
   cursor: pointer;
 }
 
+.panel a:hover,
+button.link:hover {
+  text-decoration-thickness: 2px;
+}
+
 .legend {
   position: fixed;
-  left: 0.8rem;
-  bottom: 0.8rem;
-  max-width: 22rem;
+  z-index: 6;
+  left: 1rem;
+  bottom: 1rem;
+  max-width: 24rem;
   max-height: 70vh;
   overflow: auto;
-  background: var(--surface);
-  border: 1px solid var(--region-stroke);
-  border-radius: 8px;
-  padding: 0.35rem 0.7rem;
+  background: var(--surface) var(--paper);
+  box-shadow: var(--sheet-shadow);
+  padding: 0.3rem 0.8rem;
 }
 
 .legend summary {
   cursor: pointer;
-  font-weight: 600;
+  font: 400 0.82rem/1.6 var(--display);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
 }
 
 .legend h3 {
-  font-size: 0.85rem;
-  margin: 0.6rem 0 0.3rem;
+  font: italic 400 1rem/1.3 var(--display);
+  margin: 0.8rem 0 0.3rem;
 }
 
 .legend-list {
@@ -301,8 +443,8 @@ button.link {
 .legend-list li {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.15rem 0;
+  gap: 0.55rem;
+  margin: 0.2rem 0;
 }
 
 .swatch {
@@ -324,52 +466,112 @@ svg.map:active {
   cursor: grabbing;
 }
 
-.region rect {
-  fill: var(--region);
-  stroke: var(--region-stroke);
-  stroke-width: 0.04;
+svg.map text,
+.swatch text {
+  font-family: var(--display);
 }
 
+/* A wing: a wash of floor inside a wall ruled twice. */
+.region rect {
+  fill: color-mix(in srgb, var(--region) 50%, transparent);
+  stroke: none;
+}
+
+.region .wall {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 0.065;
+  stroke-linecap: round;
+}
+
+.region .wall.inner {
+  stroke-width: 0.02;
+}
+
+/* The edges of the sheet, where the outside world arrives: a dotted shore. */
 .region-docks rect,
 .region-gates rect {
   fill: none;
-  stroke-dasharray: 0.2 0.15;
+  stroke: var(--region-stroke);
+  stroke-width: 0.04;
+  stroke-linecap: round;
+  stroke-dasharray: 0.01 0.16;
 }
 
-.region-provider rect {
-  fill: none;
-  stroke-width: 0.06;
-}
-
+.region-provider rect,
 .region-account rect {
   fill: none;
 }
 
-.region-label {
-  font-size: 0.42px;
-  font-weight: 600;
-  fill: var(--fg);
+.region-account .wall,
+.region-region .wall {
+  stroke-width: 0.035;
 }
 
+.region-label {
+  font-size: 0.44px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  fill: var(--fg);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 0.12;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.region-label.layer-off {
+  display: none;
+}
+
+.region-label-account,
+.region-label-region {
+  font-size: 0.4px;
+  font-style: italic;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* A room. */
 .part .card {
   fill: var(--surface);
-  stroke: var(--arch-color);
-  stroke-width: 0.05;
+  fill-opacity: 0.93;
+  stroke: none;
 }
 
-.part .stripe {
-  fill: var(--arch-color);
+.part .wall {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 0.045;
+  stroke-linecap: round;
+}
+
+.part.open .wall {
+  stroke-width: 0.06;
+}
+
+.part .tone {
+  pointer-events: none;
+}
+
+.hatch path {
+  stroke: var(--fg);
+  stroke-width: 0.015;
 }
 
 /* A given layout: parts at their real size, seen from the side. */
 .part.given .card {
-  stroke-width: 0.07;
+  stroke: var(--fg);
+  stroke-width: 0.05;
+  stroke-linejoin: round;
 }
 
 .part.given.root .card {
-  fill: var(--region);
+  fill: none;
   stroke: var(--region-stroke);
   stroke-width: 0.04;
+  stroke-linecap: round;
+  stroke-dasharray: 0.01 0.16;
 }
 
 .part.given.bone .card {
@@ -377,12 +579,15 @@ svg.map:active {
 }
 
 .part.given.mark .card {
-  stroke-width: 0.08;
+  fill: var(--bg);
+  fill-opacity: 1;
+  stroke-width: 0.07;
 }
 
 .part.given .root-label {
-  font-size: 0.42px;
-  font-weight: 600;
+  font-size: 0.44px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .scale-bar path {
@@ -392,21 +597,29 @@ svg.map:active {
 
 .scale-bar text {
   font-size: 0.34px;
+  font-style: italic;
   fill: var(--fg);
 }
 
 .part .glyph {
   fill: none;
-  stroke: var(--arch-color);
-  stroke-width: 0.09;
+  stroke: var(--fg);
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-  vector-effect: none;
 }
 
 .part .label {
-  font-size: 0.34px;
+  font-size: 0.37px;
   fill: var(--fg);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 0.09;
+  stroke-linejoin: round;
+}
+
+.part .label.beside {
+  stroke: var(--bg);
 }
 
 .part .pin {
@@ -425,15 +638,25 @@ svg.map:active {
 
 svg.map .part {
   cursor: pointer;
-  transition: opacity 160ms ease;
+  transition: opacity 180ms ease-out;
+}
+
+svg.map .part .card,
+svg.map .part .label,
+svg.map .part .glyph {
+  transition: fill 180ms ease-out, stroke 180ms ease-out, fill-opacity 180ms ease-out;
+}
+
+svg.map .part:hover .wall {
+  stroke-width: 0.075;
 }
 
 svg.map .part.moving {
-  transition: transform 450ms ease, opacity 160ms ease;
+  transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease-out;
 }
 
 svg.map .part.appear {
-  animation: appear 600ms ease;
+  animation: appear 600ms ease-out;
 }
 
 @keyframes appear {
@@ -442,15 +665,151 @@ svg.map .part.appear {
   }
 }
 
+/* What sits over the sheet: the title and the compass. */
+.map-furniture {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.map-title {
+  position: absolute;
+  top: 0.7rem;
+  right: 1rem;
+}
+
+.cartouche-art {
+  display: block;
+  overflow: visible;
+}
+
+.ribbon {
+  stroke: var(--fg);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+.ribbon.band {
+  fill: var(--surface);
+}
+
+.ribbon.tail {
+  fill: var(--region);
+}
+
+.ribbon.fold {
+  fill: var(--fg);
+}
+
+.ribbon.rule {
+  fill: none;
+  stroke-width: 0.6;
+}
+
+.cartouche-art text {
+  font-family: var(--display);
+  fill: var(--fg);
+}
+
+.cartouche-title {
+  font-size: 22px;
+}
+
+.cartouche-over,
+.cartouche-sub {
+  font-size: 15px;
+  font-style: italic;
+}
+
+.compass {
+  position: absolute;
+  right: 1rem;
+  max-width: calc(100% - 2rem);
+  bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  pointer-events: auto;
+}
+
+.compass button {
+  cursor: pointer;
+  color: var(--fg);
+}
+
+.compass-fit {
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 50%;
+  line-height: 0;
+}
+
+.compass-step {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--fg);
+  border-radius: 50%;
+  background: var(--surface);
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+
+.compass-step:hover {
+  background: var(--region);
+}
+
+.compass-step:active {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.rose {
+  display: block;
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.compass-fit:hover .rose {
+  transform: rotate(22.5deg);
+}
+
+.rose-ring {
+  fill: color-mix(in srgb, var(--surface) 80%, transparent);
+  stroke: var(--fg);
+  stroke-width: 1.4;
+}
+
+.rose-ring.thin {
+  fill: none;
+  stroke-width: 0.7;
+}
+
+.rose-dark {
+  fill: var(--fg);
+  stroke: var(--fg);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.rose-light,
+.rose-hub {
+  fill: var(--surface);
+  stroke: var(--fg);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
 .edits {
-  margin: 1rem 0;
-  border-top: 1px solid var(--region);
+  margin: 1.2rem 0;
+  border-top: 1px solid var(--region-stroke);
   padding-top: 0.6rem;
 }
 
 .edits summary {
   cursor: pointer;
-  font-weight: 600;
+  font-style: italic;
 }
 
 form.edit {
@@ -469,9 +828,9 @@ form.edit textarea,
 form.edit input {
   font: inherit;
   color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--region-stroke);
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border: 1px solid var(--fg);
+  border-radius: 2px;
   padding: 0.3rem 0.45rem;
 }
 
@@ -482,10 +841,14 @@ form.edit button {
 dialog.queue {
   max-width: 40rem;
   width: 90vw;
-  background: var(--surface);
+  background: var(--surface) var(--paper);
   color: var(--fg);
-  border: 1px solid var(--region-stroke);
-  border-radius: 10px;
+  border: 0;
+  box-shadow: var(--sheet-shadow);
+}
+
+dialog.queue::backdrop {
+  background: color-mix(in srgb, var(--fg) 45%, transparent);
 }
 
 .queue-list {
@@ -494,7 +857,7 @@ dialog.queue {
 }
 
 .queue-item {
-  border-top: 1px solid var(--region);
+  border-top: 1px solid var(--region-stroke);
   padding: 0.6rem 0;
   display: flex;
   flex-wrap: wrap;
@@ -510,11 +873,13 @@ dialog.queue {
 .icon-btn.has-items {
   border-color: var(--accent);
   color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 :root.offline .bar::after {
   content: "offline: reconnecting";
   color: var(--muted);
+  font-style: italic;
 }
 
 .study {
@@ -523,24 +888,22 @@ dialog.queue {
   bottom: 1rem;
   z-index: 30;
   width: min(26rem, 92vw);
-  background: var(--surface);
-  border: 2px solid var(--accent);
-  border-radius: 10px;
+  background: var(--surface) var(--paper);
   padding: 0.7rem 0.9rem;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
+  box-shadow: var(--sheet-shadow);
 }
 
 .study textarea {
   width: 100%;
   font: inherit;
   color: var(--fg);
-  background: var(--bg);
-  border: 1px solid var(--region-stroke);
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  border: 1px solid var(--fg);
+  border-radius: 2px;
 }
 
 .study-q {
-  font-weight: 600;
+  font: 400 1.15rem/1.3 var(--display);
 }
 
 .menu {
@@ -559,21 +922,19 @@ dialog.queue {
 .menu-body {
   position: absolute;
   z-index: 20;
-  top: 110%;
+  top: calc(100% + 0.6rem);
   left: 0;
   min-width: 16rem;
   max-height: 70vh;
   overflow: auto;
-  padding: 0.5rem 0.7rem;
-  background: var(--surface);
-  border: 1px solid var(--region-stroke);
-  border-radius: 8px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  padding: 0.55rem 0.8rem;
+  background: var(--surface) var(--paper);
+  box-shadow: var(--sheet-shadow);
 }
 
 .menu-body h3 {
-  font-size: 0.85rem;
-  margin: 0.4rem 0 0.2rem;
+  font: italic 400 1rem/1.3 var(--display);
+  margin: 0.5rem 0 0.2rem;
 }
 
 .check {
@@ -585,14 +946,13 @@ dialog.queue {
   display: inline-block;
   width: 0.9em;
   height: 0.9em;
-  border-radius: 3px;
-  border: 1px solid var(--region-stroke);
+  border-radius: 1px;
+  border: 1px solid var(--fg);
 }
 
 .sym {
   display: inline-block;
   min-width: 1.2em;
-  font-weight: 700;
 }
 
 .layer-legend {
@@ -604,8 +964,8 @@ dialog.queue {
 }
 
 .glossary-menu dt {
-  font-weight: 600;
-  margin-top: 0.5rem;
+  font: 400 1.08rem/1.3 var(--display);
+  margin-top: 0.6rem;
 }
 
 .glossary-menu dd {
@@ -626,17 +986,12 @@ dialog.queue {
   text-align: left;
   background: none;
   border: 0;
-  padding: 0.35rem 0.2rem;
+  padding: 0.35rem 0.3rem;
   cursor: pointer;
-  border-radius: 4px;
 }
 
 .menu-item:hover {
   background: var(--region);
-}
-
-.main {
-  position: relative;
 }
 
 .tour-bar {
@@ -644,16 +999,16 @@ dialog.queue {
   left: 50%;
   bottom: 1rem;
   transform: translateX(-50%);
+  z-index: 4;
   width: min(42rem, 92%);
-  background: var(--surface);
-  border: 1px solid var(--region-stroke);
-  border-radius: 10px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
-  padding: 0.6rem 0.9rem;
+  background: var(--surface) var(--paper);
+  box-shadow: var(--sheet-shadow);
+  padding: 0.6rem 0.95rem;
 }
 
 .tour-bar h3 {
   margin: 0.2rem 0;
+  font: 400 1.25rem/1.25 var(--display);
 }
 
 .tour-bar p {
@@ -672,13 +1027,16 @@ dialog.queue {
   display: none;
 }
 
+/* A layer's colour is a wash laid inside the room's lines. */
 .part.tinted .card {
-  fill: color-mix(in srgb, var(--tint) 30%, var(--surface));
+  fill: color-mix(in srgb, var(--tint) 34%, var(--surface));
+  fill-opacity: 1;
 }
 
-.part.flagged .card {
+.part.flagged .wall,
+.part.flagged.given .card {
   stroke: var(--flag);
-  stroke-width: 0.12;
+  stroke-width: 0.11;
   stroke-dasharray: 0.3 0.12;
 }
 
@@ -687,14 +1045,13 @@ dialog.queue {
 }
 
 .layer-badge text {
-  fill: var(--surface);
+  fill: var(--bg);
   font-size: 0.3px;
-  font-weight: 700;
   text-anchor: middle;
 }
 
 .layer-label {
-  font-size: 0.26px;
+  font-size: 0.28px;
   font-style: italic;
   fill: var(--muted);
 }
@@ -703,34 +1060,78 @@ dialog.queue {
   opacity: 0.3;
 }
 
-.part.env-absent .card {
+.part.env-absent .wall,
+.part.env-absent.given .card {
   stroke-dasharray: 0.15 0.12;
 }
 
-.part.env-only .card {
-  stroke: var(--accent);
-  stroke-width: 0.12;
-}
-
-.part.selected .card {
+.part.env-only .wall,
+.part.env-only.given .card {
   stroke: var(--accent);
   stroke-width: 0.11;
 }
 
-.part.hop-1 .card {
-  stroke-width: 0.07;
+/* The selected room is flooded with ink, its lettering reversed out. */
+.part.selected .card {
+  fill: var(--fg);
+  fill-opacity: 1;
 }
 
-.part.faded {
-  opacity: 0.22;
+.part.selected .wall {
+  stroke-width: 0.08;
 }
 
-.part.hop-2 {
-  opacity: 0.85;
+.part.selected .label {
+  fill: var(--bg);
+  stroke: var(--fg);
 }
 
-.part.hop-3 {
-  opacity: 0.65;
+.part.selected .label.beside {
+  fill: var(--fg);
+  stroke: var(--bg);
+}
+
+.part.selected .glyph {
+  stroke: var(--bg);
+}
+
+.part.selected .pin {
+  fill: var(--bg);
+}
+
+/* A room with rooms inside it keeps its floor clear and thickens its wall. */
+.part.open.selected .card {
+  fill: var(--region);
+  fill-opacity: 0.9;
+}
+
+.part.open.selected .wall {
+  stroke-width: 0.12;
+}
+
+.part.open.selected .label {
+  fill: var(--fg);
+  stroke: var(--surface);
+}
+
+.part.open.selected .glyph {
+  stroke: var(--fg);
+}
+
+.part.given.mark.selected .card {
+  fill: var(--fg);
+}
+
+/* Out of reach: the room fades, its name stays readable. */
+.part.faded .card,
+.part.faded .wall,
+.part.faded .glyph,
+.part.faded .pin {
+  opacity: 0.24;
+}
+
+.part.faded .label {
+  fill: var(--muted);
 }
 
 svg.map.far .label,
@@ -738,34 +1139,93 @@ svg.map.far .edge-label {
   display: none;
 }
 
-.edge line {
+/* Connections: a fine trail, or footprints for the selection's own. */
+.edge .trail {
+  fill: none;
   stroke: var(--edge);
-  stroke-width: 0.06;
+  stroke-width: 0.035;
+  stroke-linecap: round;
 }
 
-.edge.inferred line {
-  stroke-dasharray: 0.18 0.12;
+.edge.inferred .trail {
+  stroke-width: 0.05;
+  stroke-dasharray: 0.01 0.13;
 }
 
-.edge-label {
-  font-size: 0.26px;
-  fill: var(--fg);
-  paint-order: stroke;
-  stroke: var(--bg);
-  stroke-width: 0.08;
-  text-anchor: middle;
+/* With a part selected, the connections that are not its own step back. */
+.edge.other .trail {
+  opacity: 0.4;
+}
+
+.edge.walked .trail {
+  stroke: transparent;
+  stroke-width: 0.055;
+  stroke-dasharray: none;
 }
 
 .arrowhead {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.step {
   fill: var(--edge);
+  animation: step 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0ms);
 }
 
-.legend .edge line {
-  stroke-width: 0.12;
+/* An inferred connection is walked in open footprints. */
+.edge.inferred .step {
+  fill: var(--bg);
+  stroke: var(--edge);
+  stroke-width: 0.017;
 }
 
-.legend .edge.inferred line {
-  stroke-dasharray: 0.2 0.12;
+@keyframes step {
+  from {
+    opacity: 0;
+  }
+}
+
+.edge-label {
+  font-size: 0.3px;
+  font-style: italic;
+  fill: var(--fg);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 0.1;
+  stroke-linejoin: round;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.legend .step {
+  animation: none;
+}
+
+.legend .edge .trail {
+  stroke-width: 0.07;
+}
+
+.legend .edge.inferred .trail {
+  stroke-dasharray: 0.01 0.2;
+  stroke-width: 0.09;
+}
+
+.legend .part .wall {
+  stroke-width: 0.07;
+}
+
+.legend .part .glyph {
+  stroke-width: 1.9;
+}
+
+.legend .hatch path,
+.swatch .tone {
+  stroke-width: 0.04;
 }
 
 /* ── outline ───────────────────────────────────────────────────────────── */
@@ -783,31 +1243,38 @@ svg.map.far .edge-label {
 
 .outline-table th {
   text-align: left;
-  color: var(--muted);
-  font-weight: 600;
-  border-bottom: 1px solid var(--region-stroke);
-  padding: 0.3rem 0.5rem;
+  font: 400 0.8rem/1.3 var(--display);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  border-bottom: 3px double var(--fg);
+  padding: 0.4rem 0.5rem 0.3rem;
   position: sticky;
   top: 0;
   background: var(--bg);
 }
 
 .outline-table td {
-  padding: 0.25rem 0.5rem;
-  border-bottom: 1px solid var(--region);
+  padding: 0.28rem 0.5rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--region-stroke) 35%, transparent);
+  font-variant-numeric: tabular-nums;
 }
 
 .outline-table tr.group td:first-child {
-  font-weight: 600;
+  font: 400 1.08rem/1.3 var(--display);
+}
+
+.outline-table tbody tr:hover {
+  background: var(--region);
 }
 
 .outline-table tr {
   cursor: pointer;
 }
 
-.outline-table tr[aria-selected="true"] {
-  background: var(--region);
-  box-shadow: inset 3px 0 0 var(--accent);
+.outline-table tr[aria-selected="true"],
+.outline-table tr[aria-selected="true"] .muted {
+  background: var(--fg);
+  color: var(--bg);
 }
 
 .twisty {
@@ -851,8 +1318,9 @@ svg.map.far .edge-label {
 }
 
 .city-labels span.district {
-  font-size: 13px;
-  font-weight: 600;
+  font: 400 14px/1.2 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .city-tip,
@@ -861,9 +1329,8 @@ svg.map.far .edge-label {
   left: 0;
   top: 0;
   padding: 0.2rem 0.5rem;
-  border-radius: 6px;
   background: var(--surface);
-  border: 1px solid var(--region-stroke);
+  border: 1px solid var(--fg);
   pointer-events: none;
   font-size: 12px;
 }
@@ -876,6 +1343,29 @@ svg.map.far .edge-label {
 }
 
 /* ── motion and print ──────────────────────────────────────────────────── */
+
+@media (max-width: 760px) {
+  .body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(55vh, 1fr) auto;
+    overflow: auto;
+  }
+  .panel {
+    border-left: 0;
+    border-top: 3px double var(--fg);
+  }
+  .map-title {
+    display: none;
+  }
+  .legend {
+    position: static;
+    max-width: none;
+    max-height: none;
+    box-shadow: none;
+    border-top: 3px double var(--fg);
+    background: none;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -897,6 +1387,15 @@ svg.map.far .edge-label {
   body {
     background: #fff;
     height: auto;
+  }
+  .view:has(> svg.map)::after,
+  .compass {
+    display: none;
+  }
+  .panel,
+  .legend {
+    background: none;
+    box-shadow: none;
   }
   .bar .tabs,
   .bar .search,
@@ -929,7 +1428,9 @@ svg.map.far .edge-label {
     border: 0;
     page-break-before: always;
   }
-  .part.faded {
-    opacity: 0.35;
+  .part.faded .card,
+  .part.faded .wall,
+  .part.faded .glyph {
+    opacity: 0.4;
   }
 }

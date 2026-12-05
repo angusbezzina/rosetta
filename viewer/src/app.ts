@@ -2,7 +2,8 @@
 // deep links through the URL hash, themes. The 3D City is loaded only when
 // it opens, so the Map never needs WebGL.
 import { envSelect, glossaryMenu, layersMenu } from "./controls";
-import { clear, h } from "./dom";
+import { clear, h, s } from "./dom";
+import { hatches } from "./ink";
 import { legend } from "./legend";
 import { MapView } from "./map";
 import { type Bundle, Model } from "./model";
@@ -34,6 +35,8 @@ export interface App {
 /** A mounted view: the Map, the City or the Outline. */
 export interface ViewHandle {
   el: Element;
+  /** What the view lays over itself and keeps still, such as a title. */
+  overlay?: Element;
   update(s: State, prev: State | null): void;
   /** Take a new model in place; without it the view is rebuilt. */
   reload?(model: Model, s: State): void;
@@ -150,6 +153,8 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
   const panel = new Panel(model, store, !!opts.live);
   const announce = h("div", { class: "sr-only", "aria-live": "polite", id: "announce" });
   clear(root);
+  // Hatching patterns, shared by the Map and the legend.
+  root.append(s("svg", { class: "ink-defs", width: 0, height: 0, "aria-hidden": "true" }, s("defs", {}, ...hatches())));
   root.append(h("div", { class: "app" }, header, h("div", { class: "body" }, h("main", { class: "main" }, main, tours.bar), panel.el), h("footer", {}, legend((a) => model.archLabel(a), model.hasBody)), announce));
 
   let current: { view: View; handle: ViewHandle } | null = null;
@@ -178,6 +183,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     } else handle = new MapView(model, store);
     current = { view: st.view, handle };
     main.append(handle.el);
+    if (handle.overlay) main.append(handle.overlay);
   };
 
   const render = (st: State, prev: State | null) => {
@@ -186,8 +192,9 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
       b.tabIndex = v === st.view ? 0 : -1;
     }
     applyTheme(st.theme);
-    themeBtn.textContent = `Theme: ${st.theme}`;
-    themeBtn.setAttribute("aria-label", `Theme: ${st.theme}. Change theme`);
+    const lit = st.theme === "light" ? "Day" : st.theme === "dark" ? "Night" : "Day or night, as the system has it";
+    themeBtn.textContent = st.theme === "auto" ? "Sheet: auto" : `Sheet: ${lit.toLowerCase()}`;
+    themeBtn.setAttribute("aria-label", `Sheet: ${lit}. Change between day and night`);
     if (!prev || prev.view !== st.view) {
       if (opts.remember) safeSet(VIEW_KEY, st.view);
       void show(st).then(() => current?.handle.update(store.get(), null));
