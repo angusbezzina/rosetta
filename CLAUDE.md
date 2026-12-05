@@ -66,6 +66,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ./scripts/gen-types.sh && git diff --exit-code -- schema viewer/src/generated   # schema + TS types in sync
 (cd viewer && npm ci && npm run typecheck && npm test && npm run build && git diff --exit-code -- dist)  # viewer; dist/ is committed
+./scripts/real-robot.sh   # a real robot (UR5), downloaded at a pinned commit; needs the network
 ./scripts/eval-private.sh ~/Development/virgil/.rosetta/truth.toml ~/Development/virgil  # private fixture, local only
 ```
 
