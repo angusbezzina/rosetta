@@ -604,6 +604,23 @@ impl OverlayEdit {
         Ok(true)
     }
 
+    /// Select the product's profiles, unless the file already names some.
+    pub fn ensure_profiles(&mut self, profiles: &[&str]) -> Result<bool, EditError> {
+        let doc = self.doc("atlas.toml")?;
+        let Some(product) = doc.get_mut("product").and_then(Item::as_table_mut) else {
+            return Ok(false);
+        };
+        if product.contains_key("profiles") {
+            return Ok(false);
+        }
+        let mut list = toml_edit::Array::new();
+        for p in profiles {
+            list.push(*p);
+        }
+        product["profiles"] = toml_edit::value(list);
+        Ok(true)
+    }
+
     /// [`OverlayEdit::save`], then load the overlay; if it no longer
     /// validates, put every file back as it was and fail.
     pub fn save_checked(&mut self) -> Result<Vec<PathBuf>, EditError> {

@@ -14,19 +14,11 @@
 //! compares it like any other generated output (`[outputs] atlas`).
 
 use crate::tours;
-use rosetta_ir::{Edge, EdgeKind, Graph, Kind, Node};
+use rosetta_ir::{Edge, Graph, Kind, Node};
 use rosetta_serve::Bundle;
 use rosetta_serve::bundle::{NoteKind, Status};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
-
-const FLOWS: [EdgeKind; 5] = [
-    EdgeKind::Calls,
-    EdgeKind::Publishes,
-    EdgeKind::Consumes,
-    EdgeKind::Reads,
-    EdgeKind::Writes,
-];
 
 fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -91,6 +83,16 @@ fn tree_order<'a>(parts: &[&'a Node]) -> Vec<(&'a Node, usize)> {
     out
 }
 
+/// A part's attributes as one phrase: `mass 2.3 kg; type revolute`.
+fn facts(n: &Node) -> String {
+    n.attrs
+        .iter()
+        .filter(|(k, _)| k.as_str() != "domain_from")
+        .map(|(k, v)| format!("{} {v}", k.replace('_', " ")))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
 struct Doc<'a> {
     b: &'a Bundle,
     shown: BTreeMap<&'a str, &'a Node>,
@@ -115,7 +117,7 @@ impl<'a> Doc<'a> {
             .graph
             .edges
             .iter()
-            .filter(|e| FLOWS.contains(&e.kind))
+            .filter(|e| e.kind.is_flow())
             .filter(|e| {
                 self.shown.contains_key(e.from.as_str()) && self.shown.contains_key(e.to.as_str())
             })
@@ -338,52 +340,69 @@ pub fn markdown(b: &Bundle) -> String {
     if let Some(desc) = &b.product.description {
         let _ = write!(s, "{}\n\n", one_line(desc));
     }
-    s.push_str("This is how the product works, generated from its code, infrastructure and `.rosetta/`. Reasons and terms appear once a person has accepted them.\n\n");
+    // Software has people, third parties and hosting; other subjects are
+    // described by what they are made of.
+    let software = b.profiles.iter().any(|p| p.id == rosetta_profile::DEFAULT);
+    if software {
+        s.push_str("This is how the product works, generated from its code, infrastructure and `.rosetta/`. Reasons and terms appear once a person has accepted them.\n\n");
+    } else {
+        s.push_str("This is how the product is put together, generated from its source files and `.rosetta/`. Reasons and terms appear once a person has accepted them.\n\n");
+    }
 
     // Context.
-    s.push_str("## Context\n\nWho uses it, and the external services it relies on.\n\n");
-    let _ = write!(s, "```mermaid\n{}```\n\n", d.context());
-    let people: Vec<&&Node> = d.shown.values().filter(|n| n.kind == Kind::Actor).collect();
-    if !people.is_empty() {
-        s.push_str("### People\n\n");
-        for n in people {
-            let w = d.why(n.id.as_str());
-            let _ = writeln!(
-                s,
-                "- **{}** (`{}`){}",
-                n.name,
-                n.id,
-                if w.is_empty() {
-                    String::new()
-                } else {
-                    format!(": {w}")
-                }
-            );
+    let context = software
+        || d.shown
+            .values()
+            .any(|n| matches!(n.kind, Kind::Actor | Kind::External));
+    if context {
+        s.push_str("## Context\n\nWho uses it, and the external services it relies on.\n\n");
+        let _ = write!(s, "```mermaid\n{}```\n\n", d.context());
+        let people: Vec<&&Node> = d.shown.values().filter(|n| n.kind == Kind::Actor).collect();
+        if !people.is_empty() {
+            s.push_str("### People\n\n");
+            for n in people {
+                let w = d.why(n.id.as_str());
+                let _ = writeln!(
+                    s,
+                    "- **{}** (`{}`){}",
+                    n.name,
+                    n.id,
+                    if w.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {w}")
+                    }
+                );
+            }
+            s.push('\n');
         }
-        s.push('\n');
-    }
-    let ext: Vec<&&Node> = d
-        .shown
-        .values()
-        .filter(|n| n.kind == Kind::External)
-        .collect();
-    if !ext.is_empty() {
-        s.push_str("### External services\n\n| Service | Category | Why |\n|---|---|---|\n");
-        for n in ext {
-            let _ = writeln!(
-                s,
-                "| {} (`{}`) | {} | {} |",
-                cell(&n.name),
-                n.id,
-                n.attrs.get("category").map(|v| v.as_str()).unwrap_or("–"),
-                cell(&d.why(n.id.as_str()))
-            );
+        let ext: Vec<&&Node> = d
+            .shown
+            .values()
+            .filter(|n| n.kind == Kind::External)
+            .collect();
+        if !ext.is_empty() {
+            s.push_str("### External services\n\n| Service | Category | Why |\n|---|---|---|\n");
+            for n in ext {
+                let _ = writeln!(
+                    s,
+                    "| {} (`{}`) | {} | {} |",
+                    cell(&n.name),
+                    n.id,
+                    n.attrs.get("category").map(|v| v.as_str()).unwrap_or("–"),
+                    cell(&d.why(n.id.as_str()))
+                );
+            }
+            s.push('\n');
         }
-        s.push('\n');
     }
 
     // Containers and hosting.
-    s.push_str("## Containers and hosting\n\nWhat runs, where, and why, by domain.\n\n");
+    if software {
+        s.push_str("## Containers and hosting\n\nWhat runs, where, and why, by domain.\n\n");
+    } else {
+        s.push_str("## Parts\n\nWhat it is made of, and why, by domain.\n\n");
+    }
     let _ = write!(s, "```mermaid\n{}```\n\n", d.containers());
     let mut by: BTreeMap<String, Vec<&Node>> = BTreeMap::new();
     for n in d.shown.values().filter(|n| Doc::internal(n)) {
@@ -407,7 +426,11 @@ pub fn markdown(b: &Bundle) -> String {
         if let Some(o) = info.filter(|x| !x.owners.is_empty()) {
             let _ = write!(s, "Owners: {}.\n\n", o.owners.join(", "));
         }
-        s.push_str("| Part | Kind | Runs on | Why |\n|---|---|---|---|\n");
+        if software {
+            s.push_str("| Part | Kind | Runs on | Why |\n|---|---|---|---|\n");
+        } else {
+            s.push_str("| Part | Kind | Facts | Why |\n|---|---|---|---|\n");
+        }
         for (n, depth) in tree_order(parts) {
             let _ = writeln!(
                 s,
@@ -416,7 +439,11 @@ pub fn markdown(b: &Bundle) -> String {
                 cell(&n.name),
                 n.id,
                 n.kind.as_str().replace('_', " "),
-                cell(&d.hosts(n.id.as_str()).join("; ")),
+                if software {
+                    cell(&d.hosts(n.id.as_str()).join("; "))
+                } else {
+                    cell(&facts(n))
+                },
                 cell(&d.why(n.id.as_str()))
             );
         }

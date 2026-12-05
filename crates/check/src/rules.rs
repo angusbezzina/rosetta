@@ -148,8 +148,12 @@ impl Out {
 /// third-party services alone do not make a map.
 pub fn empty_map(g: &Graph) -> Option<String> {
     use rosetta_ir::Family;
+    // In software, actors, third parties and bare modules are not the
+    // product. Any part of another profile is.
     let own = |n: &&rosetta_ir::Node| {
-        !n.stub && matches!(n.id.family(), Family::Svc | Family::Store | Family::Pkg)
+        !n.stub
+            && (n.kind.profile() != rosetta_profile::DEFAULT
+                || matches!(n.id.family(), Family::Svc | Family::Store | Family::Pkg))
     };
     if g.nodes.iter().any(|n| own(&n)) {
         return None;
@@ -487,7 +491,11 @@ pub fn check(input: &Input) -> Vec<Finding> {
         };
         let s = &l.select;
         if let Some(kind) = s.connection {
-            for e in g.edges.iter().filter(|e| e.kind == kind) {
+            for e in g
+                .edges
+                .iter()
+                .filter(|e| e.kind == kind && s.with.iter().all(|(k, v)| e.attrs.get(k) == Some(v)))
+            {
                 let Some(v) = e.attrs.get(&l.attr) else {
                     continue;
                 };
@@ -500,6 +508,7 @@ pub fn check(input: &Input) -> Vec<Finding> {
         }
         for n in &g.nodes {
             let chosen = s.kind.is_none_or(|k| n.kind == k)
+                && s.with.iter().all(|(k, v)| n.attrs.get(k) == Some(v))
                 && s.domain
                     .as_ref()
                     .is_none_or(|d| n.domain.as_deref() == Some(d.get_ref().as_str()))
@@ -536,13 +545,8 @@ pub fn check(input: &Input) -> Vec<Finding> {
         let from = (b.from.get_ref() != "*").then(|| resolve(b.from.get_ref()));
         let except: BTreeSet<&Id> = b.except.iter().flat_map(|e| resolve(e.get_ref())).collect();
         let kinds: Vec<EdgeKind> = if b.kinds.is_empty() {
-            vec![
-                EdgeKind::Calls,
-                EdgeKind::Publishes,
-                EdgeKind::Consumes,
-                EdgeKind::Reads,
-                EdgeKind::Writes,
-            ]
+            // Every kind that carries requests, data or motion.
+            EdgeKind::all().filter(|k| k.is_flow()).collect()
         } else {
             b.kinds.clone()
         };

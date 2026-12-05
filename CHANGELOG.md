@@ -21,6 +21,14 @@ not read.
   City shows the top level. `[view] depth = 2` opens each software part
   into its code modules (`mod:` parts); the default, 1, is unchanged.
   `atlas.lock` records `inside`.
+- **A second profile: robots.** `profiles = ["robot"]` reads URDF files:
+  the robot, its links and joints as nested parts, the kinematic chain as
+  `carries` and `moves` connections, limits and masses as quantities, and
+  evidence with XML paths (`docs/extractors/urdf.md`). `rosetta init`
+  selects it when a repo has `.urdf` files. `ATLAS.md` describes a
+  non-software product by its parts and their facts.
+- **Limits can filter by attribute:** `select = { kind = "joint", with =
+  { type = "prismatic" } }`.
 - **Typed attributes, on connections too.** `attrs` values are text,
   numbers or booleans, and a connection has `attrs` as a part does. They
   show in the details panel.

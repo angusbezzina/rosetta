@@ -134,7 +134,9 @@
         "runs_on",
         "ships_to",
         "deploys_to",
-        "owned_by"
+        "owned_by",
+        "carries",
+        "moves"
       ]
     },
     "Kind": {
@@ -152,7 +154,11 @@
         "queue",
         "object_storage",
         "external",
-        "package"
+        "package",
+        "robot",
+        "link",
+        "joint",
+        "sensor"
       ]
     },
     "LayoutPin": {
@@ -377,6 +383,14 @@
             }
           ],
           "default": null
+        },
+        "with": {
+          "description": "Only those whose attributes have exactly these values, such as\n`{ type = \"prismatic\" }`.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Value"
+          },
+          "default": {}
         }
       },
       "additionalProperties": false

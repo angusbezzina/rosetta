@@ -15,6 +15,7 @@ pub mod platform;
 pub mod products;
 pub mod pulumi;
 pub mod terraform;
+pub mod urdf;
 
 use crate::Extractor;
 
@@ -25,6 +26,9 @@ pub fn for_profiles(profiles: &[String]) -> Vec<Box<dyn Extractor>> {
     let mut out: Vec<Box<dyn Extractor>> = Vec::new();
     if profiles.iter().any(|p| p == "software") {
         out.extend(software());
+    }
+    if profiles.iter().any(|p| p == "robot") {
+        out.push(Box::new(urdf::Urdf));
     }
     out
 }
@@ -93,6 +97,18 @@ mod tests {
         .unwrap();
         assert_eq!(profiles_of(tmp.path()), ["software"], "empty means default");
         assert!(for_profiles(&["nothing".into()]).is_empty());
-        assert_eq!(for_profiles(&["software".into()]).len(), all().len());
+        let names = |p: &str| -> Vec<&'static str> {
+            for_profiles(&[p.to_string()])
+                .iter()
+                .map(|e| e.name())
+                .collect()
+        };
+        assert!(names("software").contains(&"terraform"));
+        assert!(
+            !names("software").contains(&"urdf"),
+            "a profile brings only its own"
+        );
+        assert_eq!(names("robot"), ["urdf"]);
+        assert_eq!(all().len(), names("software").len() + names("robot").len());
     }
 }

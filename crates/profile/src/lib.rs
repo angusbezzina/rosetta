@@ -148,7 +148,10 @@ pub struct Profile {
 }
 
 /// The built-in profiles' sources, in registry order.
-const SOURCES: &[(&str, &str)] = &[("software", include_str!("../data/software.toml"))];
+const SOURCES: &[(&str, &str)] = &[
+    ("software", include_str!("../data/software.toml")),
+    ("robot", include_str!("../data/robot.toml")),
+];
 
 /// The profile every repo has unless its `atlas.toml` says otherwise.
 pub const DEFAULT: &str = "software";

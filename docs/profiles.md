@@ -14,7 +14,14 @@ name = "Acme"
 profiles = ["software"]   # the default when left out
 ```
 
-Only the selected profiles' extractors run. `rosetta check` reports a part
+Built in:
+
+| Profile | Reads | Parts | Connections |
+|---|---|---|---|
+| `software` | code, infrastructure, CI and platform config | 12 kinds, from actor to package | calls, reads, writes, runs_on, ships_to and more |
+| `robot` | URDF files (`docs/extractors/urdf.md`) | robot, link, joint, sensor | carries, moves |
+
+A product may select several. Only the selected profiles' extractors run. `rosetta check` reports a part
 whose kind belongs to a profile the product does not select (rule
 `schema`), and an unknown profile name is an error in `atlas.toml`.
 
@@ -62,5 +69,6 @@ themes, so a profile cannot bring its own.
 2. Add its extractors and register them in `for_profiles`.
 3. Regenerate schemas and types: `./scripts/gen-types.sh`.
 
-Not yet per profile (later E15 tasks): projections, linker rules, check
-rules and the glossary's generic-word list.
+Not yet per profile: projections, linker rules, check rules, glyphs and
+the glossary's generic-word list. The robot profile is drawn with the
+software glyphs for its archetypes.

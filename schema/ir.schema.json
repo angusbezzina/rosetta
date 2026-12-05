@@ -132,7 +132,9 @@
         "runs_on",
         "ships_to",
         "deploys_to",
-        "owned_by"
+        "owned_by",
+        "carries",
+        "moves"
       ]
     },
     "Evidence": {
@@ -229,7 +231,11 @@
         "queue",
         "object_storage",
         "external",
-        "package"
+        "package",
+        "robot",
+        "link",
+        "joint",
+        "sensor"
       ]
     },
     "Node": {

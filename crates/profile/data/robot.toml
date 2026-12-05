@@ -1,0 +1,72 @@
+# The robot profile: a robot read from a URDF file.
+# Order matters: kinds, connections and families sort in the order given.
+id = "robot"
+name = "Robot"
+
+# ── ID families ────────────────────────────────────────────────────────────
+[[family]]
+id = "robot"
+
+[[family]]
+id = "link"
+segments = true
+
+[[family]]
+id = "joint"
+segments = true
+
+[[family]]
+id = "sensor"
+segments = true
+
+# ── Part kinds ─────────────────────────────────────────────────────────────
+# The whole robot: the root every link and joint is inside.
+[[kind]]
+id = "robot"
+family = "robot"
+archetype = "compute"
+label = "Robot"
+height = 2.0
+
+# A rigid body.
+[[kind]]
+id = "link"
+family = "link"
+archetype = "store"
+label = "Link"
+height = 1.4
+
+# What joins two links and says how one moves against the other. A joint
+# is a part, not a connection, so a reason, a tour step or a glossary term
+# can point at it.
+[[kind]]
+id = "joint"
+family = "joint"
+archetype = "function"
+label = "Joint"
+height = 0.9
+
+[[kind]]
+id = "sensor"
+family = "sensor"
+archetype = "interface"
+label = "Sensor"
+height = 0.8
+
+# ── What each archetype is called in this profile's legend ─────────────────
+[legend]
+compute = "Robot"
+store = "Link"
+function = "Joint"
+interface = "Sensor"
+
+# ── Connection kinds ───────────────────────────────────────────────────────
+# A link carries the joint mounted on it; the joint moves the next link.
+# Following both from the base gives the kinematic chain.
+[[connection]]
+id = "carries"
+flow = true
+
+[[connection]]
+id = "moves"
+flow = true

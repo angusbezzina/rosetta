@@ -4,7 +4,17 @@
  * How two parts relate: a connection kind one of the product's profiles declares, such as `calls` or `reads` in the software profile.
  */
 export type EdgeKind =
-  "calls" | "publishes" | "consumes" | "reads" | "writes" | "runs_on" | "ships_to" | "deploys_to" | "owned_by";
+  | "calls"
+  | "publishes"
+  | "consumes"
+  | "reads"
+  | "writes"
+  | "runs_on"
+  | "ships_to"
+  | "deploys_to"
+  | "owned_by"
+  | "carries"
+  | "moves";
 export type Severity = "error" | "warn" | "off";
 /**
  * An attribute value: text, a number or true/false. Text such as `28 N·m` is read as a quantity.
@@ -33,7 +43,11 @@ export type Kind =
   | "queue"
   | "object_storage"
   | "external"
-  | "package";
+  | "package"
+  | "robot"
+  | "link"
+  | "joint"
+  | "sensor";
 /**
  * A skin-neutral shape class. Skins decide how each one looks.
  */

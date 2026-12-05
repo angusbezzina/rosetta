@@ -22,14 +22,6 @@ use rosetta_ir::{Edge, EdgeKind, Kind, Node};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-const FLOWS: [EdgeKind; 5] = [
-    EdgeKind::Calls,
-    EdgeKind::Publishes,
-    EdgeKind::Consumes,
-    EdgeKind::Reads,
-    EdgeKind::Writes,
-];
-
 /// A question.
 #[derive(Debug, Clone)]
 pub enum Ask {
@@ -290,11 +282,9 @@ impl<'a> Atlas<'a> {
                 continue;
             }
             let edges: Vec<&Edge> = if down {
-                self.out(&cur).filter(|e| FLOWS.contains(&e.kind)).collect()
+                self.out(&cur).filter(|e| e.kind.is_flow()).collect()
             } else {
-                self.into(&cur)
-                    .filter(|e| FLOWS.contains(&e.kind))
-                    .collect()
+                self.into(&cur).filter(|e| e.kind.is_flow()).collect()
             };
             for e in edges {
                 let next = if down {
@@ -343,8 +333,8 @@ impl<'a> Atlas<'a> {
                     "description": n.description, "owners": owners, "owners_from": from,
                     "runs_on": self.hosts(n.id.as_str()),
                     "reasons": self.notes(n.id.as_str(), None),
-                    "calls": self.out(n.id.as_str()).filter(|e| FLOWS.contains(&e.kind)).filter_map(|e| self.nodes.get(e.to.as_str()).map(|o| edge_json(e, o))).collect::<Vec<_>>(),
-                    "called_by": self.into(n.id.as_str()).filter(|e| FLOWS.contains(&e.kind)).filter_map(|e| self.nodes.get(e.from.as_str()).map(|o| edge_json(e, o))).collect::<Vec<_>>(),
+                    "calls": self.out(n.id.as_str()).filter(|e| e.kind.is_flow()).filter_map(|e| self.nodes.get(e.to.as_str()).map(|o| edge_json(e, o))).collect::<Vec<_>>(),
+                    "called_by": self.into(n.id.as_str()).filter(|e| e.kind.is_flow()).filter_map(|e| self.nodes.get(e.from.as_str()).map(|o| edge_json(e, o))).collect::<Vec<_>>(),
                     "vocabulary": terms,
                     "evidence": self.evidence(n),
                 }))
@@ -382,12 +372,12 @@ impl<'a> Atlas<'a> {
                 let callers = matches!(ask, Ask::Callers(_));
                 let list: Vec<Value> = if callers {
                     self.into(n.id.as_str())
-                        .filter(|e| FLOWS.contains(&e.kind))
+                        .filter(|e| e.kind.is_flow())
                         .filter_map(|e| self.nodes.get(e.from.as_str()).map(|o| edge_json(e, o)))
                         .collect()
                 } else {
                     self.out(n.id.as_str())
-                        .filter(|e| FLOWS.contains(&e.kind))
+                        .filter(|e| e.kind.is_flow())
                         .filter_map(|e| self.nodes.get(e.to.as_str()).map(|o| edge_json(e, o)))
                         .collect()
                 };

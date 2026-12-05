@@ -21,7 +21,10 @@ test("ATLAS.md diagrams parse for every fixture", async () => {
   for (const f of files) {
     const md = readFileSync(new URL(f, dir), "utf8");
     const blocks = [...md.matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => m[1]);
-    assert.ok(blocks.length >= 2, `${f} has its context and container diagrams`);
+    // Software has a context diagram and a containers diagram; a product
+    // with no people or third parties has the diagram of its parts.
+    const software = md.includes("## Containers and hosting");
+    assert.ok(blocks.length >= (software ? 2 : 1), `${f} has its diagrams`);
     for (const b of blocks) {
       try {
         await mermaid.parse(b);

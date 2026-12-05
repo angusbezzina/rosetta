@@ -49,6 +49,17 @@ function palette(): Palette {
     allowed: "#1a7f37",
     denied: "#cf222e",
     wall: cssVar("--arch-external"),
+    arch: {
+      interface: kind("interface"),
+      compute: kind("compute"),
+      function: kind("function"),
+      stream: kind("stream"),
+      store: kind("store"),
+      blob: kind("blob"),
+      library: kind("library"),
+      external: kind("external"),
+      gate: kind("gate"),
+    },
     kind: {
       actor: kind("gate"),
       entry: kind("gate"),

@@ -1,0 +1,168 @@
+<?xml version="1.0"?>
+<!-- Heron: a small six-axis arm with a two-finger gripper and a wrist camera.
+     Written for Rosetta's tests; it describes no real product. CC0. -->
+<robot name="heron">
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.09" length="0.10"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="4.0"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <link name="shoulder_link">
+    <visual>
+      <origin xyz="0 0 0.08" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.07" length="0.16"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="3.7"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <link name="upper_arm_link">
+    <visual>
+      <origin xyz="0 0 0.21" rpy="0 0 0"/>
+      <geometry><box size="0.09 0.09 0.42"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="8.4"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <link name="forearm_link">
+    <visual>
+      <origin xyz="0 0 0.19" rpy="0 0 0"/>
+      <geometry><box size="0.07 0.07 0.38"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="2.3"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <link name="wrist_link">
+    <visual>
+      <origin xyz="0 0 0.06" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.045" length="0.12"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="1.2"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <link name="flange">
+    <visual>
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.04" length="0.02"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="0.2"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <link name="gripper_base">
+    <visual>
+      <origin xyz="0 0 0.025" rpy="0 0 0"/>
+      <geometry><box size="0.10 0.06 0.05"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="0.6"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <link name="finger_left">
+    <visual>
+      <origin xyz="0 0 0.04" rpy="0 0 0"/>
+      <geometry><box size="0.012 0.03 0.08"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="0.05"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <link name="finger_right">
+    <visual>
+      <origin xyz="0 0 0.04" rpy="0 0 0"/>
+      <geometry><box size="0.012 0.03 0.08"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="0.05"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.03 0.08 0.03"/></geometry>
+    </visual>
+    <inertial>
+      <mass value="0.09"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+  </link>
+  <joint name="shoulder_pan" type="revolute">
+    <parent link="base_link"/>
+    <child link="shoulder_link"/>
+    <origin xyz="0 0 0.10" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.1416" upper="3.1416" effort="150" velocity="3.14"/>
+  </joint>
+  <joint name="shoulder_lift" type="revolute">
+    <parent link="shoulder_link"/>
+    <child link="upper_arm_link"/>
+    <origin xyz="0 0.08 0.08" rpy="0 1.5708 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.3562" upper="2.3562" effort="150" velocity="3.14"/>
+  </joint>
+  <joint name="elbow" type="revolute">
+    <parent link="upper_arm_link"/>
+    <child link="forearm_link"/>
+    <origin xyz="0 -0.01 0.42" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.7925" upper="2.7925" effort="80" velocity="3.14"/>
+  </joint>
+  <joint name="wrist_roll" type="continuous">
+    <parent link="forearm_link"/>
+    <child link="wrist_link"/>
+    <origin xyz="0 0 0.38" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="28" velocity="6.28"/>
+  </joint>
+  <joint name="flange_mount" type="fixed">
+    <parent link="wrist_link"/>
+    <child link="flange"/>
+    <origin xyz="0 0 0.12" rpy="0 0 0"/>
+  </joint>
+  <joint name="gripper_mount" type="fixed">
+    <parent link="flange"/>
+    <child link="gripper_base"/>
+    <origin xyz="0 0 0.02" rpy="0 0 0"/>
+  </joint>
+  <joint name="finger_left_slide" type="prismatic">
+    <parent link="gripper_base"/>
+    <child link="finger_left"/>
+    <origin xyz="0.03 0 0.05" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="0" upper="0.035" effort="40" velocity="0.1"/>
+  </joint>
+  <joint name="finger_right_slide" type="prismatic">
+    <parent link="gripper_base"/>
+    <child link="finger_right"/>
+    <origin xyz="-0.03 0 0.05" rpy="0 0 0"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="0" upper="0.035" effort="40" velocity="0.1"/>
+    <mimic joint="finger_left_slide" multiplier="1"/>
+  </joint>
+  <joint name="camera_mount" type="fixed">
+    <parent link="wrist_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.06 0 0.09" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="camera_link">
+    <sensor name="wrist_camera" type="camera">
+      <update_rate>30</update_rate>
+    </sensor>
+  </gazebo>
+</robot>

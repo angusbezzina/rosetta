@@ -86,7 +86,11 @@
         "queue",
         "object_storage",
         "external",
-        "package"
+        "package",
+        "robot",
+        "link",
+        "joint",
+        "sensor"
       ]
     },
     "Layout": {

@@ -68,6 +68,7 @@ hold; with none, it applies to every part.
 | `domain` | parts in this domain |
 | `ids` | these parts only |
 | `connection` | connections of this kind, instead of parts |
+| `with` | only those whose attributes have exactly these values: `with = { type = "prismatic" }` |
 
 A selected part or connection without the attribute is skipped. One whose
 value is not a quantity, or measures something else than the bound, is a
