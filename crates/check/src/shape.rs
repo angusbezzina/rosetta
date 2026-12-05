@@ -134,6 +134,11 @@ struct LockFile {
     edges: BTreeMap<String, EdgeShape>,
     #[serde(default)]
     variants: BTreeMap<String, EnvShape>,
+    /// What `variants` was called before schema v3 of the graph. Still
+    /// read, so the first PR after an upgrade can be judged against its
+    /// base.
+    #[serde(default)]
+    environments: Option<BTreeMap<String, EnvShape>>,
 }
 
 const HEADER: &str = "\
@@ -270,12 +275,15 @@ impl Shape {
             })?;
             edges.insert(key, v);
         }
+        // The digest of a lock from before the rename covers the old
+        // heading, so it cannot be recomputed here.
+        let legacy = f.environments.is_some();
         let s = Shape {
             parts: f.parts,
             edges,
-            variants: f.variants,
+            variants: f.environments.unwrap_or(f.variants),
         };
-        if s.digest() != f.digest {
+        if !legacy && s.digest() != f.digest {
             return Err(Diagnostic::file(
                 path,
                 "digest does not match the content (edited by hand?); run `rosetta atlas build`",
@@ -381,6 +389,15 @@ mod tests {
         assert_eq!(back, s);
         assert_eq!(back.to_lock(), text);
         assert_eq!(back.resolve("svc:old-api"), Some("svc:api"));
+    }
+
+    #[test]
+    fn reads_a_lock_from_before_variants() {
+        let s = Shape::of(&sample());
+        let old = s.to_lock().replace("[variants]", "[environments]");
+        assert!(old.contains("[environments]"), "the sample has variants");
+        let back = Shape::from_lock(Path::new("atlas.lock"), &old).unwrap();
+        assert_eq!(back, s);
     }
 
     #[test]
