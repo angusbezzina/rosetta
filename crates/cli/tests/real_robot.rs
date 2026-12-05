@@ -107,6 +107,16 @@ fn the_body_matches_the_ur5s_published_dimensions() {
     assert_eq!(at("link:ur5/wrist-1-link"), [817, 16, 89]);
     assert_eq!(at("link:ur5/tool0"), [817, 191, -5]);
     assert_eq!(l.parts.len(), g.nodes.len());
+    // Its links are meshes, so each is a bone to the joint it carries: the
+    // upper arm runs from the shoulder to the elbow.
+    let upper = l.part(&id("link:ur5/upper-arm-link")).unwrap();
+    assert_eq!(upper.pose.as_ref().unwrap().at, [0, 136, 89]);
+    assert_eq!(upper.bones, [[425, 16, 89]]);
+    assert_eq!((upper.rect.x, upper.rect.w, upper.rect.h), (0, 425, 40));
+    let forearm = l.part(&id("link:ur5/forearm-link")).unwrap();
+    assert_eq!(forearm.bones, [[817, 16, 89]]);
+    let boned = l.parts.iter().filter(|p| !p.bones.is_empty()).count();
+    assert_eq!(boned, 7, "the seven links of the arm, base to wrist");
     // Turning the shoulder a quarter swings the flange round the base axis.
     let mut o = Options::default();
     o.pose.insert(

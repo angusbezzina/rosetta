@@ -143,7 +143,7 @@ export class MapView {
     this.byId = new Map(this.layout.parts.map((p) => [p.id, p]));
     // In a given layout parts overlap as the real things do: the largest go underneath.
     const given = !!this.layout.unit;
-    const order = (a: Placed, b: Placed) => depth(a) - depth(b) || (given ? b.rect.w * b.rect.h - a.rect.w * a.rect.h : 0);
+    const order = (a: Placed, b: Placed) => depth(a) - depth(b) || (given ? Number(a.kind === "joint") - Number(b.kind === "joint") || b.rect.w * b.rect.h - a.rect.w * a.rect.h : 0);
     for (const p of [...this.layout.parts].sort(order)) {
       if (this.model.hidden.has(p.id)) continue;
       const card = given ? this.outline(p) : this.card(p);
@@ -173,12 +173,14 @@ export class MapView {
     const { x, y, w, h } = p.rect;
     const root = p.slot !== "inside";
     const mark = p.archetype === "function";
+    // A bone is a schematic: a bar between a part's joints, not its outline.
+    const bone = (p.bones?.length ?? 0) > 0;
     const g = s("g", {
-      class: `part given arch-${p.archetype}${root ? " root" : ""}${mark ? " mark" : ""}`,
+      class: `part given arch-${p.archetype}${root ? " root" : ""}${mark ? " mark" : ""}${bone ? " bone" : ""}`,
       "data-id": p.id,
       id: `part-${cssId(p.id)}`,
       role: "img",
-      "aria-label": `${name}, ${this.model.archLabel(p.archetype).toLowerCase()}`,
+      "aria-label": `${name}, ${this.model.archLabel(p.archetype).toLowerCase()}${bone ? "; drawn as a bar between its joints" : ""}`,
     });
     g.append(s("title", {}, `${name} (${p.id})`));
     if (mark) {
@@ -315,7 +317,7 @@ export class MapView {
       g.classList.toggle("env-absent", env === "absent");
       g.classList.toggle("env-only", env === "only");
       const n = this.model.node(id);
-      const extra = [m?.title, env !== "neutral" && stage ? ENV_TEXT[env](stage) : ""].filter(Boolean).join("; ");
+      const extra = [g.classList.contains("bone") ? "drawn as a bar between its joints" : "", m?.title, env !== "neutral" && stage ? ENV_TEXT[env](stage) : ""].filter(Boolean).join("; ");
       g.setAttribute("aria-label", `${n?.name ?? id}, ${this.model.archLabel(p.archetype).toLowerCase()}${extra ? `; ${extra}` : ""}`);
       g.querySelector("title")!.textContent = `${n?.name ?? id} (${id})${extra ? `\n${extra}` : ""}`;
     }

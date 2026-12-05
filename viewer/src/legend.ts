@@ -4,7 +4,7 @@ import { h, s } from "./dom";
 import type { Archetype } from "./generated/bundle";
 import { ARCHETYPES, ARCH_LABEL, GLYPH } from "./palette";
 
-export function legend(label: (a: Archetype) => string = (a) => ARCH_LABEL[a]): HTMLElement {
+export function legend(label: (a: Archetype) => string = (a) => ARCH_LABEL[a], body = false): HTMLElement {
   const items = h("ul", { class: "legend-list" });
   for (const a of ARCHETYPES) {
     items.append(
@@ -43,11 +43,24 @@ export function legend(label: (a: Archetype) => string = (a) => ARCH_LABEL[a]): 
     h("li", {}, "Translucent walls are boundaries; a green post is an allowed crossing, a red one a crossing the boundary forbids."),
     h("li", {}, "Far away, a district is one block; closer, plain blocks; close up, buildings and names."),
   );
+  // A product with a body: what the real-shape drawings mean.
+  const real = body
+    ? [
+        h("h3", {}, "In its real shape"),
+        h(
+          "ul",
+          { class: "legend-list" },
+          h("li", {}, swatch(s("g", { class: "part given arch-store" }, s("rect", { class: "card", x: 0.05, y: 0.25, width: 0.9, height: 0.5 }))), "Solid edge: the part's true outline, to scale"),
+          h("li", {}, swatch(s("g", { class: "part given bone arch-store" }, s("rect", { class: "card", x: 0.05, y: 0.25, width: 0.9, height: 0.5 }))), "Dashed edge: a bar between the part's joints, where its shape is a mesh or missing"),
+          h("li", {}, swatch(s("g", { class: "part given mark arch-function" }, s("circle", { class: "card", cx: 0.5, cy: 0.5, r: 0.28 }))), "Circle: a joint"),
+        ),
+      ]
+    : [];
   return h(
     "details",
     { class: "legend" },
     h("summary", {}, "Legend"),
-    h("div", { class: "legend-body" }, h("h3", {}, "Parts"), items, h("h3", {}, "Connections and focus"), lines, h("h3", {}, "Reasons"), badges, h("h3", {}, "In the City"), city, h("p", { class: "muted small" }, "External services line the right edge by category; actors and entry points the left.")),
+    h("div", { class: "legend-body" }, h("h3", {}, "Parts"), items, h("h3", {}, "Connections and focus"), lines, h("h3", {}, "Reasons"), badges, ...real, h("h3", {}, "In the City"), city, h("p", { class: "muted small" }, "External services line the right edge by category; actors and entry points the left.")),
   );
 }
 

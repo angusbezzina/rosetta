@@ -197,6 +197,30 @@ fn side_outline(frame: &Frame, half: V3) -> Vec<[i32; 2]> {
     hull(pts)
 }
 
+/// The outline, seen from the side, of bars of half-width `r` from `from`
+/// to each of `to`: the convex hull of the bars' corners. A bar running
+/// straight at the reader is a square.
+fn bone_outline(from: V3, to: &[V3], r: f64) -> Vec<[i32; 2]> {
+    let mut pts: Vec<[i32; 2]> = Vec::new();
+    for b in to {
+        let (ax, ay, bx, by) = (from[0], -from[2], b[0], -b[2]);
+        let len = (bx - ax).hypot(by - ay);
+        if len < 1e-6 {
+            for (sx, sy) in [(-r, -r), (r, -r), (r, r), (-r, r)] {
+                pts.push([mm(ax + sx), mm(ay + sy)]);
+            }
+            continue;
+        }
+        // Across the bar, in the plane drawn.
+        let (nx, ny) = (-(by - ay) / len * r, (bx - ax) / len * r);
+        for (x, y) in [(ax, ay), (bx, by)] {
+            pts.push([mm(x + nx), mm(y + ny)]);
+            pts.push([mm(x - nx), mm(y - ny)]);
+        }
+    }
+    hull(pts)
+}
+
 /// Convex hull (monotone chain), starting from the lowest x then y.
 fn hull(mut pts: Vec<[i32; 2]>) -> Vec<[i32; 2]> {
     pts.sort();
@@ -337,7 +361,41 @@ pub(crate) fn body(graph: &Graph, options: &Options) -> Layout {
                 ),
                 None => (frame, [MARK / 2.0; 3]),
             };
-            let outline = side_outline(&drawn, half);
+            // A link with no shape to draw (none, or a mesh, which is never
+            // opened) is a bone: a bar to each joint it carries.
+            let drawable = n.shape.as_ref().is_some_and(|s| s.half_extent().is_some());
+            let reach: Vec<V3> = if drawable {
+                Vec::new()
+            } else {
+                let ends: Vec<V3> = carries
+                    .get(&n.id)
+                    .map_or(&[][..], Vec::as_slice)
+                    .iter()
+                    .filter_map(|e| frames.get(&e.to))
+                    .map(|f| f.at)
+                    .filter(|at| {
+                        (0..3)
+                            .map(|i| (at[i] - frame.at[i]).powi(2))
+                            .sum::<f64>()
+                            .sqrt()
+                            >= 0.001
+                    })
+                    .collect();
+                ends
+            };
+            let outline = if reach.is_empty() {
+                side_outline(&drawn, half)
+            } else {
+                bone_outline(frame.at, &reach, MARK / 2.0)
+            };
+            // In whole units and sorted, so the order never hangs on a
+            // rounding error.
+            let mut bones: Vec<[i32; 3]> = reach
+                .iter()
+                .map(|p| [mm(p[0]), mm(p[1]), mm(p[2])])
+                .collect();
+            bones.sort();
+            bones.dedup();
             parts.push(Placed {
                 id: n.id.clone(),
                 kind: n.kind,
@@ -346,6 +404,7 @@ pub(crate) fn body(graph: &Graph, options: &Options) -> Layout {
                 region: n.parent.as_ref().unwrap_or(&robot.id).to_string(),
                 rect: bounds(&outline),
                 outline,
+                bones,
                 pinned: false,
                 pose: Some(Pose {
                     at: [mm(frame.at[0]), mm(frame.at[1]), mm(frame.at[2])],
@@ -374,6 +433,7 @@ pub(crate) fn body(graph: &Graph, options: &Options) -> Layout {
             region: String::new(),
             rect,
             outline: Vec::new(),
+            bones: Vec::new(),
             pinned: false,
             pose: Some(Pose {
                 at: [mm(base.at[0]), 0, 0],

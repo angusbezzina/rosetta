@@ -28,7 +28,8 @@ last view chosen is remembered.
 
 A product with a body (a robot) has a fourth view, the **3D Model**
 (key `d`): each part drawn as the shape its source gives (box, cylinder,
-sphere; a part with no shape, or a mesh, is a small mark), where the given
+sphere; a part with no shape, or a mesh, is a see-through bar between
+its joints), where the given
 layout puts it (`docs/layout.md`). Drag to orbit, scroll to zoom, click a
 part for its details, `F` to fit. The **Pose** menu redraws it in a named
 pose. It draws the file's numbers; it does not simulate, and it does not

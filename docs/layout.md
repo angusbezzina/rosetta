@@ -169,7 +169,12 @@ so the Map, picking and exported images work unchanged. The root is the
 frame around its parts; everything else has slot `inside`. Each part also
 has an `outline`: the convex polygon of its shape in that plane, so a
 tilted link is drawn tilted and `rect` is only its bounding box. A part with no
-shape, or a mesh (which Rosetta never opens), is a 40 mm mark. The bundle
+shape, or a mesh (which Rosetta never opens), is drawn as a **bone**: a
+40 mm bar from its own origin to each joint it carries, listed in `bones`.
+A bone shows where the part reaches, from the file's joint origins; it is
+a schematic, not the part's outline, so it has a dashed edge on the Map
+and in exported images, is see-through in the 3D Model, and the panel says
+so. With no joint to reach to, such a part is a 40 mm mark. The bundle
 carries the layout as `layouts.body`, and one more per named pose in
 `layouts.poses` (by variant ID); both are absent when no selected profile
 gives positions.

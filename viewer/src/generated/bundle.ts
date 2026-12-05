@@ -490,6 +490,13 @@ export interface Rect {
  */
 export interface Placed {
   archetype: Archetype;
+  /**
+   * In a given layout, for a part whose source gives no shape Rosetta
+   * can draw (none, or a mesh): the points its bone runs to from
+   * `pose.at`, in the layout's unit. A bone is a bar between the part's
+   * joints: a schematic of where it reaches, not its outline.
+   */
+  bones?: [number, number, number][];
   id: Id;
   kind: Kind;
   /**

@@ -164,6 +164,12 @@ pub struct Placed {
     /// as a convex polygon. `rect` is its bounding rectangle.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outline: Vec<[i32; 2]>,
+    /// In a given layout, for a part whose source gives no shape Rosetta
+    /// can draw (none, or a mesh): the points its bone runs to from
+    /// `pose.at`, in the layout's unit. A bone is a bar between the part's
+    /// joints: a schematic of where it reaches, not its outline.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bones: Vec<[i32; 3]>,
 }
 
 /// A position and a rotation in a given layout.
@@ -328,6 +334,7 @@ impl Entry<'_> {
             pinned,
             pose: None,
             outline: Vec::new(),
+            bones: Vec::new(),
         }
     }
 }

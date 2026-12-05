@@ -3,6 +3,7 @@
 // the City, so nothing here is in the Map's bundle.
 import CameraControls from "camera-controls";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { ViewHandle } from "../app";
 import { h } from "../dom";
 import type { Model } from "../model";
@@ -25,6 +26,26 @@ function geometry(s: Solid): THREE.BufferGeometry {
   if (s.form === "sphere") return new THREE.SphereGeometry(s.size[0] / 2, 32, 16);
   if (s.form === "mark" && s.kind === "joint") return new THREE.SphereGeometry(s.size[0] / 2, 16, 8);
   return new THREE.BoxGeometry(...s.size);
+}
+
+/** A bone's bars, in the body's own axes: one from the part's origin to each point. */
+function bars(s: Solid): THREE.BufferGeometry {
+  const r = s.size[0] / 2;
+  const from = new THREE.Vector3(...s.at);
+  const up = new THREE.Vector3(0, 1, 0);
+  const parts: THREE.BufferGeometry[] = [new THREE.SphereGeometry(r, 16, 8).translate(from.x, from.y, from.z)];
+  for (const p of s.to ?? []) {
+    const to = new THREE.Vector3(...p);
+    const along = to.clone().sub(from);
+    const len = along.length();
+    const bar = new THREE.CylinderGeometry(r, r, len, 16);
+    bar.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, along.normalize()));
+    const mid = from.clone().add(to).multiplyScalar(0.5);
+    parts.push(bar.translate(mid.x, mid.y, mid.z), new THREE.SphereGeometry(r, 16, 8).translate(to.x, to.y, to.z));
+  }
+  const merged = mergeGeometries(parts);
+  for (const g of parts) g.dispose();
+  return merged;
 }
 
 export class BodyView implements ViewHandle {
@@ -113,6 +134,15 @@ export class BodyView implements ViewHandle {
       const arch = new THREE.Color(cssVar(`--arch-${s.archetype}`));
       // Links are the body; joints and sensors are marks in their colour.
       const color = s.form === "mark" ? arch : surface.clone().lerp(arch, 0.35);
+      if (s.form === "bone") {
+        // A schematic, so it is see-through; it is already in the body's axes.
+        const bone = new THREE.Mesh(bars(s), new THREE.MeshStandardMaterial({ color: surface.clone().lerp(arch, 0.35), roughness: 0.7, transparent: true, opacity: 0.55 }));
+        bone.userData.id = s.id;
+        this.world.add(bone);
+        this.meshes.set(s.id, bone);
+        low = Math.min(low, s.at[2] - s.size[0] / 2, ...(s.to ?? []).map((p) => p[2] - s.size[0] / 2));
+        continue;
+      }
       const mesh = new THREE.Mesh(geometry(s), new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.05 }));
       mesh.position.set(...s.offset);
       mesh.rotation.set(s.rpy[0], s.rpy[1], s.rpy[2], "ZYX");

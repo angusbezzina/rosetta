@@ -372,6 +372,10 @@ svg.map:active {
   stroke-width: 0.04;
 }
 
+.part.given.bone .card {
+  stroke-dasharray: 0.25 0.18;
+}
+
 .part.given.mark .card {
   stroke-width: 0.08;
 }

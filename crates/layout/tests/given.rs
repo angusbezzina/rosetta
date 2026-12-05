@@ -184,3 +184,77 @@ fn each_named_pose_has_a_layout_and_a_tilted_link_a_tilted_outline() {
         .graph;
     assert!(poses(&sw, &o).is_empty());
 }
+
+#[test]
+fn a_link_with_a_mesh_or_no_shape_is_a_bone_to_the_joints_it_carries() {
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(tmp.path().join(".rosetta")).unwrap();
+    std::fs::write(
+        tmp.path().join(".rosetta/atlas.toml"),
+        "schema = 1\n\n[product]\nname = \"Twig\"\nprofiles = [\"robot\"]\n",
+    )
+    .unwrap();
+    std::fs::write(
+        tmp.path().join("twig.urdf"),
+        r#"<robot name="twig">
+  <link name="base"><visual><geometry><mesh filename="package://twig/base.stl"/></geometry></visual></link>
+  <link name="arm"/>
+  <link name="tip"><visual><geometry><box size="0.05 0.05 0.05"/></geometry></visual></link>
+  <link name="lamp"><visual><geometry><mesh filename="package://twig/lamp.stl"/></geometry></visual></link>
+  <joint name="lift" type="revolute"><parent link="base"/><child link="arm"/><origin xyz="0 0 0.1"/><axis xyz="0 1 0"/><limit lower="-1" upper="1" effort="1" velocity="1"/></joint>
+  <joint name="reach" type="fixed"><parent link="arm"/><child link="tip"/><origin xyz="0.3 0 0"/></joint>
+  <joint name="side" type="fixed"><parent link="arm"/><child link="lamp"/><origin xyz="0 0.2 0"/></joint>
+</robot>"#,
+    )
+    .unwrap();
+    let g = rosetta_extract::extract_repo(tmp.path(), None, &[])
+        .unwrap()
+        .graph;
+    let l = body(&g, &Options::default()).unwrap();
+    let part = |p: &str| l.part(&id(p)).unwrap().clone();
+    // The base is a mesh: a 40 mm bar up to the joint it carries.
+    let base = part("link:twig/base");
+    assert_eq!(base.bones, [[0, 0, 100]]);
+    assert_eq!(
+        (base.rect.x, base.rect.y, base.rect.w, base.rect.h),
+        (-20, -100, 40, 100)
+    );
+    // The arm has no shape and carries two joints: one bar along x, and
+    // one straight at the reader, which is a square from the side.
+    let arm = part("link:twig/arm");
+    assert_eq!(arm.bones, [[0, 200, 100], [300, 0, 100]]);
+    assert_eq!(
+        (arm.rect.x, arm.rect.y, arm.rect.w, arm.rect.h),
+        (-20, -120, 320, 40)
+    );
+    // A real shape is not a bone, and a mesh with nothing to reach to
+    // stays a mark.
+    assert!(part("link:twig/tip").bones.is_empty());
+    let lamp = part("link:twig/lamp");
+    assert!(lamp.bones.is_empty());
+    assert_eq!((lamp.rect.w, lamp.rect.h), (40, 40));
+    assert!(
+        l.parts
+            .iter()
+            .filter(|p| p.kind.as_str() == "joint")
+            .all(|p| p.bones.is_empty())
+    );
+    // A pose moves the far end of the bones past the joint, not the base's.
+    let mut o = Options::default();
+    o.pose
+        .insert(id("joint:twig/lift"), -std::f64::consts::FRAC_PI_2);
+    let up = body(&g, &o).unwrap();
+    assert_eq!(up.part(&id("link:twig/base")).unwrap().bones, [[0, 0, 100]]);
+    assert_eq!(
+        up.part(&id("link:twig/arm")).unwrap().bones,
+        [[0, 0, 400], [0, 200, 100]]
+    );
+    // Heron's links all have shapes: no bones.
+    assert!(
+        body(&heron(), &Options::default())
+            .unwrap()
+            .parts
+            .iter()
+            .all(|p| p.bones.is_empty())
+    );
+}
