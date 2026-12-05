@@ -1,6 +1,6 @@
 # Schema v3: profiles and the general model (design, for gate G7)
 
-Status: **proposal, not implemented.** Bead `rosetta-8be.16.1`. Approving
+Status: **approved by the owner on 2026-12-04; implementation in progress.** Bead `rosetta-8be.16.1`. Approving
 this document is gate G7 (`rosetta-8be.1.17`); tasks `rosetta-8be.16.2` to
 `16.11` are blocked on it. It ships as **v0.2.0**.
 
