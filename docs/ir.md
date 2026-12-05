@@ -53,6 +53,14 @@ Software parts nest only when a view asks: with `[view] depth = 2` in
 its unit. With the default, 1, modules stay records and the map is as
 before.
 
+## Shapes
+
+A part may carry `shape`, set by an extractor from the source and never
+written by hand: `box` (`size`), `cylinder` (`r`, `l`, along z), `sphere`
+(`r`) or `mesh` (`file`, optional `scale`), with an optional `xyz` and
+`rpy` placing it in the part's own frame. Lengths are in the profile's
+unit (metres for a robot). Rosetta never opens a mesh file.
+
 ## Part kinds (12)
 
 | Kind | Family | Meaning |

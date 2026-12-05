@@ -168,12 +168,139 @@ fn fit(text: &str, room: f64) -> String {
     }
 }
 
+/// Draw a given layout (real units): each part as its outline seen from
+/// the side, scaled to fit. Nothing is on a lot, so there are no cards.
+fn given_svg(layout: &Layout, graph: &Graph, opts: &Options, c: &Colors) -> String {
+    let names: BTreeMap<&str, &str> = graph
+        .nodes
+        .iter()
+        .map(|n| (n.id.as_str(), n.name.as_str()))
+        .collect();
+    let b = layout.bounds;
+    // Fit the longer side to 36 units, the size of a mid-sized map.
+    let k = 36.0 / f64::from(b.w.max(b.h).max(1));
+    let scale = opts.scale.unwrap_or(22.0);
+    let margin = 2.0;
+    let top = if opts.title.is_some() { 2.0 } else { 0.0 };
+    let title_w = opts
+        .title
+        .as_ref()
+        .map_or(0.0, |t| t.chars().count() as f64 * 0.5);
+    let w = (f64::from(b.w) * k + 2.0 * margin).max(title_w + 2.0 * margin);
+    let h = f64::from(b.h) * k + 2.0 * margin + top + 1.5;
+    let mut s = String::new();
+    let _ = write!(
+        s,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{pw}" height="{ph}" viewBox="0 0 {w} {h}" font-family="Inter, Helvetica, Arial, sans-serif">"#,
+        pw = (w * scale).round(),
+        ph = (h * scale).round(),
+    );
+    let _ = write!(s, r#"<rect width="{w}" height="{h}" fill="{}"/>"#, c.bg);
+    if let Some(t) = &opts.title {
+        let _ = write!(
+            s,
+            r#"<text x="{margin}" y="{y}" font-size="0.8" font-weight="600" fill="{}">{}</text>"#,
+            c.fg,
+            esc(t),
+            y = margin + 0.4,
+        );
+    }
+    let at = |r: &rosetta_layout::Rect| {
+        (
+            margin + f64::from(r.x - b.x) * k,
+            margin + top + 1.0 + f64::from(r.y - b.y) * k,
+            f64::from(r.w) * k,
+            f64::from(r.h) * k,
+        )
+    };
+    // Roots first, then the largest parts, so small ones stay on top.
+    let mut order: Vec<&Placed> = layout.parts.iter().collect();
+    order.sort_by_key(|p| {
+        (
+            p.slot == Slot::Inside,
+            std::cmp::Reverse(p.rect.area()),
+            p.id.clone(),
+        )
+    });
+    for p in order {
+        let (x, y, pw, ph) = at(&p.rect);
+        let col = c.arch[arch_index(p.archetype)];
+        let name = names.get(p.id.as_str()).copied().unwrap_or(p.id.as_str());
+        let _ = write!(
+            s,
+            "<g><title>{}</title>",
+            esc(&format!("{name} ({})", p.id))
+        );
+        if p.slot != Slot::Inside {
+            // A root is the frame around its parts.
+            let _ = write!(
+                s,
+                r#"<rect x="{x}" y="{y}" width="{pw}" height="{ph}" rx="0.3" fill="{}" stroke="{}" stroke-width="0.04"/><text x="{x}" y="{}" font-size="0.42" font-weight="600" fill="{}">{}</text>"#,
+                c.region,
+                c.region_stroke,
+                y - 0.3,
+                c.fg,
+                esc(name)
+            );
+        } else if p.archetype == Archetype::Function {
+            // A joint: a mark where two links meet.
+            let _ = write!(
+                s,
+                r#"<circle cx="{}" cy="{}" r="0.28" fill="{}" stroke="{col}" stroke-width="0.08"/>"#,
+                x + pw / 2.0,
+                y + ph / 2.0,
+                c.surface
+            );
+        } else {
+            let _ = write!(
+                s,
+                r#"<rect x="{x}" y="{y}" width="{pw}" height="{ph}" rx="0.08" fill="{}" stroke="{col}" stroke-width="0.07"/>"#,
+                c.surface
+            );
+            if pw >= 3.0 && ph >= 0.6 {
+                let _ = write!(
+                    s,
+                    r#"<text x="{}" y="{}" font-size="0.34" text-anchor="middle" fill="{}">{}</text>"#,
+                    x + pw / 2.0,
+                    y + ph / 2.0 + 0.12,
+                    c.fg,
+                    esc(&fit(name, pw - 0.3))
+                );
+            }
+        }
+        s.push_str("</g>");
+    }
+    // A scale bar, since the drawing is in real units.
+    if let Some(unit) = &layout.unit {
+        let len = [1000, 500, 200, 100, 50, 20, 10]
+            .into_iter()
+            .find(|l| f64::from(*l) * k <= 8.0)
+            .unwrap_or(10);
+        let (x, y) = (margin, h - 0.9);
+        let _ = write!(
+            s,
+            r#"<path d="M{x} {y}h{}" stroke="{}" stroke-width="0.06"/><text x="{}" y="{}" font-size="0.34" fill="{}">{len} {}</text>"#,
+            f64::from(len) * k,
+            c.fg,
+            x + f64::from(len) * k + 0.3,
+            y + 0.12,
+            c.fg,
+            esc(unit)
+        );
+    }
+    s.push_str("</svg>\n");
+    s
+}
+
 /// Draw a layout. Part names come from the graph.
 pub fn map_svg(layout: &Layout, graph: &Graph, opts: &Options) -> String {
     let c = match opts.theme {
         Theme::Light => &LIGHT,
         Theme::Dark => &DARK,
     };
+    if layout.unit.is_some() {
+        return given_svg(layout, graph, opts, c);
+    }
     let names: BTreeMap<&str, &str> = graph
         .nodes
         .iter()

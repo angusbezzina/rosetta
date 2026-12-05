@@ -110,6 +110,65 @@ pub struct Provenance {
     pub confidence: Option<u8>,
 }
 
+/// A part's real shape, in the unit its profile names (metres for a
+/// robot), with where it sits in the part's own frame.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Shape {
+    #[serde(flatten)]
+    pub form: Form,
+    /// Offset of the shape's centre from the part's frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xyz: Option<[f64; 3]>,
+    /// Its rotation in that frame: roll, pitch and yaw, in radians.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rpy: Option<[f64; 3]>,
+}
+
+/// The form of a [`Shape`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Form {
+    /// A box, by its size along x, y and z.
+    Box {
+        size: [f64; 3],
+    },
+    /// A cylinder along z, by radius and length.
+    Cylinder {
+        r: f64,
+        l: f64,
+    },
+    Sphere {
+        r: f64,
+    },
+    /// A mesh file in the repo. Rosetta never opens it; a viewer may.
+    Mesh {
+        file: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scale: Option<[f64; 3]>,
+    },
+}
+
+impl Shape {
+    pub fn of(form: Form) -> Shape {
+        Shape {
+            form,
+            xyz: None,
+            rpy: None,
+        }
+    }
+
+    /// Half the shape's extent along its own x, y and z; `None` for a
+    /// mesh, whose size is not known without opening it.
+    pub fn half_extent(&self) -> Option<[f64; 3]> {
+        match &self.form {
+            Form::Box { size } => Some([size[0] / 2.0, size[1] / 2.0, size[2] / 2.0]),
+            Form::Cylinder { r, l } => Some([*r, *r, l / 2.0]),
+            Form::Sphere { r } => Some([*r, *r, *r]),
+            Form::Mesh { .. } => None,
+        }
+    }
+}
+
 /// A system-level part of the product.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Node {
@@ -142,6 +201,10 @@ pub struct Node {
     /// belongs to its root's domain.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Id>,
+    /// The part's real shape, when its source gives one. Extractors set
+    /// it; nobody writes it by hand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<Shape>,
     /// Grouped resources folded into this part.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<String>,
@@ -171,6 +234,7 @@ impl Node {
             layer: None,
             domain: None,
             parent: None,
+            shape: None,
             members: Vec::new(),
             stub: false,
             fingerprint: None,

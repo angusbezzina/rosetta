@@ -152,7 +152,7 @@ export class OutlineView {
   }
 
   private build(st: State): void {
-    this.rows = rows(this.model, this.model.layout(st.proj), st);
+    this.rows = rows(this.model, this.model.grouped(st.proj), st);
     clear(this.head);
     for (const t of ["Name", "Kind", "Runs on", "Connections", ...extraColumns(this.model, st).map((c) => c.title)]) {
       this.head.append(h("th", { scope: "col" }, t));

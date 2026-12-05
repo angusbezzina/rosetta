@@ -148,6 +148,29 @@ moves no sibling, and moves nothing inside any other parent. A parent that
 grows is handled as any part whose footprint changed. Docks and gates
 stand in single file and do not open.
 
+## Given placement
+
+The projections above are **assigned**: Rosetta decides where parts go,
+on lots. A **given** projection puts each part where its source says it
+is. The robot profile's `body` is the one given projection so far.
+
+| | Assigned | Given |
+|---|---|---|
+| Who decides positions | Rosetta | the source file |
+| Coordinates | lots | whole millimetres (`unit = "mm"` on the layout) |
+| `layout.lock` | yes (logical) | never: it is a pure function of the source |
+| Pins | yes | do not apply |
+| Stability | the guarantees below | the source's; Rosetta moves nothing |
+
+In a given layout each part has a `pose` (`at`: its origin in the unit,
+`rot`: a unit quaternion `[w, x, y, z]` rounded to six places) and still
+has a `rect`: its bounding rectangle seen from the side (x across, z up),
+so the Map, picking and exported images work unchanged. The root is the
+frame around its parts; everything else has slot `inside`. A part with no
+shape, or a mesh (which Rosetta never opens), is a 40 mm mark. The bundle
+carries the layout as `layouts.body`; it is absent when no selected
+profile gives positions.
+
 ## Guarantees (E5.4)
 
 `crates/layout/tests/stability.rs` checks these properties over 200

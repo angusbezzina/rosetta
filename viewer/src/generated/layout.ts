@@ -36,7 +36,7 @@ export type Slot = "lot" | "dock" | "gate" | "inside";
 /**
  * Which grouping the layout shows.
  */
-export type Projection = "logical" | "deployment";
+export type Projection = "logical" | "deployment" | "body";
 /**
  * What a region is.
  */
@@ -46,6 +46,10 @@ export type RegionKind = "district" | "docks" | "gates" | "provider" | "account"
  * Both projections, as the viewer loads them.
  */
 export interface Layouts {
+  /**
+   * The product in its real shape, when a profile gives positions.
+   */
+  body?: Layout | null;
   deployment: Layout;
   logical: Layout;
 }
@@ -67,6 +71,11 @@ export interface Layout {
    * Layout document version; always 1.
    */
   schema: number;
+  /**
+   * Present in a given layout: the real unit its coordinates are whole
+   * numbers of (`mm`). Absent when coordinates are lots.
+   */
+  unit?: string | null;
   /**
    * Pins that could not be honoured, and similar notes.
    */
@@ -97,12 +106,35 @@ export interface Placed {
    * Placed where the overlay pins it.
    */
   pinned?: boolean;
+  /**
+   * In a given layout: where the part is in three dimensions.
+   */
+  pose?: Pose | null;
   rect: Rect1;
   /**
    * The region it sits in.
    */
   region: string;
   slot: Slot;
+}
+/**
+ * A position and a rotation in a given layout.
+ */
+export interface Pose {
+  /**
+   * The part's origin, in whole units of the layout's `unit`.
+   *
+   * @minItems 3
+   * @maxItems 3
+   */
+  at: [number, number, number];
+  /**
+   * Its rotation, a unit quaternion `[w, x, y, z]`.
+   *
+   * @minItems 4
+   * @maxItems 4
+   */
+  rot: [number, number, number, number];
 }
 /**
  * An axis-aligned rectangle on the lot grid. `y` grows southwards.

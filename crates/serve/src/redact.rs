@@ -213,6 +213,14 @@ pub fn graph(g: &mut Graph) -> Redactions {
         {
             node.parent = Some(new);
         }
+        // A mesh is named by a path, which may name things.
+        if let Some(rosetta_ir::Shape {
+            form: rosetta_ir::Form::Mesh { file, .. },
+            ..
+        }) = &mut node.shape
+        {
+            *file = r.text(file);
+        }
         node.name = r.text(&node.name);
         node.description = node.description.as_deref().map(|d| r.text(d));
         node.attrs.retain(|k, _| KEEP_ATTRS.contains(&k.as_str()));

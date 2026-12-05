@@ -361,6 +361,36 @@ svg.map:active {
   fill: var(--arch-color);
 }
 
+/* A given layout: parts at their real size, seen from the side. */
+.part.given .card {
+  stroke-width: 0.07;
+}
+
+.part.given.root .card {
+  fill: var(--region);
+  stroke: var(--region-stroke);
+  stroke-width: 0.04;
+}
+
+.part.given.mark .card {
+  stroke-width: 0.08;
+}
+
+.part.given .root-label {
+  font-size: 0.42px;
+  font-weight: 600;
+}
+
+.scale-bar path {
+  stroke: var(--fg);
+  stroke-width: 0.06;
+}
+
+.scale-bar text {
+  font-size: 0.34px;
+  fill: var(--fg);
+}
+
 .part .glyph {
   fill: none;
   stroke: var(--arch-color);

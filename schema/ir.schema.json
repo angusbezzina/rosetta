@@ -331,6 +331,17 @@
             "null"
           ]
         },
+        "shape": {
+          "description": "The part's real shape, when its source gives one. Extractors set\nit; nobody writes it by hand.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shape"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "stub": {
           "description": "True when this repo only references the part; another repo defines it.",
           "type": "boolean"
@@ -375,6 +386,144 @@
       },
       "required": [
         "source"
+      ]
+    },
+    "Shape": {
+      "description": "A part's real shape, in the unit its profile names (metres for a\nrobot), with where it sits in the part's own frame.",
+      "type": "object",
+      "properties": {
+        "rpy": {
+          "description": "Its rotation in that frame: roll, pitch and yaw, in radians.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        },
+        "xyz": {
+          "description": "Offset of the shape's centre from the part's frame.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 3,
+          "minItems": 3
+        }
+      },
+      "oneOf": [
+        {
+          "description": "A box, by its size along x, y and z.",
+          "type": "object",
+          "properties": {
+            "box": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3
+                }
+              },
+              "required": [
+                "size"
+              ]
+            }
+          },
+          "required": [
+            "box"
+          ]
+        },
+        {
+          "description": "A cylinder along z, by radius and length.",
+          "type": "object",
+          "properties": {
+            "cylinder": {
+              "type": "object",
+              "properties": {
+                "l": {
+                  "type": "number",
+                  "format": "double"
+                },
+                "r": {
+                  "type": "number",
+                  "format": "double"
+                }
+              },
+              "required": [
+                "r",
+                "l"
+              ]
+            }
+          },
+          "required": [
+            "cylinder"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sphere": {
+              "type": "object",
+              "properties": {
+                "r": {
+                  "type": "number",
+                  "format": "double"
+                }
+              },
+              "required": [
+                "r"
+              ]
+            }
+          },
+          "required": [
+            "sphere"
+          ]
+        },
+        {
+          "description": "A mesh file in the repo. Rosetta never opens it; a viewer may.",
+          "type": "object",
+          "properties": {
+            "mesh": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "scale": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "number",
+                    "format": "double"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3
+                }
+              },
+              "required": [
+                "file"
+              ]
+            }
+          },
+          "required": [
+            "mesh"
+          ]
+        }
       ]
     },
     "Source": {
