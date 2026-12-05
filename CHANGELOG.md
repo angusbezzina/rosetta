@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.1 (2026-12-05)
 
 - **Bones.** A link whose shape is a mesh, or missing, is drawn as a bar
   between its joints, so a real robot reads as a robot. Bones are marked
