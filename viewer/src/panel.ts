@@ -4,7 +4,8 @@
 // marked plainly.
 import { clear, h } from "./dom";
 import { postEdit } from "./live";
-import { type Model, type Note, editorLink } from "./model";
+import type { Anchor } from "./generated/bundle";
+import { type Edge, type Model, type Note, editorLink } from "./model";
 import type { State, Store } from "./state";
 
 export class Panel {
@@ -73,6 +74,10 @@ export class Panel {
       ]),
       ),
     );
+    const facts = Object.entries(n.attrs ?? {}).filter(([k]) => !INTERNAL_ATTRS.has(k));
+    if (facts.length) {
+      this.el.append(h("section", { class: "facts" }, h("h3", {}, "Facts"), dl(facts.map(([k, v]): [string, string] => [k.replace(/_/g, " "), String(v)]))));
+    }
     this.el.append(this.notes(id));
     this.el.append(this.vocabulary(id));
     if (this.live) this.el.append(this.edits(id, n.domain ?? null));
@@ -226,7 +231,8 @@ export class Panel {
           "li",
           {},
           h("button", { type: "button", class: "link", onclick: () => this.store.set({ sel: other }) }, n?.name ?? other),
-          ` ${e.kind}`,
+          ` ${e.kind.replace(/_/g, " ")}`,
+          detail(e) ? h("span", { class: "muted small" }, ` (${detail(e)})`) : null,
           inferred ? h("span", { class: "badge inferred" }, conf ? `inferred ~${conf}%` : "inferred") : null,
         ),
       );
@@ -254,6 +260,7 @@ export class Panel {
           "li",
           {},
           link ? h("a", { href: link }, where) : h("code", {}, where),
+          e.anchor ? h("span", { class: "muted small" }, ` ${anchorText(e.anchor)}`) : null,
           e.excerpt ? h("span", { class: "muted small" }, ` ${e.excerpt}`) : null,
         ),
       );
@@ -280,4 +287,18 @@ function compact(...items: (Node | null | undefined | false)[]): Node[] {
 /** Environments as one line, or null when there are none. */
 function where(envs: { name: string; account?: string | null; region?: string | null }[]): string | null {
   return envs.map((e) => [e.name, e.account, e.region].filter(Boolean).join(" · ")).join("; ") || null;
+}
+
+/** Attributes that record how Rosetta worked, not facts about the part. */
+const INTERNAL_ATTRS: ReadonlySet<string> = new Set(["domain_from"]);
+
+/** A connection's label and attributes, as one short phrase. */
+function detail(e: Edge): string {
+  const attrs = Object.entries(e.attrs ?? {}).map(([k, v]) => `${k.replace(/_/g, " ")} ${String(v)}`);
+  return [e.label, ...attrs].filter(Boolean).join(", ");
+}
+
+/** An evidence anchor as a person reads it. */
+function anchorText(a: Anchor): string {
+  return [a.path, a.heading ? `§ ${a.heading}` : null, a.id ? `#${a.id}` : null, a.page ? `page ${a.page}` : null].filter(Boolean).join(", ");
 }

@@ -150,7 +150,7 @@ impl Extractor for Compose {
                     node.attrs.insert("image".into(), img.to_string());
                 }
                 if local {
-                    node.attrs.insert("scope".into(), "local".into());
+                    node.attrs.insert("scope".into(), "local");
                 }
                 if let Some(p) = &project {
                     node.attrs.insert("compose_project".into(), p.clone());

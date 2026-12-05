@@ -135,7 +135,7 @@ pub fn questions_with(
     // Guessed domains; with one domain there is nothing to choose.
     let domains: BTreeSet<&str> = g.nodes.iter().filter_map(|n| n.domain.as_deref()).collect();
     for n in g.nodes.iter().filter(|_| domains.len() > 1) {
-        let from = n.attrs.get("domain_from").map(String::as_str);
+        let from = n.attrs.get("domain_from").map(|v| v.as_str());
         if !matches!(n.id.family(), Family::Svc | Family::Store)
             || n.layer.is_some()
             || !matches!(from, Some("neighbours" | "folder" | "product"))

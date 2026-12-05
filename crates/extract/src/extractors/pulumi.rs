@@ -876,7 +876,7 @@ impl Extractor for Pulumi {
                     &first,
                 );
                 t.layer = Some(DELIVERY.into());
-                t.attrs.insert("category".into(), "iac".into());
+                t.attrs.insert("category".into(), "iac");
                 f.edge(&tool, EdgeKind::DeploysTo, &id, Source::Declared, &at)
                     .layer = Some(DELIVERY.into());
             }

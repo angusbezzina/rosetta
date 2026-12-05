@@ -76,10 +76,8 @@ fn product(seed: u64, parts: usize) -> Graph {
     for i in 0..rng.below(10) {
         let mut n = Node::new(id(&format!("ext:x{i}")), Kind::External, format!("x{i}"));
         if rng.below(4) > 0 {
-            n.attrs.insert(
-                "category".into(),
-                CATEGORIES[rng.below(CATEGORIES.len())].into(),
-            );
+            n.attrs
+                .insert("category".into(), CATEGORIES[rng.below(CATEGORIES.len())]);
         }
         g.nodes.push(n);
     }
@@ -384,7 +382,7 @@ fn docks_group_by_category_in_a_fixed_order() {
     ] {
         let mut n = Node::new(id(&format!("ext:{name}")), Kind::External, name);
         if !cat.is_empty() {
-            n.attrs.insert("category".into(), cat.into());
+            n.attrs.insert("category".into(), cat);
         }
         g.nodes.push(n);
     }

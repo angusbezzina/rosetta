@@ -380,6 +380,52 @@ fn boundary_rule() {
 }
 
 #[test]
+fn limit_rule() {
+    let t = product();
+    let d = dir(&t);
+    append(&d, "api/Dockerfile", "EXPOSE 8080\n");
+    rosetta(&d, &["atlas", "build"]);
+    let limit = |max: &str| {
+        format!(
+            "\n[[limit]]\nid = \"low-ports\"\ntext = \"The proxy only forwards ports below 1024.\"\nselect = {{ kind = \"service\" }}\nattr = \"ports\"\nmax = {max}\n"
+        )
+    };
+    let atlas = std::fs::read_to_string(d.join(".rosetta/atlas.toml")).unwrap();
+    write(&d, ".rosetta/atlas.toml", &(atlas.clone() + &limit("1023")));
+    let (ok, err) = check(&d, &[]);
+    assert!(!ok);
+    assert!(
+        err.contains("error[limit]: svc:shop-api: `ports` is 8080, over the limit of 1023 (`low-ports`): The proxy only forwards ports below 1024."),
+        "{err}"
+    );
+    // Within the limit.
+    write(&d, ".rosetta/atlas.toml", &(atlas.clone() + &limit("9000")));
+    let (ok, err) = check(&d, &[]);
+    assert!(ok, "{err}");
+    // A count cannot be compared with a length.
+    write(
+        &d,
+        ".rosetta/atlas.toml",
+        &(atlas.clone() + &limit("\"3 m\"")),
+    );
+    let (ok, err) = check(&d, &[]);
+    assert!(!ok);
+    assert!(err.contains("which cannot be compared with 3 m"), "{err}");
+    // A unit outside the table is an error in the file.
+    write(
+        &d,
+        ".rosetta/atlas.toml",
+        &(atlas + &limit("\"3 parsecs\"")),
+    );
+    let (ok, err) = check(&d, &[]);
+    assert!(!ok);
+    assert!(
+        err.contains("is not a number or a quantity with a known unit"),
+        "{err}"
+    );
+}
+
+#[test]
 fn missing_why_rule() {
     let t = product();
     let d = dir(&t);

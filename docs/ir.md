@@ -76,8 +76,13 @@ Edges point in the direction of the action:
 
 Every node, edge and environment carries a list of claims. Each claim has a
 `source`, an optional `by` (the extractor or curator) and a list of
-`evidence` entries: `{file, repo?, line?, end_line?, excerpt?}`. An excerpt
-never contains a secret value.
+`evidence` entries: `{file, repo?, line?, end_line?, excerpt?, anchor?}`. An
+excerpt never contains a secret value. An `anchor` gives the position in
+the source's own terms (`path`, `heading`, `id` or `page`); see
+`docs/limits.md`.
+
+Parts and connections carry `attrs`, named facts whose values are text,
+numbers, booleans or quantities such as `"28 N·m"` (`docs/limits.md`).
 
 A claim may also carry a `confidence`, a percentage. The linker sets it on
 every edge it infers and on every claim it joins into another part; a

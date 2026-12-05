@@ -162,7 +162,7 @@ fn bys(n: &Node) -> BTreeSet<&str> {
 }
 
 fn is_local(n: &Node) -> bool {
-    n.attrs.get("scope").map(String::as_str) == Some("local")
+    n.attrs.get("scope").map(|v| v.as_str()) == Some("local")
 }
 
 fn is_catalog(n: &Node) -> bool {
@@ -235,6 +235,7 @@ fn empty_evidence(repo: Option<String>) -> Evidence {
         line: None,
         end_line: None,
         excerpt: None,
+        anchor: None,
     }
 }
 
@@ -490,6 +491,10 @@ fn push_edge(edges: &mut Vec<Edge>, e: Edge) {
             k.provenance.extend(e.provenance);
             if k.label.is_none() {
                 k.label = e.label;
+            }
+            // The first value found for an attribute stands.
+            for (key, v) in e.attrs {
+                k.attrs.entry(key).or_insert(v);
             }
         }
         None => edges.push(e),
@@ -1566,6 +1571,7 @@ mod tests {
             line: Some(1),
             end_line: None,
             excerpt: None,
+            anchor: None,
         }
     }
 
@@ -1614,7 +1620,7 @@ mod tests {
             Some("api"),
         ));
         let mut c = part("svc:api", Kind::Service, "compose", Some("api"));
-        c.attrs.insert("depends_on".into(), "pg".into());
+        c.attrs.insert("depends_on".into(), "pg");
         g.nodes.push(c);
         // A Kubernetes workload whose image skaffold builds from `worker`.
         g.nodes.push(part(
@@ -1624,12 +1630,12 @@ mod tests {
             Some("worker"),
         ));
         let mut k = part("svc:jobs", Kind::Worker, "kubernetes", None);
-        k.attrs.insert("image".into(), "ghcr.io/acme/jobs:1".into());
+        k.attrs.insert("image".into(), "ghcr.io/acme/jobs:1");
         g.nodes.push(k);
         // A local compose Postgres and the deployed one.
         let mut pg = part("store:pg", Kind::Datastore, "compose", None);
-        pg.attrs.insert("scope".into(), "local".into());
-        pg.attrs.insert("image".into(), "postgres:16".into());
+        pg.attrs.insert("scope".into(), "local");
+        pg.attrs.insert("image".into(), "postgres:16");
         g.nodes.push(pg);
         let mut rds = part(
             "store:main-db",
@@ -1687,12 +1693,12 @@ mod tests {
     fn catalog_entries_join_by_name_or_as_the_only_candidate() {
         let mut g = Graph::default();
         let mut c = part("svc:api", Kind::Service, "importers", None);
-        c.attrs.insert("backstage_type".into(), "service".into());
+        c.attrs.insert("backstage_type".into(), "service");
         g.nodes.push(c);
         g.nodes
             .push(part("svc:inkwell-api", Kind::Service, "platform", Some("")));
         let mut q = part("store:send-queue", Kind::Queue, "importers", None);
-        q.attrs.insert("backstage_type".into(), "queue".into());
+        q.attrs.insert("backstage_type".into(), "queue");
         g.nodes.push(q);
         g.nodes.push(part(
             "store:inkwell-send",

@@ -183,7 +183,7 @@ pub fn assign_domains(g: &mut Graph, records: &[Record], overlay: Option<&Overla
             .cloned()
             .unwrap_or((fallback.clone(), "product"));
         n.domain = Some(d);
-        n.attrs.insert("domain_from".into(), from.into());
+        n.attrs.insert("domain_from".into(), from);
     }
 }
 
@@ -214,7 +214,7 @@ mod tests {
     fn rules_apply_in_order_and_everything_lands_somewhere() {
         let mut g = Graph::default();
         let mut cart = Node::new(id("svc:cart"), Kind::Service, "cart");
-        cart.attrs.insert("namespace".into(), "larder".into());
+        cart.attrs.insert("namespace".into(), "larder");
         g.nodes.push(cart);
         g.nodes
             .push(Node::new(id("svc:orders"), Kind::Service, "orders"));
@@ -249,6 +249,7 @@ mod tests {
                 line: None,
                 end_line: None,
                 excerpt: None,
+                anchor: None,
             },
         }];
         assign_domains(&mut g, &records, None, "Larder Shop");
@@ -279,7 +280,7 @@ mod tests {
         let mut g = Graph::default();
         let mut n = Node::new(id("svc:portal"), Kind::Service, "portal");
         n.aliases.push(id("svc:old-name"));
-        n.attrs.insert("namespace".into(), "web".into());
+        n.attrs.insert("namespace".into(), "web");
         g.nodes.push(n);
         assign_domains(&mut g, &[], Some(&overlay), "Acme");
         assert_eq!(domains(&g), ["svc:portal billing overlay"]);

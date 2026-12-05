@@ -31,6 +31,7 @@ fn ev(file: &str, line: usize, excerpt: Option<&str>) -> Evidence {
         line: Some(line as u32),
         end_line: None,
         excerpt: excerpt.map(|e| e.chars().take(120).collect()),
+        anchor: None,
     }
 }
 

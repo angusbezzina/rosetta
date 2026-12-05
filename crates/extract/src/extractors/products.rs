@@ -508,7 +508,7 @@ impl Extractor for Products {
             let shown = name.unwrap_or_default();
             let node = f.node(id, Kind::Worker, &shown, Source::Declared, &at);
             node.path = Some(dir.to_string());
-            node.attrs.insert(SHIPS_AS.into(), "pipeline".into());
+            node.attrs.insert(SHIPS_AS.into(), "pipeline");
         }
         Ok(f)
     }
@@ -537,7 +537,7 @@ mod tests {
             .iter()
             .map(|n| {
                 assert!(n.stub, "{} is only a stub until nothing hosts it", n.id);
-                (n.id.to_string(), n.attrs[SHIPS_AS].clone())
+                (n.id.to_string(), n.attrs[SHIPS_AS].to_string())
             })
             .collect()
     }
@@ -549,7 +549,7 @@ mod tests {
             .graph
             .nodes
             .iter()
-            .map(|n| (n.id.to_string(), n.attrs[SHIPS_AS].clone()))
+            .map(|n| (n.id.to_string(), n.attrs[SHIPS_AS].to_string()))
             .collect();
         got.sort();
         got

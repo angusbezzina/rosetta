@@ -10,6 +10,7 @@
 //! | `hosting-moved` | error | a part moved to other variants without a hosting reason naming the new one (D2) |
 //! | `shape` | warn | anything else about the map changed and `atlas.lock` was not rebuilt |
 //! | `boundary` | error | an edge crosses a `[[boundary]]` |
+//! | `limit` | error | a measured attribute is outside a `[[limit]]` |
 //! | `missing-why` | error | a part in a `check.why_required` family has no why |
 //! | `stale` | warn | a reason is older than `check.stale_after_days`, or its part changed materially since review (E4.8) |
 //! | `proposed` | warn | agent-written content still awaits review (D7) |
@@ -435,6 +436,84 @@ pub fn check(input: &Input) -> Vec<Finding> {
                     "differs from what `rosetta atlas build` generates; rebuild and commit it",
                 ),
             );
+        }
+    }
+
+    // limit
+    for l in &a.value.limits {
+        let name = l.id.get_ref();
+        let judge = |what: &str, value: &rosetta_ir::Value| -> Option<String> {
+            let Some(q) = value.quantity() else {
+                return Some(format!(
+                    "{what}: `{}` is `{value}`, which is not a quantity (limit `{name}`)",
+                    l.attr
+                ));
+            };
+            for (bound, wrong, word) in [
+                (&l.max, std::cmp::Ordering::Greater, "over"),
+                (&l.min, std::cmp::Ordering::Less, "under"),
+            ] {
+                let Some(b) = bound.as_ref().and_then(|b| b.quantity()) else {
+                    continue;
+                };
+                match q.compare(&b) {
+                    None => {
+                        return Some(format!(
+                            "{what}: `{}` is {q}, which cannot be compared with {b} (limit `{name}`)",
+                            l.attr
+                        ));
+                    }
+                    Some(o) if o == wrong => {
+                        return Some(format!(
+                            "{what}: `{}` is {q}, {word} the limit of {b} (`{name}`): {}",
+                            l.attr,
+                            l.text.trim()
+                        ));
+                    }
+                    _ => {}
+                }
+            }
+            None
+        };
+        let place = |prov: &[rosetta_ir::Provenance], msg: String| {
+            prov.iter()
+                .flat_map(|p| &p.evidence)
+                .next()
+                .map(|ev| Diagnostic {
+                    message: msg.clone(),
+                    ..ev_diag(input.dir, ev)
+                })
+                .unwrap_or_else(|| Diagnostic::at(&a.path, &a.source, Some(l.id.span()), msg))
+        };
+        let s = &l.select;
+        if let Some(kind) = s.connection {
+            for e in g.edges.iter().filter(|e| e.kind == kind) {
+                let Some(v) = e.attrs.get(&l.attr) else {
+                    continue;
+                };
+                let what = format!("{} {} {}", e.from, e.kind, e.to);
+                if let Some(msg) = judge(&what, v) {
+                    out.push("limit", place(&e.provenance, msg));
+                }
+            }
+            continue;
+        }
+        for n in &g.nodes {
+            let chosen = s.kind.is_none_or(|k| n.kind == k)
+                && s.domain
+                    .as_ref()
+                    .is_none_or(|d| n.domain.as_deref() == Some(d.get_ref().as_str()))
+                && (s.ids.is_empty()
+                    || s.ids.iter().any(|i| {
+                        n.id.as_str() == i.get_ref()
+                            || n.aliases.iter().any(|a| a.as_str() == i.get_ref())
+                    }));
+            let Some(v) = n.attrs.get(&l.attr).filter(|_| chosen) else {
+                continue;
+            };
+            if let Some(msg) = judge(n.id.as_str(), v) {
+                out.push("limit", place(&n.provenance, msg));
+            }
         }
     }
 

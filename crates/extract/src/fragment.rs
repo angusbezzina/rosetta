@@ -90,6 +90,7 @@ impl Fragment {
                 line: at.line,
                 end_line: None,
                 excerpt: None,
+                anchor: None,
             }],
             confidence: None,
         }
@@ -196,6 +197,7 @@ impl Fragment {
                 line: at.line,
                 end_line: None,
                 excerpt: None,
+                anchor: None,
             },
         });
     }

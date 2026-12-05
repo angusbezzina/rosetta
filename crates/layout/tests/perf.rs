@@ -38,7 +38,7 @@ fn big(n: usize) -> Graph {
             "x",
         );
         e.attrs
-            .insert("category".into(), ["payments", "ai", "email"][i % 3].into());
+            .insert("category".into(), ["payments", "ai", "email"][i % 3]);
         g.nodes.push(e);
     }
     g
