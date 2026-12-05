@@ -910,6 +910,7 @@ mod tests {
             line: None,
             end_line: None,
             excerpt: None,
+            anchor: None,
         }
     }
 

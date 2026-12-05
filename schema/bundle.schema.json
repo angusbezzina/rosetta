@@ -94,6 +94,42 @@
     "tours"
   ],
   "$defs": {
+    "Anchor": {
+      "description": "A position that means something in the source's own terms.",
+      "type": "object",
+      "properties": {
+        "heading": {
+          "description": "A section of a document, by its heading.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "An element with an ID of its own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "page": {
+          "description": "A page of a paged file, from 1.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "description": "An element in a structured file (XML, JSON, YAML), as a path such\nas `robot/joint[@name='elbow_joint']/limit`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
     "Archetype": {
       "description": "A skin-neutral shape class. Skins decide how each one looks.",
       "oneOf": [
@@ -143,6 +179,13 @@
           "const": "gate"
         }
       ]
+    },
+    "Attrs": {
+      "description": "Named facts about a part or a connection.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Value"
+      }
     },
     "Author": {
       "description": "Who wrote a piece of curated content.",
@@ -283,6 +326,10 @@
       "description": "A typed connection between two parts, or from a part to an environment.",
       "type": "object",
       "properties": {
+        "attrs": {
+          "description": "Named facts about the connection, such as a protocol, a port or a\njoint's limits. They never make a second connection: a connection\nis still identified by `(from, kind, to)`.",
+          "$ref": "#/$defs/Attrs"
+        },
         "from": {
           "$ref": "#/$defs/Id"
         },
@@ -336,6 +383,17 @@
       "description": "A pointer to the evidence for a claim.",
       "type": "object",
       "properties": {
+        "anchor": {
+          "description": "Where in the source, in the source's own terms. A text file's\nevidence still gives a line; the anchor is what survives an edit\nthat shifts lines.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Anchor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "end_line": {
           "description": "Last line, 1-based, inclusive.",
           "type": [
@@ -628,11 +686,8 @@
           }
         },
         "attrs": {
-          "description": "Extractor-specific extras, such as a runtime or an image name.",
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
+          "description": "Named facts about the part, such as a runtime, an image name or a\nmass. Values are typed; see [`crate::Value`].",
+          "$ref": "#/$defs/Attrs"
         },
         "description": {
           "type": [
@@ -1253,6 +1308,14 @@
         "id",
         "title",
         "steps"
+      ]
+    },
+    "Value": {
+      "description": "An attribute value: text, a number or true/false. Text such as `28 N·m` is read as a quantity.",
+      "type": [
+        "string",
+        "number",
+        "boolean"
       ]
     },
     "Variant": {

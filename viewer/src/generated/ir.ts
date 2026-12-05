@@ -1,6 +1,10 @@
 /* Generated from schema/ir.schema.json by scripts/gen-types.sh. Do not edit. */
 
 /**
+ * An attribute value: text, a number or true/false. Text such as `28 N·m` is read as a quantity.
+ */
+export type Value = string | number | boolean;
+/**
  * Global ID `<family>:<slug>`. Families: actor, svc, store, ext, env, pkg, mod.
  */
 export type Id = string;
@@ -46,12 +50,21 @@ export interface Graph {
  * A typed connection between two parts, or from a part to an environment.
  */
 export interface Edge {
+  attrs?: Attrs;
   from: Id;
   kind: EdgeKind;
   label?: string | null;
   layer?: string | null;
   provenance?: Provenance[];
   to: Id;
+}
+/**
+ * Named facts about the connection, such as a protocol, a port or a
+ * joint's limits. They never make a second connection: a connection
+ * is still identified by `(from, kind, to)`.
+ */
+export interface Attrs {
+  [k: string]: Value;
 }
 /**
  * One source's claim, with its evidence.
@@ -74,6 +87,12 @@ export interface Provenance {
  */
 export interface Evidence {
   /**
+   * Where in the source, in the source's own terms. A text file's
+   * evidence still gives a line; the anchor is what survives an edit
+   * that shifts lines.
+   */
+  anchor?: Anchor | null;
+  /**
    * Last line, 1-based, inclusive.
    */
   end_line?: number | null;
@@ -95,6 +114,28 @@ export interface Evidence {
   repo?: string | null;
 }
 /**
+ * A position that means something in the source's own terms.
+ */
+export interface Anchor {
+  /**
+   * A section of a document, by its heading.
+   */
+  heading?: string | null;
+  /**
+   * An element with an ID of its own.
+   */
+  id?: string | null;
+  /**
+   * A page of a paged file, from 1.
+   */
+  page?: number | null;
+  /**
+   * An element in a structured file (XML, JSON, YAML), as a path such
+   * as `robot/joint[@name='elbow_joint']/limit`.
+   */
+  path?: string | null;
+}
+/**
  * A system-level part of the product.
  */
 export interface Node {
@@ -103,12 +144,7 @@ export interface Node {
    * overlay may name a part by any of them.
    */
   aliases?: Id[];
-  /**
-   * Extractor-specific extras, such as a runtime or an image name.
-   */
-  attrs?: {
-    [k: string]: string;
-  };
+  attrs?: Attrs1;
   description?: string | null;
   /**
    * The domain (a slug) the part is grouped under in the logical view.
@@ -144,6 +180,13 @@ export interface Node {
    * True when this repo only references the part; another repo defines it.
    */
   stub?: boolean;
+}
+/**
+ * Named facts about the part, such as a runtime, an image name or a
+ * mass. Values are typed; see [`crate::Value`].
+ */
+export interface Attrs1 {
+  [k: string]: Value;
 }
 /**
  * A path-independent summary of a part's defining content.

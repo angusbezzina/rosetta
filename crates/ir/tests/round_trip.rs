@@ -15,6 +15,7 @@ fn sample() -> Graph {
         line: Some(line),
         end_line: None,
         excerpt: None,
+        anchor: None,
     };
     let prov = |source, by: &str, file: &str, line| Provenance {
         source,
@@ -27,7 +28,7 @@ fn sample() -> Graph {
     portal.path = Some("apps/portal".into());
     portal.provenance = vec![prov(Source::Declared, "pulumi", "infra/src/portal.ts", 12)];
     portal.fingerprint = Some(Fingerprint::of("name = portal\n"));
-    portal.attrs.insert("runtime".into(), "nextjs".into());
+    portal.attrs.insert("runtime".into(), "nextjs");
 
     let mut db = Node::new(id("store:portal-db"), Kind::Datastore, "Portal DB");
     db.members = vec!["portal".into(), "portal-shadow".into()];
@@ -54,6 +55,23 @@ fn sample() -> Graph {
     writes.provenance = vec![prov(Source::Observed, "otel", "traces/portal.json", 1)];
     let mut hook = Edge::new(id("ext:stripe"), EdgeKind::Calls, id("svc:portal"));
     hook.label = Some("webhook".into());
+    hook.attrs.insert("protocol".into(), "https");
+    hook.attrs.insert("port".into(), 8443u32);
+    hook.attrs.insert("signed".into(), true);
+    hook.attrs.insert("timeout".into(), "30 s");
+    hook.provenance = vec![Provenance {
+        source: Source::Declared,
+        by: Some("openapi".into()),
+        evidence: vec![Evidence {
+            file: "api/openapi.yaml".into(),
+            repo: None,
+            line: Some(88),
+            end_line: None,
+            excerpt: None,
+            anchor: Some(Anchor::path("paths//webhooks/stripe/post")),
+        }],
+        confidence: None,
+    }];
 
     Graph {
         schema: SCHEMA_VERSION,
@@ -82,6 +100,11 @@ fn json_round_trip_is_lossless() {
     let back = Graph::from_json(&json).unwrap();
     assert_eq!(back, g);
     assert_eq!(back.to_json(), json);
+    assert!(json.contains(r#""port": 8443"#), "numbers stay numbers");
+    assert!(json.contains(r#""signed": true"#));
+    assert!(json.contains(r#""path": "paths//webhooks/stripe/post""#));
+    let hook = back.edges.iter().find(|e| e.label.is_some()).unwrap();
+    assert_eq!(hook.attrs["timeout"].quantity().unwrap().base, 30.0);
 }
 
 #[test]

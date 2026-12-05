@@ -283,6 +283,49 @@ fn validate_atlas(a: &Loaded<AtlasFile>, diags: &mut Vec<Diagnostic>) {
             ));
         }
     }
+    let mut limit_ids = BTreeSet::new();
+    for l in &a.value.limits {
+        check_slug(a, &l.id, "limit id", diags);
+        if !limit_ids.insert(l.id.get_ref().as_str()) {
+            diags.push(a.diag(
+                Some(l.id.span()),
+                format!("limit `{}` is defined twice", l.id.get_ref()),
+            ));
+        }
+        for id in &l.select.ids {
+            check_id(a, id, diags);
+        }
+        let mut say = |msg: String| diags.push(a.diag(Some(l.id.span()), msg));
+        let name = l.id.get_ref();
+        let min = l.min.as_ref().map(|v| (v, v.quantity()));
+        let max = l.max.as_ref().map(|v| (v, v.quantity()));
+        if min.is_none() && max.is_none() {
+            say(format!("limit `{name}` needs a `min` or a `max`"));
+        }
+        for (which, b) in [("min", &min), ("max", &max)] {
+            if let Some((v, None)) = b {
+                say(format!(
+                    "limit `{name}`: {which} `{v}` is not a number or a quantity with a known unit (docs/limits.md)"
+                ));
+            }
+        }
+        if let (Some((_, Some(lo))), Some((_, Some(hi)))) = (&min, &max) {
+            match lo.compare(hi) {
+                None => say(format!(
+                    "limit `{name}`: `min` and `max` measure different things"
+                )),
+                Some(std::cmp::Ordering::Greater) => {
+                    say(format!("limit `{name}`: `min` is more than `max`"));
+                }
+                _ => {}
+            }
+        }
+        if l.select.connection.is_some() && (l.select.kind.is_some() || !l.select.ids.is_empty()) {
+            say(format!(
+                "limit `{name}` selects connections, so it cannot also select parts by `kind` or `ids`"
+            ));
+        }
+    }
     let mut ids = BTreeSet::new();
     for b in &a.value.boundaries {
         check_slug(a, &b.id, "boundary id", diags);

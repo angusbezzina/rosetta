@@ -72,7 +72,7 @@ pub(crate) fn place(docks: &[Entry], gates: &[Entry], width: i32) -> (Vec<Region
             .node
             .attrs
             .get("category")
-            .map(String::as_str)
+            .map(|v| v.as_str())
             .unwrap_or("other");
         match groups.iter_mut().find(|(c, _)| c == cat) {
             Some((_, v)) => v.push(e),

@@ -18,6 +18,13 @@
       "description": "Where things go on the map (see `docs/layout.md`).",
       "$ref": "#/$defs/LayoutPrefs"
     },
+    "limit": {
+      "description": "Bounds on a measured attribute of parts or connections.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Limit"
+      }
+    },
     "outputs": {
       "description": "Files `rosetta atlas build` writes besides `atlas.lock`.",
       "$ref": "#/$defs/Outputs"
@@ -130,6 +137,24 @@
         "owned_by"
       ]
     },
+    "Kind": {
+      "description": "What a part is: a kind one of the product's profiles declares, such as `service` or `datastore` in the software profile.",
+      "type": "string",
+      "enum": [
+        "actor",
+        "entry",
+        "frontend",
+        "service",
+        "worker",
+        "function",
+        "datastore",
+        "cache",
+        "queue",
+        "object_storage",
+        "external",
+        "package"
+      ]
+    },
     "LayoutPin": {
       "type": "object",
       "properties": {
@@ -175,6 +200,58 @@
         }
       },
       "additionalProperties": false
+    },
+    "Limit": {
+      "description": "A bound on a measured attribute: every selected part or connection\nthat has `attr` must keep it within `min` and `max`.",
+      "type": "object",
+      "properties": {
+        "attr": {
+          "description": "The attribute to compare, such as `memory` or `effort`.",
+          "type": "string"
+        },
+        "id": {
+          "description": "A slug, unique in the file.",
+          "type": "string"
+        },
+        "max": {
+          "description": "The most it may be: a number, or a quantity such as `\"28 N·m\"`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "min": {
+          "description": "The least it may be.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "select": {
+          "description": "What it applies to. Empty selects every part.",
+          "$ref": "#/$defs/Select"
+        },
+        "text": {
+          "description": "Why the limit exists.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "text",
+        "attr"
+      ]
     },
     "Outputs": {
       "type": "object",
@@ -257,6 +334,53 @@
         }
       ]
     },
+    "Select": {
+      "description": "Which parts or connections a limit applies to. Every condition given\nmust hold.",
+      "type": "object",
+      "properties": {
+        "connection": {
+          "description": "Connections of this kind, instead of parts.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EdgeKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "domain": {
+          "description": "Parts in this domain.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "ids": {
+          "description": "These parts only.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "description": "Parts of this kind.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Kind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
     "Severity": {
       "oneOf": [
         {
@@ -274,6 +398,14 @@
           "type": "string",
           "const": "off"
         }
+      ]
+    },
+    "Value": {
+      "description": "An attribute value: text, a number or true/false. Text such as `28 N·m` is read as a quantity.",
+      "type": [
+        "string",
+        "number",
+        "boolean"
       ]
     },
     "View": {

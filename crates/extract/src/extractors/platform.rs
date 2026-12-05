@@ -422,7 +422,7 @@ fn next_on_vercel(f: &mut Fragment, cx: &Context, rel: &str, _src: &str) {
         &at,
     );
     node.path = Some(dir.to_string());
-    node.attrs.insert("framework".into(), "nextjs".into());
+    node.attrs.insert("framework".into(), "nextjs");
     host(f, &unit.id, "vercel", None, None, Source::Inferred, &at);
 }
 
@@ -663,7 +663,7 @@ fn stateful(
     let Some(sid) = store_id(name) else { return };
     f.node(sid.clone(), kind, name, Source::Declared, at)
         .attrs
-        .insert("cloudflare".into(), label.into());
+        .insert("cloudflare".into(), label);
     host(f, &sid, "cloudflare", None, None, Source::Declared, at);
     for e in edges {
         f.edge(worker, *e, &sid, Source::Declared, at);
@@ -1108,7 +1108,7 @@ fn supabase(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
     if cx.files.under(&migrations).next().is_some() {
         node.path = Some(migrations);
     }
-    node.attrs.insert("technology".into(), "postgres".into());
+    node.attrs.insert("technology".into(), "postgres");
     host(f, &db, "supabase", None, None, Source::Declared, &dat);
 
     // Storage: one part, buckets as members.
@@ -1150,7 +1150,7 @@ fn supabase(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
             &aat,
         )
         .attrs
-        .insert("category".into(), "auth".into());
+        .insert("category".into(), "auth");
         let smtp = t
             .get("auth")
             .and_then(|a| a.get("email"))
@@ -1207,7 +1207,7 @@ fn supabase(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
         };
         let n = f.node(id.clone(), Kind::Function, &name, Source::Declared, &at);
         n.path = Some(path);
-        n.attrs.insert("runtime".into(), "deno".into());
+        n.attrs.insert("runtime".into(), "deno");
         host(f, &id, "supabase", None, None, Source::Declared, &at);
     }
     Ok(())

@@ -10,14 +10,16 @@ pub mod graph;
 pub mod id;
 pub mod kind;
 pub mod record;
+pub mod value;
 
 pub use diag::Diagnostic;
 pub use graph::{
-    Edge, Evidence, Graph, GraphError, Node, Provenance, SCHEMA_VERSION, Source, Variant,
+    Anchor, Edge, Evidence, Graph, GraphError, Node, Provenance, SCHEMA_VERSION, Source, Variant,
 };
 pub use id::{Fingerprint, Id, IdError, Rename, RenameReason, mint, reconcile, slugify};
 pub use kind::{EdgeKind, Family, Kind};
 pub use record::{Record, RecordKind};
+pub use value::{Attrs, Dimension, Quantity, Value, ValueType};
 
 /// JSON Schema for [`Graph`], pretty-printed.
 pub fn json_schema() -> String {

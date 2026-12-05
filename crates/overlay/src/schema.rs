@@ -36,6 +36,9 @@ pub struct AtlasFile {
     /// Connections that must not exist.
     #[serde(default, rename = "boundary")]
     pub boundaries: Vec<Boundary>,
+    /// Bounds on a measured attribute of parts or connections.
+    #[serde(default, rename = "limit")]
+    pub limits: Vec<Limit>,
     /// Files `rosetta atlas build` writes besides `atlas.lock`.
     #[serde(default)]
     pub outputs: Outputs,
@@ -81,6 +84,7 @@ pub const CHECK_RULES: &[&str] = &[
     "hosting-moved",
     "shape",
     "boundary",
+    "limit",
     "missing-why",
     "stale",
     "proposed",
@@ -196,6 +200,50 @@ impl Product {
     pub fn profile_ids(&self) -> Vec<String> {
         self.profiles.iter().map(|p| p.get_ref().clone()).collect()
     }
+}
+
+/// A bound on a measured attribute: every selected part or connection
+/// that has `attr` must keep it within `min` and `max`.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Limit {
+    /// A slug, unique in the file.
+    #[schemars(with = "String")]
+    pub id: S<String>,
+    /// Why the limit exists.
+    pub text: String,
+    /// What it applies to. Empty selects every part.
+    #[serde(default)]
+    pub select: Select,
+    /// The attribute to compare, such as `memory` or `effort`.
+    pub attr: String,
+    /// The most it may be: a number, or a quantity such as `"28 N·m"`.
+    #[serde(default)]
+    pub max: Option<rosetta_ir::Value>,
+    /// The least it may be.
+    #[serde(default)]
+    pub min: Option<rosetta_ir::Value>,
+}
+
+/// Which parts or connections a limit applies to. Every condition given
+/// must hold.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Select {
+    /// Parts of this kind.
+    #[serde(default)]
+    pub kind: Option<rosetta_ir::Kind>,
+    /// Parts in this domain.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub domain: Option<S<String>>,
+    /// These parts only.
+    #[serde(default)]
+    #[schemars(with = "Vec<String>")]
+    pub ids: Vec<S<String>>,
+    /// Connections of this kind, instead of parts.
+    #[serde(default)]
+    pub connection: Option<rosetta_ir::EdgeKind>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]

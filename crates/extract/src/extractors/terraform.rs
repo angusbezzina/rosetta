@@ -1030,7 +1030,7 @@ impl Extractor for Terraform {
                         &at,
                     );
                     n.layer = Some(DELIVERY.into());
-                    n.attrs.insert("backend".into(), kind.into());
+                    n.attrs.insert("backend".into(), kind);
                     for key in ["bucket", "dynamodb_table", "storage_account_name", "prefix"] {
                         if let Some(v) = attr(be.body(), key).and_then(text)
                             && !n.members.iter().any(|m| m == v)

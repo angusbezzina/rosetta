@@ -336,6 +336,7 @@ pub fn resolve_unit_stubs(g: &mut Graph, records: &mut Vec<Record>) {
                         line: None,
                         end_line: None,
                         excerpt: None,
+                        anchor: None,
                     }),
                 });
             }

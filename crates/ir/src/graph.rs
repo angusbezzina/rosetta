@@ -2,6 +2,7 @@
 
 use crate::id::{Fingerprint, Id};
 use crate::kind::{EdgeKind, Family, Kind};
+use crate::value::Attrs;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -46,6 +47,50 @@ pub struct Evidence {
     /// A short excerpt. Never a secret value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub excerpt: Option<String>,
+    /// Where in the source, in the source's own terms. A text file's
+    /// evidence still gives a line; the anchor is what survives an edit
+    /// that shifts lines.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<Anchor>,
+}
+
+/// A position that means something in the source's own terms.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+pub struct Anchor {
+    /// An element in a structured file (XML, JSON, YAML), as a path such
+    /// as `robot/joint[@name='elbow_joint']/limit`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// A section of a document, by its heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
+    /// An element with an ID of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// A page of a paged file, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<u32>,
+}
+
+impl Anchor {
+    pub fn path(p: impl Into<String>) -> Anchor {
+        Anchor {
+            path: Some(p.into()),
+            ..Anchor::default()
+        }
+    }
+
+    /// The anchor as a person reads it.
+    pub fn text(&self) -> String {
+        let mut out: Vec<String> = Vec::new();
+        out.extend(self.path.clone());
+        out.extend(self.heading.iter().map(|h| format!("§ {h}")));
+        out.extend(self.id.iter().map(|i| format!("#{i}")));
+        out.extend(self.page.iter().map(|p| format!("page {p}")));
+        out.join(", ")
+    }
 }
 
 /// One source's claim, with its evidence.
@@ -102,9 +147,10 @@ pub struct Node {
     pub fingerprint: Option<Fingerprint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provenance: Vec<Provenance>,
-    /// Extractor-specific extras, such as a runtime or an image name.
+    /// Named facts about the part, such as a runtime, an image name or a
+    /// mass. Values are typed; see [`crate::Value`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub attrs: BTreeMap<String, String>,
+    pub attrs: Attrs,
 }
 
 impl Node {
@@ -123,7 +169,7 @@ impl Node {
             stub: false,
             fingerprint: None,
             provenance: Vec::new(),
-            attrs: BTreeMap::new(),
+            attrs: Attrs::default(),
         }
     }
 }
@@ -138,6 +184,11 @@ pub struct Edge {
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layer: Option<String>,
+    /// Named facts about the connection, such as a protocol, a port or a
+    /// joint's limits. They never make a second connection: a connection
+    /// is still identified by `(from, kind, to)`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attrs: Attrs,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub provenance: Vec<Provenance>,
 }
@@ -150,6 +201,7 @@ impl Edge {
             kind,
             label: None,
             layer: None,
+            attrs: Attrs::default(),
             provenance: Vec::new(),
         }
     }

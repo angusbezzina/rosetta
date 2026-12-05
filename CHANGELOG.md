@@ -15,6 +15,15 @@ not read.
   (`env:` IDs, `runs_on`); release channels are the `channel` axis
   (`channel:` IDs, a new `ships_to` connection). A variant's provider,
   account, region and stage are in `attrs`. `atlas.lock` has `[variants]`.
+- **Typed attributes, on connections too.** `attrs` values are text,
+  numbers or booleans, and a connection has `attrs` as a part does. They
+  show in the details panel.
+- **Quantities and limits.** Text such as `"2 GB"` or `"28 N·m"` is a
+  quantity with a unit from a fixed table. A `[[limit]]` in `atlas.toml`
+  bounds a measured attribute; `rosetta check` reports it as the `limit`
+  rule (`docs/limits.md`).
+- **Evidence anchors.** Evidence may give a position in the source's own
+  terms (`path`, `heading`, `id`, `page`) as well as a line.
 
 ## v0.1.1 (2026-12-04)
 

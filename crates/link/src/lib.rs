@@ -148,6 +148,9 @@ fn merge_inner(graphs: &[(String, Graph)], set_repo: bool) -> Merged {
                     if have.label.is_none() {
                         have.label = e.label.clone();
                     }
+                    for (k, v) in &e.attrs {
+                        have.attrs.entry(k.clone()).or_insert_with(|| v.clone());
+                    }
                 }
                 None => {
                     edges.insert(key, e.clone());
@@ -192,11 +195,10 @@ mod tests {
         let id = Id::parse("svc:api").unwrap();
         let mut stub = Node::new(id.clone(), Kind::Service, "api");
         stub.stub = true;
-        stub.attrs
-            .insert("technologies".into(), "express, pg".into());
-        stub.attrs.insert("runtime".into(), "node18".into());
+        stub.attrs.insert("technologies".into(), "express, pg");
+        stub.attrs.insert("runtime".into(), "node18");
         let mut def = Node::new(id.clone(), Kind::Service, "api");
-        def.attrs.insert("runtime".into(), "node22".into());
+        def.attrs.insert("runtime".into(), "node22");
         let g = |n: Node| {
             let mut g = Graph::default();
             g.nodes.push(n);

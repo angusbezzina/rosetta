@@ -208,8 +208,11 @@ pub fn graph(g: &mut Graph) -> Redactions {
         node.name = r.text(&node.name);
         node.description = node.description.as_deref().map(|d| r.text(d));
         node.attrs.retain(|k, _| KEEP_ATTRS.contains(&k.as_str()));
+        // Only text can hold a name; numbers and booleans pass through.
         for v in node.attrs.values_mut() {
-            *v = r.text(v);
+            if v.ty() == rosetta_ir::ValueType::Text {
+                *v = r.text(v).into();
+            }
         }
         node.aliases.retain(|a| !r.leaks(a.as_str()));
         node.members = node.members.iter().map(|m| r.text(m)).collect();
@@ -217,6 +220,8 @@ pub fn graph(g: &mut Graph) -> Redactions {
         node.provenance.iter_mut().for_each(|p| {
             p.evidence.iter_mut().for_each(|ev| {
                 ev.excerpt = None;
+                // An anchor quotes names from the source.
+                ev.anchor = None;
                 ev.file = r.text(&ev.file);
             });
         });
@@ -230,9 +235,14 @@ pub fn graph(g: &mut Graph) -> Redactions {
             }
         }
         e.label = e.label.as_deref().map(|l| r.text(l));
+        // Measurements stay; text could name something private.
+        e.attrs
+            .retain(|_, v| v.ty() != rosetta_ir::ValueType::Text || v.quantity().is_some());
         e.provenance.iter_mut().for_each(|p| {
             p.evidence.iter_mut().for_each(|ev| {
                 ev.excerpt = None;
+                // An anchor quotes names from the source.
+                ev.anchor = None;
                 ev.file = r.text(&ev.file);
             });
         });
@@ -288,8 +298,8 @@ mod tests {
         let mut g = Graph::default();
         let mut api = Node::new(Id::parse("svc:api").unwrap(), Kind::Service, "API");
         api.description = Some("Serves https://api.acme.com and db.internal from 10.0.0.4".into());
-        api.attrs.insert("image".into(), "gcr.io/acme/api:1".into());
-        api.attrs.insert("framework".into(), "express".into());
+        api.attrs.insert("image".into(), "gcr.io/acme/api:1");
+        api.attrs.insert("framework".into(), "express");
         g.nodes.push(api);
         g.nodes.push(Node::new(
             Id::parse("svc:worker-us-east-1").unwrap(),

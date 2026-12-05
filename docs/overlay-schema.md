@@ -69,6 +69,13 @@ to = "store:ledger"             # a domain id or a part ID
 except = ["svc:billing-api"]    # parts allowed anyway
 kinds = ["reads", "writes"]     # default: calls, publishes, consumes, reads, writes
 
+[[limit]]                       # a bound on a measured attribute (docs/limits.md)
+id = "api-memory"               # a slug, unique in the file
+text = "The node pool has 2 GB per pod."
+select = { kind = "service" }   # kind, domain, ids, or connection = "<kind>"; all must hold
+attr = "memory"                 # the attribute to compare
+max = "2 GB"                    # and/or min; a number or a quantity
+
 [outputs]                       # files `rosetta atlas build` writes and `check` compares
 mermaid = "docs/atlas.mmd"
 tours = "docs/tours"            # one Markdown file per tour (docs/layers.md)

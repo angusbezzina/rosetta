@@ -325,7 +325,7 @@ pub fn markdown(b: &Bundle) -> String {
                 "| {} (`{}`) | {} | {} |",
                 cell(&n.name),
                 n.id,
-                n.attrs.get("category").map(String::as_str).unwrap_or("–"),
+                n.attrs.get("category").map(|v| v.as_str()).unwrap_or("–"),
                 cell(&d.why(n.id.as_str()))
             );
         }

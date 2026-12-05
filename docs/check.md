@@ -12,6 +12,7 @@
 | `hosting-moved` | error | a part moved to other environments without a hosting reason naming the new one (D2) |
 | `shape` | warn | anything else about the map changed and `atlas.lock` was not rebuilt |
 | `boundary` | error | an edge crosses a `[[boundary]]` |
+| `limit` | error | a measured attribute is outside a `[[limit]]` (`docs/limits.md`) |
 | `missing-why` | error | a part in a `check.why_required` family has no why |
 | `stale` | warn | a reason is older than `check.stale_after_days`, or its part changed materially since review (E4.8) |
 | `proposed` | warn | agent-written content still awaits review (D7) |

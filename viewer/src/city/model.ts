@@ -56,7 +56,7 @@ export function boxes(model: Model, layout: Layout): Box[] {
       d: p.rect.h - 2 * INSET,
       h: model.kindHeight(p.kind) * Math.max(1, grow),
       provider: hosts.map((e) => e.provider ?? null).find((x) => x) ?? null,
-      runtime: n?.attrs?.runtime ?? n?.attrs?.framework ?? null,
+      runtime: text(n?.attrs?.runtime) ?? text(n?.attrs?.framework),
     });
   }
   return out;
@@ -101,4 +101,9 @@ export function providerIndex(provider: string, n: number): number {
   let h = 2166136261;
   for (const c of provider) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return Math.abs(h) % n;
+}
+
+/** An attribute as text, or null when it is absent. */
+function text(v: string | number | boolean | null | undefined): string | null {
+  return v === null || v === undefined ? null : String(v);
 }
