@@ -160,6 +160,10 @@ pub struct Placed {
     /// In a given layout: where the part is in three dimensions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pose: Option<Pose>,
+    /// In a given layout: the part's outline in the plane the Map draws,
+    /// as a convex polygon. `rect` is its bounding rectangle.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outline: Vec<[i32; 2]>,
 }
 
 /// A position and a rotation in a given layout.
@@ -271,6 +275,35 @@ pub fn body(graph: &Graph, options: &Options) -> Option<Layout> {
     given::applies(graph).then(|| given::body(graph, options))
 }
 
+/// The body in each named pose (a variant on the `pose` axis that sets
+/// joint positions), by variant ID. Empty when there is no body.
+pub fn poses(graph: &Graph, options: &Options) -> std::collections::BTreeMap<String, Layout> {
+    if !given::applies(graph) {
+        return Default::default();
+    }
+    graph
+        .variants
+        .iter()
+        .filter(|v| v.axis == "pose")
+        .map(|v| {
+            let mut o = options.clone();
+            o.pose = joint_positions(v);
+            (v.id.to_string(), given::body(graph, &o))
+        })
+        .collect()
+}
+
+/// The joint positions a pose sets, in radians or metres.
+pub fn joint_positions(pose: &rosetta_ir::Variant) -> std::collections::BTreeMap<Id, f64> {
+    pose.set
+        .iter()
+        .filter_map(|(joint, values)| {
+            let q = rosetta_ir::Quantity::parse(values.get("position")?)?;
+            Some((joint.clone(), q.base))
+        })
+        .collect()
+}
+
 /// Lay out the deployment projection (provider › account › region).
 pub fn deployment(graph: &Graph, options: &Options) -> Layout {
     deployment::layout(graph, options)
@@ -294,6 +327,7 @@ impl Entry<'_> {
             rect,
             pinned,
             pose: None,
+            outline: Vec::new(),
         }
     }
 }
@@ -354,6 +388,9 @@ pub struct Layouts {
     /// The product in its real shape, when a profile gives positions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<Layout>,
+    /// The body in each named pose, by the pose's variant ID.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub poses: std::collections::BTreeMap<String, Layout>,
 }
 
 /// JSON Schema of [`Layouts`], for the viewer's generated types.

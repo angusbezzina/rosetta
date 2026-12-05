@@ -152,6 +152,7 @@ impl<'a> Tree<'a> {
                     rect: Rect::new(rect.x + BORDER + x, rect.y + BORDER + y, fp.w, fp.h),
                     pinned: false,
                     pose: None,
+                    outline: Vec::new(),
                 });
             }
         }

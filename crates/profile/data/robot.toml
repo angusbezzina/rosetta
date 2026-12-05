@@ -19,6 +19,10 @@ segments = true
 id = "sensor"
 segments = true
 
+[[family]]
+id = "pose"
+segments = true
+
 # ── Part kinds ─────────────────────────────────────────────────────────────
 # The whole robot: the root every link and joint is inside.
 [[kind]]
@@ -70,3 +74,11 @@ flow = true
 [[connection]]
 id = "moves"
 flow = true
+
+# ── Variant axes ───────────────────────────────────────────────────────────
+# A named pose: the position of each joint that is not at zero.
+[[axis]]
+id = "pose"
+family = "pose"
+label = "Pose"
+default = ["home", "ready", "rest"]

@@ -252,11 +252,32 @@ fn given_svg(layout: &Layout, graph: &Graph, opts: &Options, c: &Colors) -> Stri
                 c.surface
             );
         } else {
-            let _ = write!(
-                s,
-                r#"<rect x="{x}" y="{y}" width="{pw}" height="{ph}" rx="0.08" fill="{}" stroke="{col}" stroke-width="0.07"/>"#,
-                c.surface
-            );
+            if p.outline.len() >= 3 {
+                // The part's true outline: a tilted link looks tilted.
+                let pts: Vec<String> = p
+                    .outline
+                    .iter()
+                    .map(|q| {
+                        format!(
+                            "{},{}",
+                            margin + f64::from(q[0] - b.x) * k,
+                            margin + top + 1.0 + f64::from(q[1] - b.y) * k
+                        )
+                    })
+                    .collect();
+                let _ = write!(
+                    s,
+                    r#"<polygon points="{}" fill="{}" stroke="{col}" stroke-width="0.07" stroke-linejoin="round"/>"#,
+                    pts.join(" "),
+                    c.surface
+                );
+            } else {
+                let _ = write!(
+                    s,
+                    r#"<rect x="{x}" y="{y}" width="{pw}" height="{ph}" rx="0.08" fill="{}" stroke="{col}" stroke-width="0.07"/>"#,
+                    c.surface
+                );
+            }
             if pw >= 3.0 && ph >= 0.6 {
                 let _ = write!(
                     s,

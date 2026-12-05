@@ -226,3 +226,27 @@ fn a_software_repo_does_not_read_urdf() {
     let x = extract_repo(tmp.path(), None, &[]).unwrap();
     assert!(x.graph.nodes.is_empty());
 }
+
+#[test]
+fn named_poses_come_from_the_srdf_as_variants() {
+    let (g, warnings) = heron();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let names: Vec<&str> = g.variants.iter().map(|v| v.name.as_str()).collect();
+    assert_eq!(names, ["home", "open", "reach"]);
+    assert!(g.variants.iter().all(|v| v.axis == "pose"));
+    let reach = g.variants.iter().find(|v| v.name == "reach").unwrap();
+    assert_eq!(reach.id, id("pose:heron/reach"));
+    assert_eq!(reach.set[&id("joint:heron/elbow")]["position"], "1.2 rad");
+    // A sliding joint's position is a length.
+    let open = g.variants.iter().find(|v| v.name == "open").unwrap();
+    assert_eq!(
+        open.set[&id("joint:heron/finger-left-slide")]["position"],
+        "0.035 m"
+    );
+    let ev = &reach.provenance[0].evidence[0];
+    assert_eq!(ev.file, "urdf/heron.srdf");
+    assert_eq!(
+        ev.anchor.as_ref().unwrap().path.as_deref(),
+        Some("robot/group_state[@name='reach']")
+    );
+}

@@ -103,6 +103,7 @@ pub fn assemble(root: &Path, mut graph: Graph, opts: &Options) -> Result<Bundle,
         logical: rosetta_layout::logical(&graph, &lo, read_layout_lock(root).as_ref()),
         deployment: rosetta_layout::deployment(&graph, &lo),
         body: rosetta_layout::body(&graph, &lo),
+        poses: rosetta_layout::poses(&graph, &lo),
     };
     let reviewed = rosetta_overlay::relink::read_reviewed(&overlay_dir(root));
     let findings = overlay

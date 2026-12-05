@@ -62,7 +62,36 @@ path, such as `robot/joint[@name='elbow']`.
 
 ```bash
 rosetta atlas export --format png --projection body
+rosetta atlas export --format png --projection body --pose reach
 ```
+
+## Poses
+
+URDF has no poses. They are read from an SRDF file (`*.srdf`, MoveIt's
+`group_state`) when the repo has one:
+
+```xml
+<group_state name="reach" group="arm">
+  <joint name="shoulder_lift" value="-0.6"/>
+  <joint name="elbow" value="1.2"/>
+</group_state>
+```
+
+Each named state is a variant on the `pose` axis (`pose:<robot>/<name>`)
+that sets joint positions, in `rad` or, for a sliding joint, `m`. States
+of the same name in several groups are one pose. The body is laid out
+once per pose (`layouts.poses` in the bundle), and the viewer's **Pose**
+menu switches between them: parts move, the scale and the camera stay.
+
+`rosetta check` reports a pose that sets a joint outside the range its
+URDF declares, as the `limit` rule:
+
+```text
+arm.srdf:1: error[limit]: pose `up` sets joint:arm/elbow to 1.5 rad, over its upper limit of 1 rad
+```
+
+A joint a pose names that no URDF here defines is a warning. Poses written
+by hand in `.rosetta/` are not supported yet.
 
 ## What it does not read
 

@@ -2,7 +2,7 @@
 # Written by `rosetta atlas build`; do not edit. A change here is a change
 # to the map, and is reviewed like one.
 schema = 1
-digest = "sha256:1239308530ccda2b981331afb62c5f7bdf0cfc53885836134008beaaf48eb357"
+digest = "sha256:aad60c651c3d5f3a9e316ed2a8dc23b92edaf5e9382e39d7b416e4b51661f497"
 
 [parts]
 "joint:heron/camera-mount" = { kind = "joint", name = "camera_mount", domain = "heron", inside = "robot:heron" }
@@ -48,3 +48,6 @@ digest = "sha256:1239308530ccda2b981331afb62c5f7bdf0cfc53885836134008beaaf48eb35
 "link:heron/wrist-link carries joint:heron/flange-mount" = {}
 
 [variants]
+"pose:heron/home" = {}
+"pose:heron/open" = {}
+"pose:heron/reach" = {}

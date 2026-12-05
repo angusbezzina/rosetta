@@ -22,6 +22,10 @@
     {
      "id": "sensor",
      "segments": true
+    },
+    {
+     "id": "pose",
+     "segments": true
     }
    ],
    "kind": [
@@ -62,6 +66,18 @@
     {
      "id": "moves",
      "flow": true
+    }
+   ],
+   "axis": [
+    {
+     "id": "pose",
+     "family": "pose",
+     "label": "Pose",
+     "default": [
+      "home",
+      "ready",
+      "rest"
+     ]
     }
    ],
    "legend": {
@@ -1177,6 +1193,104 @@
      }
     ]
    }
+  ],
+  "variants": [
+   {
+    "id": "pose:heron/home",
+    "axis": "pose",
+    "name": "home",
+    "set": {
+     "joint:heron/elbow": {
+      "position": "0 rad"
+     },
+     "joint:heron/shoulder-lift": {
+      "position": "-1.5708 rad"
+     },
+     "joint:heron/shoulder-pan": {
+      "position": "0 rad"
+     },
+     "joint:heron/wrist-roll": {
+      "position": "0 rad"
+     }
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.srdf",
+        "line": 11,
+        "anchor": {
+         "path": "robot/group_state[@name='home']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "pose:heron/open",
+    "axis": "pose",
+    "name": "open",
+    "set": {
+     "joint:heron/finger-left-slide": {
+      "position": "0.035 m"
+     },
+     "joint:heron/finger-right-slide": {
+      "position": "0.035 m"
+     }
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.srdf",
+        "line": 23,
+        "anchor": {
+         "path": "robot/group_state[@name='open']"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "pose:heron/reach",
+    "axis": "pose",
+    "name": "reach",
+    "set": {
+     "joint:heron/elbow": {
+      "position": "1.2 rad"
+     },
+     "joint:heron/shoulder-lift": {
+      "position": "-0.6 rad"
+     },
+     "joint:heron/shoulder-pan": {
+      "position": "0 rad"
+     },
+     "joint:heron/wrist-roll": {
+      "position": "0 rad"
+     }
+    },
+    "provenance": [
+     {
+      "source": "declared",
+      "by": "urdf",
+      "evidence": [
+       {
+        "file": "urdf/heron.srdf",
+        "line": 17,
+        "anchor": {
+         "path": "robot/group_state[@name='reach']"
+        }
+       }
+      ]
+     }
+    ]
+   }
   ]
  },
  "layouts": {
@@ -1842,7 +1956,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       870,
+       -140
+      ],
+      [
+       910,
+       -140
+      ],
+      [
+       910,
+       -100
+      ],
+      [
+       870,
+       -100
+      ]
+     ]
     },
     {
      "id": "joint:heron/elbow",
@@ -1868,7 +2000,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       400,
+       -200
+      ],
+      [
+       440,
+       -200
+      ],
+      [
+       440,
+       -160
+      ],
+      [
+       400,
+       -160
+      ]
+     ]
     },
     {
      "id": "joint:heron/finger-left-slide",
@@ -1894,7 +2044,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       970,
+       -170
+      ],
+      [
+       1010,
+       -170
+      ],
+      [
+       1010,
+       -130
+      ],
+      [
+       970,
+       -130
+      ]
+     ]
     },
     {
      "id": "joint:heron/finger-right-slide",
@@ -1920,7 +2088,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       970,
+       -230
+      ],
+      [
+       1010,
+       -230
+      ],
+      [
+       1010,
+       -190
+      ],
+      [
+       970,
+       -190
+      ]
+     ]
     },
     {
      "id": "joint:heron/flange-mount",
@@ -1946,7 +2132,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       900,
+       -200
+      ],
+      [
+       940,
+       -200
+      ],
+      [
+       940,
+       -160
+      ],
+      [
+       900,
+       -160
+      ]
+     ]
     },
     {
      "id": "joint:heron/gripper-mount",
@@ -1972,7 +2176,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       920,
+       -200
+      ],
+      [
+       960,
+       -200
+      ],
+      [
+       960,
+       -160
+      ],
+      [
+       920,
+       -160
+      ]
+     ]
     },
     {
      "id": "joint:heron/shoulder-lift",
@@ -1998,7 +2220,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       -20,
+       -200
+      ],
+      [
+       20,
+       -200
+      ],
+      [
+       20,
+       -160
+      ],
+      [
+       -20,
+       -160
+      ]
+     ]
     },
     {
      "id": "joint:heron/shoulder-pan",
@@ -2024,7 +2264,25 @@
        0.0,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       -20,
+       -120
+      ],
+      [
+       20,
+       -120
+      ],
+      [
+       20,
+       -80
+      ],
+      [
+       -20,
+       -80
+      ]
+     ]
     },
     {
      "id": "joint:heron/wrist-roll",
@@ -2050,7 +2308,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       780,
+       -200
+      ],
+      [
+       820,
+       -200
+      ],
+      [
+       820,
+       -160
+      ],
+      [
+       780,
+       -160
+      ]
+     ]
     },
     {
      "id": "link:heron/base-link",
@@ -2076,7 +2352,25 @@
        0.0,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       -90,
+       -100
+      ],
+      [
+       90,
+       -100
+      ],
+      [
+       90,
+       0
+      ],
+      [
+       -90,
+       0
+      ]
+     ]
     },
     {
      "id": "link:heron/camera-link",
@@ -2102,7 +2396,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       875,
+       -135
+      ],
+      [
+       905,
+       -135
+      ],
+      [
+       905,
+       -105
+      ],
+      [
+       875,
+       -105
+      ]
+     ]
     },
     {
      "id": "link:heron/finger-left",
@@ -2128,7 +2440,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       990,
+       -156
+      ],
+      [
+       1070,
+       -156
+      ],
+      [
+       1070,
+       -144
+      ],
+      [
+       990,
+       -144
+      ]
+     ]
     },
     {
      "id": "link:heron/finger-right",
@@ -2154,7 +2484,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       990,
+       -216
+      ],
+      [
+       1070,
+       -216
+      ],
+      [
+       1070,
+       -204
+      ],
+      [
+       990,
+       -204
+      ]
+     ]
     },
     {
      "id": "link:heron/flange",
@@ -2180,7 +2528,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       920,
+       -220
+      ],
+      [
+       940,
+       -220
+      ],
+      [
+       940,
+       -140
+      ],
+      [
+       920,
+       -140
+      ]
+     ]
     },
     {
      "id": "link:heron/forearm-link",
@@ -2206,7 +2572,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       420,
+       -215
+      ],
+      [
+       800,
+       -215
+      ],
+      [
+       800,
+       -145
+      ],
+      [
+       420,
+       -145
+      ]
+     ]
     },
     {
      "id": "link:heron/gripper-base",
@@ -2232,7 +2616,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       940,
+       -230
+      ],
+      [
+       990,
+       -230
+      ],
+      [
+       990,
+       -130
+      ],
+      [
+       940,
+       -130
+      ]
+     ]
     },
     {
      "id": "link:heron/shoulder-link",
@@ -2258,7 +2660,25 @@
        0.0,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       -70,
+       -260
+      ],
+      [
+       70,
+       -260
+      ],
+      [
+       70,
+       -100
+      ],
+      [
+       -70,
+       -100
+      ]
+     ]
     },
     {
      "id": "link:heron/upper-arm-link",
@@ -2284,7 +2704,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       0,
+       -225
+      ],
+      [
+       420,
+       -225
+      ],
+      [
+       420,
+       -135
+      ],
+      [
+       0,
+       -135
+      ]
+     ]
     },
     {
      "id": "link:heron/wrist-link",
@@ -2310,7 +2748,25 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       800,
+       -225
+      ],
+      [
+       920,
+       -225
+      ],
+      [
+       920,
+       -135
+      ],
+      [
+       800,
+       -135
+      ]
+     ]
     },
     {
      "id": "robot:heron",
@@ -2362,10 +2818,2793 @@
        0.707108,
        0.0
       ]
-     }
+     },
+     "outline": [
+      [
+       870,
+       -140
+      ],
+      [
+       910,
+       -140
+      ],
+      [
+       910,
+       -100
+      ],
+      [
+       870,
+       -100
+      ]
+     ]
     }
    ],
    "unit": "mm"
+  },
+  "poses": {
+   "pose:heron/home": {
+    "schema": 1,
+    "projection": "body",
+    "width": 110,
+    "bounds": {
+     "x": -110,
+     "y": -1270,
+     "w": 220,
+     "h": 1290
+    },
+    "regions": [],
+    "parts": [
+     {
+      "id": "joint:heron/camera-mount",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 40,
+       "y": -1090,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        60,
+        70,
+        1070
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        40,
+        -1090
+       ],
+       [
+        80,
+        -1090
+       ],
+       [
+        80,
+        -1050
+       ],
+       [
+        40,
+        -1050
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/elbow",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -620,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        70,
+        600
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -620
+       ],
+       [
+        20,
+        -620
+       ],
+       [
+        20,
+        -580
+       ],
+       [
+        -20,
+        -580
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/finger-left-slide",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 10,
+       "y": -1190,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        30,
+        70,
+        1170
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        10,
+        -1190
+       ],
+       [
+        50,
+        -1190
+       ],
+       [
+        50,
+        -1150
+       ],
+       [
+        10,
+        -1150
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/finger-right-slide",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -50,
+       "y": -1190,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        -30,
+        70,
+        1170
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -50,
+        -1190
+       ],
+       [
+        -10,
+        -1190
+       ],
+       [
+        -10,
+        -1150
+       ],
+       [
+        -50,
+        -1150
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/flange-mount",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -1120,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        70,
+        1100
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -1120
+       ],
+       [
+        20,
+        -1120
+       ],
+       [
+        20,
+        -1080
+       ],
+       [
+        -20,
+        -1080
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/gripper-mount",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -1140,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        70,
+        1120
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -1140
+       ],
+       [
+        20,
+        -1140
+       ],
+       [
+        20,
+        -1100
+       ],
+       [
+        -20,
+        -1100
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/shoulder-lift",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -200,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        80,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -200
+       ],
+       [
+        20,
+        -200
+       ],
+       [
+        20,
+        -160
+       ],
+       [
+        -20,
+        -160
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/shoulder-pan",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -120,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        100
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -120
+       ],
+       [
+        20,
+        -120
+       ],
+       [
+        20,
+        -80
+       ],
+       [
+        -20,
+        -80
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/wrist-roll",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -1000,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        70,
+        980
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -1000
+       ],
+       [
+        20,
+        -1000
+       ],
+       [
+        20,
+        -960
+       ],
+       [
+        -20,
+        -960
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/base-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -90,
+       "y": -100,
+       "w": 180,
+       "h": 100
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -90,
+        -100
+       ],
+       [
+        90,
+        -100
+       ],
+       [
+        90,
+        0
+       ],
+       [
+        -90,
+        0
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/camera-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 45,
+       "y": -1085,
+       "w": 30,
+       "h": 30
+      },
+      "pose": {
+       "at": [
+        60,
+        70,
+        1070
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        45,
+        -1085
+       ],
+       [
+        75,
+        -1085
+       ],
+       [
+        75,
+        -1055
+       ],
+       [
+        45,
+        -1055
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/finger-left",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 24,
+       "y": -1250,
+       "w": 12,
+       "h": 80
+      },
+      "pose": {
+       "at": [
+        30,
+        70,
+        1170
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        24,
+        -1250
+       ],
+       [
+        36,
+        -1250
+       ],
+       [
+        36,
+        -1170
+       ],
+       [
+        24,
+        -1170
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/finger-right",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -36,
+       "y": -1250,
+       "w": 12,
+       "h": 80
+      },
+      "pose": {
+       "at": [
+        -30,
+        70,
+        1170
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -36,
+        -1250
+       ],
+       [
+        -24,
+        -1250
+       ],
+       [
+        -24,
+        -1170
+       ],
+       [
+        -36,
+        -1170
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/flange",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -40,
+       "y": -1120,
+       "w": 80,
+       "h": 20
+      },
+      "pose": {
+       "at": [
+        0,
+        70,
+        1100
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -40,
+        -1120
+       ],
+       [
+        40,
+        -1120
+       ],
+       [
+        40,
+        -1100
+       ],
+       [
+        -40,
+        -1100
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/forearm-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -35,
+       "y": -980,
+       "w": 70,
+       "h": 380
+      },
+      "pose": {
+       "at": [
+        0,
+        70,
+        600
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -35,
+        -980
+       ],
+       [
+        35,
+        -980
+       ],
+       [
+        35,
+        -600
+       ],
+       [
+        -35,
+        -600
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/gripper-base",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -50,
+       "y": -1170,
+       "w": 100,
+       "h": 50
+      },
+      "pose": {
+       "at": [
+        0,
+        70,
+        1120
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -50,
+        -1170
+       ],
+       [
+        50,
+        -1170
+       ],
+       [
+        50,
+        -1120
+       ],
+       [
+        -50,
+        -1120
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/shoulder-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -70,
+       "y": -260,
+       "w": 140,
+       "h": 160
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        100
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -70,
+        -260
+       ],
+       [
+        70,
+        -260
+       ],
+       [
+        70,
+        -100
+       ],
+       [
+        -70,
+        -100
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/upper-arm-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -45,
+       "y": -600,
+       "w": 90,
+       "h": 420
+      },
+      "pose": {
+       "at": [
+        0,
+        80,
+        180
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -45,
+        -600
+       ],
+       [
+        45,
+        -600
+       ],
+       [
+        45,
+        -180
+       ],
+       [
+        -45,
+        -180
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/wrist-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -45,
+       "y": -1100,
+       "w": 90,
+       "h": 120
+      },
+      "pose": {
+       "at": [
+        0,
+        70,
+        980
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -45,
+        -1100
+       ],
+       [
+        45,
+        -1100
+       ],
+       [
+        45,
+        -980
+       ],
+       [
+        -45,
+        -980
+       ]
+      ]
+     },
+     {
+      "id": "robot:heron",
+      "kind": "robot",
+      "archetype": "compute",
+      "slot": "lot",
+      "region": "",
+      "rect": {
+       "x": -110,
+       "y": -1270,
+       "w": 220,
+       "h": 1290
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     },
+     {
+      "id": "sensor:heron/wrist-camera",
+      "kind": "sensor",
+      "archetype": "interface",
+      "slot": "inside",
+      "region": "link:heron/camera-link",
+      "rect": {
+       "x": 40,
+       "y": -1090,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        60,
+        70,
+        1070
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        40,
+        -1090
+       ],
+       [
+        80,
+        -1090
+       ],
+       [
+        80,
+        -1050
+       ],
+       [
+        40,
+        -1050
+       ]
+      ]
+     }
+    ],
+    "unit": "mm"
+   },
+   "pose:heron/open": {
+    "schema": 1,
+    "projection": "body",
+    "width": 1090,
+    "bounds": {
+     "x": -110,
+     "y": -280,
+     "w": 1200,
+     "h": 300
+    },
+    "regions": [],
+    "parts": [
+     {
+      "id": "joint:heron/camera-mount",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 870,
+       "y": -140,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        890,
+        70,
+        120
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        870,
+        -140
+       ],
+       [
+        910,
+        -140
+       ],
+       [
+        910,
+        -100
+       ],
+       [
+        870,
+        -100
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/elbow",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 400,
+       "y": -200,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        420,
+        70,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        400,
+        -200
+       ],
+       [
+        440,
+        -200
+       ],
+       [
+        440,
+        -160
+       ],
+       [
+        400,
+        -160
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/finger-left-slide",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 970,
+       "y": -170,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        990,
+        70,
+        150
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        970,
+        -170
+       ],
+       [
+        1010,
+        -170
+       ],
+       [
+        1010,
+        -130
+       ],
+       [
+        970,
+        -130
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/finger-right-slide",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 970,
+       "y": -230,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        990,
+        70,
+        210
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        970,
+        -230
+       ],
+       [
+        1010,
+        -230
+       ],
+       [
+        1010,
+        -190
+       ],
+       [
+        970,
+        -190
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/flange-mount",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 900,
+       "y": -200,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        920,
+        70,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        900,
+        -200
+       ],
+       [
+        940,
+        -200
+       ],
+       [
+        940,
+        -160
+       ],
+       [
+        900,
+        -160
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/gripper-mount",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 920,
+       "y": -200,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        940,
+        70,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        920,
+        -200
+       ],
+       [
+        960,
+        -200
+       ],
+       [
+        960,
+        -160
+       ],
+       [
+        920,
+        -160
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/shoulder-lift",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -200,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        80,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -200
+       ],
+       [
+        20,
+        -200
+       ],
+       [
+        20,
+        -160
+       ],
+       [
+        -20,
+        -160
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/shoulder-pan",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -120,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        100
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -120
+       ],
+       [
+        20,
+        -120
+       ],
+       [
+        20,
+        -80
+       ],
+       [
+        -20,
+        -80
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/wrist-roll",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 780,
+       "y": -200,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        800,
+        70,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        780,
+        -200
+       ],
+       [
+        820,
+        -200
+       ],
+       [
+        820,
+        -160
+       ],
+       [
+        780,
+        -160
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/base-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -90,
+       "y": -100,
+       "w": 180,
+       "h": 100
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -90,
+        -100
+       ],
+       [
+        90,
+        -100
+       ],
+       [
+        90,
+        0
+       ],
+       [
+        -90,
+        0
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/camera-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 875,
+       "y": -135,
+       "w": 30,
+       "h": 30
+      },
+      "pose": {
+       "at": [
+        890,
+        70,
+        120
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        875,
+        -135
+       ],
+       [
+        905,
+        -135
+       ],
+       [
+        905,
+        -105
+       ],
+       [
+        875,
+        -105
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/finger-left",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 990,
+       "y": -121,
+       "w": 80,
+       "h": 12
+      },
+      "pose": {
+       "at": [
+        990,
+        70,
+        115
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        990,
+        -121
+       ],
+       [
+        1070,
+        -121
+       ],
+       [
+        1070,
+        -109
+       ],
+       [
+        990,
+        -109
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/finger-right",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 990,
+       "y": -251,
+       "w": 80,
+       "h": 12
+      },
+      "pose": {
+       "at": [
+        990,
+        70,
+        245
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        990,
+        -251
+       ],
+       [
+        1070,
+        -251
+       ],
+       [
+        1070,
+        -239
+       ],
+       [
+        990,
+        -239
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/flange",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 920,
+       "y": -220,
+       "w": 20,
+       "h": 80
+      },
+      "pose": {
+       "at": [
+        920,
+        70,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        920,
+        -220
+       ],
+       [
+        940,
+        -220
+       ],
+       [
+        940,
+        -140
+       ],
+       [
+        920,
+        -140
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/forearm-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 420,
+       "y": -215,
+       "w": 380,
+       "h": 70
+      },
+      "pose": {
+       "at": [
+        420,
+        70,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        420,
+        -215
+       ],
+       [
+        800,
+        -215
+       ],
+       [
+        800,
+        -145
+       ],
+       [
+        420,
+        -145
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/gripper-base",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 940,
+       "y": -230,
+       "w": 50,
+       "h": 100
+      },
+      "pose": {
+       "at": [
+        940,
+        70,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        940,
+        -230
+       ],
+       [
+        990,
+        -230
+       ],
+       [
+        990,
+        -130
+       ],
+       [
+        940,
+        -130
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/shoulder-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -70,
+       "y": -260,
+       "w": 140,
+       "h": 160
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        100
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -70,
+        -260
+       ],
+       [
+        70,
+        -260
+       ],
+       [
+        70,
+        -100
+       ],
+       [
+        -70,
+        -100
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/upper-arm-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 0,
+       "y": -225,
+       "w": 420,
+       "h": 90
+      },
+      "pose": {
+       "at": [
+        0,
+        80,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        0,
+        -225
+       ],
+       [
+        420,
+        -225
+       ],
+       [
+        420,
+        -135
+       ],
+       [
+        0,
+        -135
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/wrist-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 800,
+       "y": -225,
+       "w": 120,
+       "h": 90
+      },
+      "pose": {
+       "at": [
+        800,
+        70,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        800,
+        -225
+       ],
+       [
+        920,
+        -225
+       ],
+       [
+        920,
+        -135
+       ],
+       [
+        800,
+        -135
+       ]
+      ]
+     },
+     {
+      "id": "robot:heron",
+      "kind": "robot",
+      "archetype": "compute",
+      "slot": "lot",
+      "region": "",
+      "rect": {
+       "x": -110,
+       "y": -280,
+       "w": 1200,
+       "h": 300
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     },
+     {
+      "id": "sensor:heron/wrist-camera",
+      "kind": "sensor",
+      "archetype": "interface",
+      "slot": "inside",
+      "region": "link:heron/camera-link",
+      "rect": {
+       "x": 870,
+       "y": -140,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        890,
+        70,
+        120
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        870,
+        -140
+       ],
+       [
+        910,
+        -140
+       ],
+       [
+        910,
+        -100
+       ],
+       [
+        870,
+        -100
+       ]
+      ]
+     }
+    ],
+    "unit": "mm"
+   },
+   "pose:heron/reach": {
+    "schema": 1,
+    "projection": "body",
+    "width": 923,
+    "bounds": {
+     "x": -110,
+     "y": -474,
+     "w": 1033,
+     "h": 494
+    },
+    "regions": [],
+    "parts": [
+     {
+      "id": "joint:heron/camera-mount",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 673,
+       "y": -130,
+       "w": 55,
+       "h": 56
+      },
+      "pose": {
+       "at": [
+        701,
+        70,
+        102
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        673,
+        -97
+       ],
+       [
+        695,
+        -130
+       ],
+       [
+        728,
+        -107
+       ],
+       [
+        706,
+        -74
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/elbow",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 319,
+       "y": -445,
+       "w": 55,
+       "h": 56
+      },
+      "pose": {
+       "at": [
+        347,
+        70,
+        417
+       ],
+       "rot": [
+        0.884488,
+        0.0,
+        0.466562,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        319,
+        -422
+       ],
+       [
+        352,
+        -445
+       ],
+       [
+        374,
+        -412
+       ],
+       [
+        341,
+        -389
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/finger-left-slide",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 772,
+       "y": -98,
+       "w": 56,
+       "h": 55
+      },
+      "pose": {
+       "at": [
+        800,
+        70,
+        71
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        772,
+        -65
+       ],
+       [
+        795,
+        -98
+       ],
+       [
+        828,
+        -76
+       ],
+       [
+        805,
+        -43
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/finger-right-slide",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 806,
+       "y": -148,
+       "w": 56,
+       "h": 56
+      },
+      "pose": {
+       "at": [
+        834,
+        70,
+        120
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        806,
+        -115
+       ],
+       [
+        829,
+        -148
+       ],
+       [
+        862,
+        -125
+       ],
+       [
+        839,
+        -92
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/flange-mount",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 732,
+       "y": -163,
+       "w": 55,
+       "h": 56
+      },
+      "pose": {
+       "at": [
+        759,
+        70,
+        135
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        732,
+        -130
+       ],
+       [
+        754,
+        -163
+       ],
+       [
+        787,
+        -140
+       ],
+       [
+        765,
+        -107
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/gripper-mount",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 748,
+       "y": -151,
+       "w": 56,
+       "h": 55
+      },
+      "pose": {
+       "at": [
+        776,
+        70,
+        124
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        748,
+        -118
+       ],
+       [
+        771,
+        -151
+       ],
+       [
+        804,
+        -129
+       ],
+       [
+        781,
+        -96
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/shoulder-lift",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -200,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        80,
+        180
+       ],
+       "rot": [
+        0.707105,
+        0.0,
+        0.707108,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -200
+       ],
+       [
+        20,
+        -200
+       ],
+       [
+        20,
+        -160
+       ],
+       [
+        -20,
+        -160
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/shoulder-pan",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -20,
+       "y": -120,
+       "w": 40,
+       "h": 40
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        100
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -20,
+        -120
+       ],
+       [
+        20,
+        -120
+       ],
+       [
+        20,
+        -80
+       ],
+       [
+        -20,
+        -80
+       ]
+      ]
+     },
+     {
+      "id": "joint:heron/wrist-roll",
+      "kind": "joint",
+      "archetype": "function",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 632,
+       "y": -230,
+       "w": 56,
+       "h": 55
+      },
+      "pose": {
+       "at": [
+        660,
+        70,
+        203
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        632,
+        -197
+       ],
+       [
+        655,
+        -230
+       ],
+       [
+        688,
+        -208
+       ],
+       [
+        665,
+        -175
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/base-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -90,
+       "y": -100,
+       "w": 180,
+       "h": 100
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -90,
+        -100
+       ],
+       [
+        90,
+        -100
+       ],
+       [
+        90,
+        0
+       ],
+       [
+        -90,
+        0
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/camera-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 680,
+       "y": -123,
+       "w": 42,
+       "h": 42
+      },
+      "pose": {
+       "at": [
+        701,
+        70,
+        102
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        680,
+        -98
+       ],
+       [
+        697,
+        -123
+       ],
+       [
+        722,
+        -106
+       ],
+       [
+        705,
+        -81
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/finger-left",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 797,
+       "y": -75,
+       "w": 73,
+       "h": 55
+      },
+      "pose": {
+       "at": [
+        800,
+        70,
+        71
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        797,
+        -66
+       ],
+       [
+        804,
+        -75
+       ],
+       [
+        870,
+        -30
+       ],
+       [
+        863,
+        -20
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/finger-right",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 831,
+       "y": -125,
+       "w": 72,
+       "h": 55
+      },
+      "pose": {
+       "at": [
+        834,
+        70,
+        120
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        831,
+        -115
+       ],
+       [
+        837,
+        -125
+       ],
+       [
+        903,
+        -80
+       ],
+       [
+        897,
+        -70
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/flange",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 737,
+       "y": -168,
+       "w": 61,
+       "h": 77
+      },
+      "pose": {
+       "at": [
+        759,
+        70,
+        135
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        737,
+        -102
+       ],
+       [
+        782,
+        -168
+       ],
+       [
+        798,
+        -157
+       ],
+       [
+        753,
+        -91
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/forearm-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 327,
+       "y": -446,
+       "w": 353,
+       "h": 272
+      },
+      "pose": {
+       "at": [
+        347,
+        70,
+        417
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        327,
+        -388
+       ],
+       [
+        366,
+        -446
+       ],
+       [
+        680,
+        -231
+       ],
+       [
+        641,
+        -174
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/gripper-base",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 748,
+       "y": -165,
+       "w": 97,
+       "h": 111
+      },
+      "pose": {
+       "at": [
+        776,
+        70,
+        124
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        748,
+        -82
+       ],
+       [
+        804,
+        -165
+       ],
+       [
+        845,
+        -137
+       ],
+       [
+        789,
+        -54
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/shoulder-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -70,
+       "y": -260,
+       "w": 140,
+       "h": 160
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        100
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -70,
+        -260
+       ],
+       [
+        70,
+        -260
+       ],
+       [
+        70,
+        -100
+       ],
+       [
+        -70,
+        -100
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/upper-arm-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": -25,
+       "y": -454,
+       "w": 397,
+       "h": 311
+      },
+      "pose": {
+       "at": [
+        0,
+        80,
+        180
+       ],
+       "rot": [
+        0.884488,
+        0.0,
+        0.466562,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        -25,
+        -217
+       ],
+       [
+        321,
+        -454
+       ],
+       [
+        372,
+        -380
+       ],
+       [
+        25,
+        -143
+       ]
+      ]
+     },
+     {
+      "id": "link:heron/wrist-link",
+      "kind": "link",
+      "archetype": "store",
+      "slot": "inside",
+      "region": "robot:heron",
+      "rect": {
+       "x": 635,
+       "y": -240,
+       "w": 150,
+       "h": 142
+      },
+      "pose": {
+       "at": [
+        660,
+        70,
+        203
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        635,
+        -165
+       ],
+       [
+        686,
+        -240
+       ],
+       [
+        785,
+        -172
+       ],
+       [
+        734,
+        -98
+       ]
+      ]
+     },
+     {
+      "id": "robot:heron",
+      "kind": "robot",
+      "archetype": "compute",
+      "slot": "lot",
+      "region": "",
+      "rect": {
+       "x": -110,
+       "y": -474,
+       "w": 1033,
+       "h": 494
+      },
+      "pose": {
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "rot": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     },
+     {
+      "id": "sensor:heron/wrist-camera",
+      "kind": "sensor",
+      "archetype": "interface",
+      "slot": "inside",
+      "region": "link:heron/camera-link",
+      "rect": {
+       "x": 673,
+       "y": -130,
+       "w": 55,
+       "h": 56
+      },
+      "pose": {
+       "at": [
+        701,
+        70,
+        102
+       ],
+       "rot": [
+        0.466559,
+        0.0,
+        0.88449,
+        0.0
+       ]
+      },
+      "outline": [
+       [
+        673,
+        -97
+       ],
+       [
+        695,
+        -130
+       ],
+       [
+        728,
+        -107
+       ],
+       [
+        706,
+        -74
+       ]
+      ]
+     }
+    ],
+    "unit": "mm"
+   }
   }
  },
  "domains": [],

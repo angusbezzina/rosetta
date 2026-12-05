@@ -77,6 +77,8 @@ export class Model {
       for (const a of n.aliases ?? []) this.aliases.set(a, n.id);
     }
     for (const v of bundle.graph.variants ?? []) {
+      // A pose is not somewhere parts run or are released.
+      if (v.axis === "pose") continue;
       const a = v.attrs ?? {};
       const env = { id: v.id, name: v.name, axis: v.axis, provider: a.provider, account: a.account, region: a.region, stage: a.stage, variant: v };
       this.envs.set(v.id, env);
@@ -104,14 +106,28 @@ export class Model {
   }
 
   /** The layout the Map draws. A given layout is scaled from its real unit to lots. */
-  layout(p: Projection): Layout {
-    if (p === "body" && this.bundle.layouts.body) {
-      this.body ??= scaleGiven(this.bundle.layouts.body);
-      return this.body;
+  layout(p: Projection, pose: string | null = null): Layout {
+    const body = this.bundle.layouts.body;
+    if (p === "body" && body) {
+      const key = pose && this.bundle.layouts.poses?.[pose] ? pose : "";
+      let l = this.bodies.get(key);
+      if (!l) {
+        // Every pose is drawn at the scale of the file as written, so
+        // switching pose moves parts and never resizes them.
+        l = scaleGiven(key ? this.bundle.layouts.poses![key] : body, scaleGiven(body).perLot);
+        this.bodies.set(key, l);
+      }
+      return l;
     }
     return this.grouped(p);
   }
-  private body: Layout | null = null;
+  private readonly bodies = new Map<string, Layout>();
+
+  /** Named poses the body can be drawn in. */
+  get poses(): { id: string; name: string }[] {
+    const have = this.bundle.layouts.poses ?? {};
+    return (this.bundle.graph.variants ?? []).filter((v) => v.axis === "pose" && have[v.id]).map((v) => ({ id: v.id, name: v.name }));
+  }
 
   /**
    * A layout that groups parts into regions, for the views that need
@@ -280,8 +296,8 @@ const GIVEN_SPAN = 36;
  * spans GIVEN_SPAN. `unit` is kept, and `perLot` says how many units one
  * lot stands for, so a scale bar can be drawn.
  */
-export function scaleGiven(l: Layout): Layout & { perLot: number } {
-  const perLot = Math.max(l.bounds.w, l.bounds.h, 1) / GIVEN_SPAN;
+export function scaleGiven(l: Layout, per?: number): Layout & { perLot: number } {
+  const perLot = per ?? Math.max(l.bounds.w, l.bounds.h, 1) / GIVEN_SPAN;
   const r = (x: Layout["bounds"]) => ({ x: x.x / perLot, y: x.y / perLot, w: x.w / perLot, h: x.h / perLot });
   return {
     ...l,
@@ -289,6 +305,6 @@ export function scaleGiven(l: Layout): Layout & { perLot: number } {
     width: l.width / perLot,
     bounds: r(l.bounds),
     regions: l.regions.map((g) => ({ ...g, rect: r(g.rect) })),
-    parts: l.parts.map((p) => ({ ...p, rect: r(p.rect) })),
+    parts: l.parts.map((p) => ({ ...p, rect: r(p.rect), outline: p.outline?.map(([x, y]) => [x / perLot, y / perLot] as [number, number]) })),
   };
 }

@@ -99,6 +99,16 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     });
     return h("label", { class: "control" }, h("span", {}, label), sel);
   };
+  const poseSelect = () => {
+    const sel = h("select", { "aria-label": "Pose", onchange: (ev: Event) => store.set({ pose: (ev.target as HTMLSelectElement).value || null, proj: "body" }) });
+    sel.append(h("option", { value: "" }, "As the file has it"));
+    for (const p of model.poses) sel.append(h("option", { value: p.id }, p.name));
+    sel.value = store.get().pose ?? "";
+    store.subscribe((st) => {
+      sel.value = st.pose ?? "";
+    });
+    return h("label", { class: "control" }, h("span", {}, "Pose"), sel);
+  };
   const themeBtn = h("button", { type: "button", class: "icon-btn", onclick: () => store.set({ theme: nextTheme(store.get().theme) }) });
   const printBtn = h("button", { type: "button", class: "icon-btn", onclick: () => window.print() }, "Print");
 
@@ -114,6 +124,8 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
       // Only a product whose source gives positions has a real shape.
       ...(model.hasBody ? [["body", "Real shape"] as [string, string]] : []),
     ]),
+    // A body with named poses can be drawn in each.
+    model.poses.length > 0 ? poseSelect() : null,
     select("Connections", "edges", [
       ["selection", "Of the selection"],
       ["all", "All"],

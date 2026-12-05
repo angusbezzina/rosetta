@@ -662,6 +662,7 @@ mod tests {
             logical: rosetta_layout::logical(&g, &Default::default(), None),
             deployment: rosetta_layout::deployment(&g, &Default::default()),
             body: None,
+            poses: Default::default(),
         };
         build(
             g,

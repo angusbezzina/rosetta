@@ -32,6 +32,10 @@ not read.
   projection, `body`: each link where the URDF puts it, at its real size,
   on the Map ("Group by: Real shape") and in exported images
   (`--projection body`), with a scale bar (`docs/layout.md`).
+- **Poses.** Named poses are read from an SRDF file as variants on the
+  `pose` axis. The viewer's Pose menu and `--pose <name>` draw the body in
+  each; parts are drawn by their true outline, so a tilted link looks
+  tilted. A pose outside a joint's declared limits fails `rosetta check`.
 - **Limits can filter by attribute:** `select = { kind = "joint", with =
   { type = "prismatic" } }`.
 - **Typed attributes, on connections too.** `attrs` values are text,

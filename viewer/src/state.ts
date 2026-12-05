@@ -21,6 +21,8 @@ export interface State {
   layers: Record<string, boolean>;
   /** Stage shown (`prod`, `staging`…); null for the default (production), `all` for every stage. */
   env: string | null;
+  /** The named pose a body is drawn in (a variant ID); null for the file as written. */
+  pose: string | null;
   tour: string | null;
   step: number;
 }
@@ -35,6 +37,7 @@ export const DEFAULTS: State = {
   theme: "auto",
   layers: {},
   env: null,
+  pose: null,
   tour: null,
   step: 0,
 };
@@ -67,6 +70,7 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
     theme: oneOf(p.get("theme"), THEMES, base.theme),
     layers,
     env: p.get("env") ?? null,
+    pose: p.get("pose") ?? null,
     tour: p.get("tour") ?? null,
     step: Number.isFinite(step) && step >= 0 ? step : 0,
   };
@@ -87,6 +91,7 @@ export function toHash(s: State, base: State = DEFAULTS): string {
     .map(([k, v]) => (v ? k : `-${k}`));
   if (layers.length) p.set("layers", layers.join(","));
   if (s.env) p.set("env", s.env);
+  if (s.pose) p.set("pose", s.pose);
   if (s.tour) {
     p.set("tour", s.tour);
     if (s.step) p.set("step", String(s.step));

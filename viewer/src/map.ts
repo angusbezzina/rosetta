@@ -105,7 +105,7 @@ export class MapView {
 
   /** Draw regions and cards for the current projection. */
   private build(st: State, keepCamera = false): void {
-    this.layout = this.model.layout(st.proj);
+    this.layout = this.model.layout(st.proj, st.pose);
     clear(this.regionsLayer);
     clear(this.partsLayer);
     this.cards.clear();
@@ -183,6 +183,9 @@ export class MapView {
     g.append(s("title", {}, `${name} (${p.id})`));
     if (mark) {
       g.append(s("circle", { class: "card", cx: x + w / 2, cy: y + h / 2, r: 0.28 }));
+    } else if (p.outline && p.outline.length >= 3) {
+      // The part's true outline: a tilted link looks tilted.
+      g.append(s("polygon", { class: "card", points: p.outline.map(([px, py]) => `${px},${py}`).join(" ") }));
     } else {
       g.append(s("rect", { class: "card", x, y, width: w, height: h, rx: root ? 0.3 : 0.08 }));
     }
@@ -321,7 +324,9 @@ export class MapView {
   /** Apply selection, blast radius and edges. */
   update(st: State, prev: State | null): void {
     if (prev && prev.proj !== st.proj) this.build(st);
-    if (!prev || prev.proj !== st.proj || prev.env !== st.env || JSON.stringify(prev.layers) !== JSON.stringify(st.layers)) this.decorate(st);
+    // A new pose moves parts; the camera stays where the reader put it.
+    else if (prev && prev.pose !== st.pose && st.proj === "body") this.build(st, true);
+    if (!prev || prev.proj !== st.proj || prev.pose !== st.pose || prev.env !== st.env || JSON.stringify(prev.layers) !== JSON.stringify(st.layers)) this.decorate(st);
     const sel = st.sel ? this.model.resolve(st.sel) : undefined;
     const hops = sel ? this.model.blast(sel, st.blast) : null;
     this.el.classList.toggle("has-selection", !!sel);

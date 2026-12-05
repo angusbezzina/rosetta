@@ -426,6 +426,40 @@ fn limit_rule() {
 }
 
 #[test]
+fn a_pose_outside_a_joints_limits_is_a_limit_finding() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path().join("arm");
+    std::fs::create_dir(&d).unwrap();
+    write(
+        &d,
+        "arm.urdf",
+        r#"<robot name="arm"><link name="a"/><link name="b"/>
+<joint name="elbow" type="revolute"><parent link="a"/><child link="b"/>
+<limit lower="-1" upper="1" effort="10" velocity="1"/></joint></robot>"#,
+    );
+    let srdf = |v: &str| {
+        format!(
+            r#"<robot name="arm"><group_state name="up" group="g"><joint name="elbow" value="{v}"/></group_state></robot>"#
+        )
+    };
+    write(&d, "arm.srdf", &srdf("0.5"));
+    git(&d, &["init", "-q"]);
+    let o = rosetta(&d, &["init", "--no-github"]);
+    assert!(o.status.success(), "{}", stderr(&o));
+    let atlas = std::fs::read_to_string(d.join(".rosetta/atlas.toml")).unwrap();
+    assert!(atlas.contains(r#"profiles = ["robot"]"#), "{atlas}");
+    let (ok, err) = check(&d, &[]);
+    assert!(ok, "{err}");
+    write(&d, "arm.srdf", &srdf("1.5"));
+    let (ok, err) = check(&d, &[]);
+    assert!(!ok);
+    assert!(
+        err.contains("arm.srdf:1: error[limit]: pose `up` sets joint:arm/elbow to 1.5 rad, over its upper limit of 1 rad"),
+        "{err}"
+    );
+}
+
+#[test]
 fn missing_why_rule() {
     let t = product();
     let d = dir(&t);

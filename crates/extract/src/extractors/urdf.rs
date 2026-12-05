@@ -270,6 +270,57 @@ fn robot(f: &mut Fragment, file: &str, doc: &Document) {
     }
 }
 
+/// Named poses from an SRDF file (MoveIt's `group_state`): each is a
+/// variant on the `pose` axis that sets joint positions. A joint this
+/// repo's URDF does not define is skipped.
+fn poses(f: &mut Fragment, file: &str, doc: &Document) {
+    let root = doc.root_element();
+    if !root.has_tag_name("robot") {
+        return;
+    }
+    let slug = slugify(root.attribute("name").unwrap_or("robot"));
+    for gs in root.children().filter(|c| c.has_tag_name("group_state")) {
+        let Some(name) = gs.attribute("name") else {
+            continue;
+        };
+        let Some(id) = part_id("pose", &slug, name) else {
+            continue;
+        };
+        let here = at(file, doc, gs, &format!("robot/group_state[@name='{name}']"));
+        let mut set = Vec::new();
+        for j in gs.children().filter(|c| c.has_tag_name("joint")) {
+            let (Some(jname), Some(v)) = (j.attribute("name"), j.attribute("value").and_then(num))
+            else {
+                continue;
+            };
+            let Some(jid) = part_id("joint", &slug, jname) else {
+                continue;
+            };
+            let Some(joint) = f.graph.nodes.iter().find(|n| n.id == jid) else {
+                f.warn(
+                    WarningCode::Unparsed,
+                    &here,
+                    format!("pose `{name}` sets joint `{jname}`, which no URDF here defines"),
+                );
+                continue;
+            };
+            let unit = if joint.attrs.text("type") == Some("prismatic") {
+                "m"
+            } else {
+                "rad"
+            };
+            set.push((jid, format!("{v} {unit}")));
+        }
+        let v = f.environment(id, name, Source::Declared, &here);
+        for (jid, value) in set {
+            v.set
+                .entry(jid)
+                .or_default()
+                .insert("position".into(), value);
+        }
+    }
+}
+
 impl Extractor for Urdf {
     fn name(&self) -> &'static str {
         "urdf"
@@ -300,6 +351,20 @@ impl Extractor for Urdf {
                     }
                     robot(&mut f, file, &doc);
                 }
+                Err(e) => f.warn(
+                    WarningCode::Unparsed,
+                    &At::new(file, Some(e.pos().row)),
+                    format!("not well-formed XML: {e}"),
+                ),
+            }
+        }
+        let srdf: Vec<String> = cx.files.ending(".srdf").map(str::to_string).collect();
+        for file in &srdf {
+            let Ok(src) = cx.files.read(file) else {
+                continue;
+            };
+            match Document::parse(&src) {
+                Ok(doc) => poses(&mut f, file, &doc),
                 Err(e) => f.warn(
                     WarningCode::Unparsed,
                     &At::new(file, Some(e.pos().row)),

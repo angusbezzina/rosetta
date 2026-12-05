@@ -63,3 +63,36 @@ test("software offers no real-shape projection", async () => {
   await new Promise((r) => setTimeout(r, 0));
   assert.ok(![...document.querySelectorAll("select option")].some((o) => (o as HTMLOptionElement).value === "body"));
 });
+
+test("a named pose redraws the body in place, at the same scale", async () => {
+  installDom("#proj=body");
+  const m = new Model(fixture("robot-arm"));
+  assert.deepEqual(m.poses.map((p) => p.name).sort(), ["home", "open", "reach"]);
+  assert.ok(!m.environments.some((e) => e.id.startsWith("pose:")), "a pose is not an environment");
+  const rest = m.layout("body");
+  const reach = m.layout("body", "pose:heron/reach");
+  assert.notEqual(rest, reach);
+  assert.equal((rest as { perLot?: number }).perLot, (reach as { perLot?: number }).perLot);
+  const part = (l: typeof rest, id: string) => l.parts.find((p) => p.id === id)!;
+  // The base does not move; the wrist does.
+  assert.deepEqual(part(rest, "link:heron/base-link").rect, part(reach, "link:heron/base-link").rect);
+  assert.notDeepEqual(part(rest, "link:heron/wrist-link").rect, part(reach, "link:heron/wrist-link").rect);
+  // A tilted link has an outline that is not its bounding rectangle.
+  const o = part(reach, "link:heron/forearm-link").outline!;
+  assert.ok(o.length >= 4);
+  assert.equal(m.layout("body", "pose:heron/nope"), rest, "an unknown pose is the file as written");
+
+  const store = mount(document.getElementById("app")!, fixture("robot-arm"), { city: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
+  await new Promise((r) => setTimeout(r, 0));
+  const points = () => document.querySelector(`[data-id="link:heron/forearm-link"] polygon`)!.getAttribute("points");
+  const before = points();
+  const view = document.querySelector("svg.map")!.getAttribute("viewBox");
+  const sel = document.querySelector<HTMLSelectElement>(`select[aria-label="Pose"]`)!;
+  assert.deepEqual([...sel.options].map((o) => o.textContent), ["As the file has it", "home", "open", "reach"]);
+  store.set({ pose: "pose:heron/reach" });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.notEqual(points(), before);
+  assert.equal(document.querySelector("svg.map")!.getAttribute("viewBox"), view, "the camera stays");
+  assert.equal(sel.value, "pose:heron/reach");
+  assert.equal(document.querySelectorAll("g.part.given").length, 21);
+});

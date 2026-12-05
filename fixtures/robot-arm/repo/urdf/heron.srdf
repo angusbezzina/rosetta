@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- Heron's planning groups and named poses. Written for Rosetta's tests. CC0. -->
+<robot name="heron">
+  <group name="arm">
+    <chain base_link="base_link" tip_link="flange"/>
+  </group>
+  <group name="gripper">
+    <joint name="finger_left_slide"/>
+    <joint name="finger_right_slide"/>
+  </group>
+  <group_state name="home" group="arm">
+    <joint name="shoulder_pan" value="0"/>
+    <joint name="shoulder_lift" value="-1.5708"/>
+    <joint name="elbow" value="0"/>
+    <joint name="wrist_roll" value="0"/>
+  </group_state>
+  <group_state name="reach" group="arm">
+    <joint name="shoulder_pan" value="0"/>
+    <joint name="shoulder_lift" value="-0.6"/>
+    <joint name="elbow" value="1.2"/>
+    <joint name="wrist_roll" value="0"/>
+  </group_state>
+  <group_state name="open" group="gripper">
+    <joint name="finger_left_slide" value="0.035"/>
+    <joint name="finger_right_slide" value="0.035"/>
+  </group_state>
+</robot>

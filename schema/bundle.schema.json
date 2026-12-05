@@ -691,6 +691,13 @@
         },
         "logical": {
           "$ref": "#/$defs/Layout"
+        },
+        "poses": {
+          "description": "The body in each named pose, by the pose's variant ID.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Layout"
+          }
         }
       },
       "required": [
@@ -932,6 +939,19 @@
         },
         "kind": {
           "$ref": "#/$defs/Kind"
+        },
+        "outline": {
+          "description": "In a given layout: the part's outline in the plane the Map draws,\nas a convex polygon. `rect` is its bounding rectangle.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "maxItems": 2,
+            "minItems": 2
+          }
         },
         "pinned": {
           "description": "Placed where the overlay pins it.",
