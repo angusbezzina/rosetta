@@ -145,8 +145,13 @@ html[data-explorer], html[data-explorer] body {
 .ex-actions button { padding: 10px 15px; border: 1px solid #bbcac8; border-radius: 7px; font-size: 15px }
 .explorer .ex-actions .ex-primary { border-color: var(--ink) }
 @media (min-width: 851px) {
-  .ex-side { scroll-padding-bottom: 86px }
-  .ex-actions { position: sticky; bottom: -16px; padding-bottom: 16px; margin-bottom: -16px }
+  /* Keep the bottom inset inside the scrolling content, so references
+     cannot appear below the sticky journey controls. */
+  .ex-side { padding-bottom: 0; scroll-padding-bottom: 86px }
+  .ex-side > div { padding-bottom: clamp(24px, 2.7vw, 46px) }
+  .ex-actions { position: sticky; bottom: 0; padding-bottom: 16px; margin-bottom: -16px }
+  .ex-toolbar .ex-switch button { padding-inline: 9px }
+  .ex-filters .btn { padding-inline: 8px }
 }
 
 @media (max-width: 1290px) {
