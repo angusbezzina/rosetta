@@ -25,11 +25,12 @@
 
 use crate::files::{parent, under};
 use crate::registry::{Ecosystem, Registry, Role, Service};
-use crate::unit::{Unit, unit_at};
+use crate::unit::{Unit, files_in, unit_at};
 use crate::{At, Context, ExtractError, Extractor, Fragment, RecordKind, WarningCode, line_of};
 use regex::Regex;
 use rosetta_ir::{EdgeKind, Id, Source};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
 
 pub struct Manifests;
 
@@ -221,8 +222,8 @@ fn js_entry(rel_in_unit: &str) -> bool {
         || name.contains(".config.")
 }
 
-/// An import of package `name` in `src`, returning its line.
-fn import_line(eco: Ecosystem, name: &str, src: &str) -> Option<u32> {
+/// Compile once per package, even when a project has many source files.
+fn import_pattern(eco: Ecosystem, name: &str) -> Option<Regex> {
     let pat = match eco {
         Ecosystem::Npm => format!(
             r#"(?:from\s+|require\(\s*|import\(\s*|import\s+)['"]{}(?:/[^'"]*)?['"]"#,
@@ -249,9 +250,7 @@ fn import_line(eco: Ecosystem, name: &str, src: &str) -> Option<u32> {
         Ecosystem::Go => format!(r#""{}(?:/[^"]*)?""#, regex::escape(name)),
         Ecosystem::Crates => format!(r"\b{}::", regex::escape(&name.replace('-', "_"))),
     };
-    let re = Regex::new(&pat).ok()?;
-    let m = re.find(src)?;
-    Some(crate::line_at(src, m.start()))
+    Regex::new(&pat).ok()
 }
 
 /// Where a unit imports a package: live sites, and whether any dead ones.
@@ -263,6 +262,7 @@ struct Uses {
 /// A unit's source files, for import and liveness checks.
 pub(crate) struct UnitSources {
     files: Vec<(String, String)>,
+    imported: OnceLock<BTreeSet<String>>,
 }
 
 impl UnitSources {
@@ -272,11 +272,8 @@ impl UnitSources {
     }
 
     pub(crate) fn load(cx: &Context, unit: &Unit, units: &[String]) -> UnitSources {
-        let files = cx
-            .files
-            .all()
+        let files = files_in(cx, &unit.dir)
             .iter()
-            .filter(|p| unit.dir.is_empty() || under(p, &unit.dir))
             .filter(|p| SOURCE_EXTS.contains(&ext(p)))
             // Files of a nested unit belong to it.
             .filter(|p| {
@@ -294,7 +291,43 @@ impl UnitSources {
             })
             .filter_map(|p| cx.files.read(p).ok().map(|s| (p.clone(), s)))
             .collect();
-        UnitSources { files }
+        UnitSources {
+            files,
+            imported: OnceLock::new(),
+        }
+    }
+
+    /// A slash followed by a filename stem and either closing quote is
+    /// the existing JS liveness signal. Index those suffixes once per unit
+    /// instead of searching the entire source tree for each candidate.
+    fn imported_paths(&self) -> BTreeSet<String> {
+        let mut candidates: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for (path, _) in &self.files {
+            if matches!(ext(path), "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs") {
+                let name = path.rsplit('/').next().unwrap_or(path);
+                let stem = name.split('.').next().unwrap_or(name);
+                candidates.entry(stem).or_default().push(path);
+            }
+        }
+        let mut imported = BTreeSet::new();
+        let longest = candidates.keys().map(|s| s.len()).max().unwrap_or(0);
+        for (source, text) in &self.files {
+            for suffix in text.split('/').skip(1) {
+                for (end, _) in suffix.match_indices(['\'', '"']) {
+                    if end > longest {
+                        break;
+                    }
+                    if let Some(paths) = candidates.get(&suffix[..end]) {
+                        for &path in paths {
+                            if path != source {
+                                imported.insert(path);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        imported.into_iter().map(str::to_owned).collect()
     }
 
     /// Whether a file is dead code: under `legacy/` and the like, or a JS/TS
@@ -307,25 +340,19 @@ impl UnitSources {
         if !matches!(ext(rel), "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs") || js_entry(r) {
             return false;
         }
-        let name = rel.rsplit('/').next().unwrap_or(rel);
-        let stem = name.split('.').next().unwrap_or(name);
-        let target = if stem == "index" {
-            parent(rel).rsplit('/').next().unwrap_or(stem)
-        } else {
-            stem
-        };
-        let needle_a = format!("/{target}'");
-        let needle_b = format!("/{target}\"");
         !self
-            .files
-            .iter()
-            .any(|(p, s)| p != rel && (s.contains(&needle_a) || s.contains(&needle_b)))
+            .imported
+            .get_or_init(|| self.imported_paths())
+            .contains(rel)
     }
 
     fn uses(&self, unit: &Unit, dep: &Dep) -> Uses {
         let mut u = Uses {
             live: None,
             dead: None,
+        };
+        let Some(pattern) = import_pattern(dep.eco, &dep.name) else {
+            return u;
         };
         for (p, s) in &self.files {
             let wants = match dep.eco {
@@ -337,8 +364,8 @@ impl UnitSources {
             if !wants {
                 continue;
             }
-            if let Some(line) = import_line(dep.eco, &dep.name, s) {
-                let at = At::new(p, Some(line));
+            if let Some(m) = pattern.find(s) {
+                let at = At::new(p, Some(crate::line_at(s, m.start())));
                 if self.is_dead(unit, p) {
                     u.dead.get_or_insert(at);
                 } else {
@@ -543,6 +570,37 @@ mod tests {
         }
         let cx = Context::scan(tmp.path(), None, &[]).unwrap();
         (tmp, cx)
+    }
+
+    #[test]
+    fn imported_stems_keep_self_references_and_neighbouring_units_separate() {
+        let (_tmp, cx) = cx(&[
+            ("ui/package.json", r#"{"name":"ui"}"#),
+            (
+                "ui/index.ts",
+                "import './a/box'; import \"./café\"; import './legacy/drop'",
+            ),
+            ("ui/a/box.tsx", ""),
+            ("ui/b/box.extra.ts", ""),
+            ("ui/café.ts", ""),
+            ("ui/legacy/drop.ts", ""),
+            ("ui/alone.ts", "import './alone';"),
+            ("ui-next/main.ts", "import './alone';"),
+            ("ui2/main.ts", "import './alone';"),
+        ]);
+        let unit = unit_at(&cx, "ui").unwrap();
+        let sources = UnitSources::load(&cx, &unit, &[]);
+        assert_eq!(sources.files().len(), 6);
+        for path in [
+            "ui/a/box.tsx",
+            "ui/b/box.extra.ts",
+            "ui/café.ts",
+            "ui/index.ts",
+        ] {
+            assert!(!sources.is_dead(&unit, path), "{path}");
+        }
+        assert!(sources.is_dead(&unit, "ui/alone.ts"));
+        assert!(sources.is_dead(&unit, "ui/legacy/drop.ts"));
     }
 
     #[test]

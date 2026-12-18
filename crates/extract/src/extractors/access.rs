@@ -469,6 +469,9 @@ fn scan(src: &str, redis: &[String]) -> Vec<(Hit, usize)> {
             hit("writes", "redis", None, pos);
         }
         for c in redis {
+            if !src.contains(c) {
+                continue;
+            }
             let op_re = Regex::new(&format!(r"\b{}\.(\w+)\(", regex::escape(c))).expect("valid");
             for m in op_re.captures_iter(src) {
                 let op = m[1].to_ascii_lowercase();
@@ -607,10 +610,12 @@ impl Extractor for Access {
                     redis.push(c[1].to_string());
                 }
             }
-            for (_, src) in &live {
-                for c in PIPELINE.captures_iter(src) {
-                    if redis.contains(&c[2].to_string()) {
-                        redis.push(c[1].to_string());
+            if !redis.is_empty() {
+                for (_, src) in &live {
+                    for c in PIPELINE.captures_iter(src) {
+                        if redis.contains(&c[2].to_string()) {
+                            redis.push(c[1].to_string());
+                        }
                     }
                 }
             }

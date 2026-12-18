@@ -1036,7 +1036,7 @@ pub fn serve_with(
             "warning: serving on {host}: anyone who can reach this machine can see the map and write to .rosetta/"
         );
     }
-    let server = rosetta_serve::server::Server::new(rosetta_serve::server::Config {
+    let cfg = rosetta_serve::server::Config {
         root: root.to_path_buf(),
         addr: std::net::SocketAddr::new(host, port),
         by: crate::who(),
@@ -1044,12 +1044,11 @@ pub fn serve_with(
         editor: editor(),
         study,
         results,
-    })
-    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    };
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
-    rt.block_on(rosetta_serve::server::run(server, |addr| {
+    rt.block_on(rosetta_serve::server::launch(cfg, |addr| {
         let url = format!(
             "http://{}/",
             if addr.ip().is_loopback() {

@@ -87,7 +87,7 @@ same body from the side.
 
 The 3D World ([world.md](world.md)) is a separate chunk that loads only when
 the World opens. The Map needs no WebGL. The served software explorer initially loads about
-166 KB gzipped against the 250 KB budget enforced by `npm run size`.
+169 KB gzipped against the 250 KB budget enforced by `npm run size`.
 The cutaway and World share a lazy Three.js chunk. The detailed Atlas
 loads its own lettering separately.
 

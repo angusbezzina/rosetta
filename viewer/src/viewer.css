@@ -2,3 +2,24 @@
 @import "./explorer/explorer.css";
 @import "./explorer/map.css";
 @import "./explorer/cutaway.css";
+
+.startup {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 28px;
+  color: #213541;
+  background: radial-gradient(circle, #75847940 .8px, transparent 1px) center / 19px 19px, #f6f5ef;
+  font: 16px/1.5 "Space Grotesk", sans-serif;
+}
+.startup section { width: min(100%, 460px) }
+.startup strong { color: #216c66; font-size: 21px; letter-spacing: -.04em }
+.startup h1 { font-size: clamp(32px, 5vw, 44px); line-height: 1.1; letter-spacing: -.05em; margin: 10px 0 24px }
+.startup ui-progress-track { display: block; height: 5px; border-radius: 5px; overflow: hidden; background: #d8e3de }
+.startup ui-progress-indicator { display: block; height: 100%; width: 36%; border-radius: inherit; background: #298279 }
+.startup #startup-time { font: 13px "IBM Plex Mono", monospace; color: #435661 }
+.startup button { background: #213541; color: white; border: none; padding: 10px 16px; border-radius: 7px; cursor: pointer }
+@media (prefers-reduced-motion: no-preference) {
+  .startup ui-progress-indicator { animation: scanning 1.6s ease-in-out infinite alternate }
+}
+@keyframes scanning { to { transform: translateX(178%) } }

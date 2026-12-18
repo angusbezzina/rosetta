@@ -10,6 +10,27 @@ the detailed Map, World and proposal tools. It runs on `http://localhost:4317/`.
 updates as you save files, and edits made in the viewer are written to
 `.rosetta/` as proposals for a pull request.
 
+## What to expect at startup
+
+When using Cargo, compilation finishes before the line that starts with
+`Running`. For large repositories use the release build from the Rosetta
+checkout.
+
+```sh
+cargo run --release --locked -p rosetta-cli -- atlas serve ../your-repo --open
+```
+
+The server prints its URL as soon as it binds the port. You can open that
+URL while Rosetta works. The browser and terminal show the current stage,
+elapsed time, the number of files found and which checks are still running.
+The checks run in parallel and vary in cost. A single remaining check may
+take most of the time. The terminal repeats the current stage every five
+seconds until the map is ready. The browser switches to the map automatically.
+
+Keep the terminal open for live updates. Press Ctrl-C to stop the server.
+If the browser loses the connection during startup, look for an error
+in the terminal and restart the command before retrying.
+
 ## The server (E8.1)
 
 The server is axum with a WebSocket, and it binds to `127.0.0.1` by
@@ -25,10 +46,13 @@ to `.rosetta/`. Two more defences:
 | Route | Does |
 |---|---|
 | `GET /`, `GET /<file>` | the viewer (`viewer/dist`, embedded at build time) |
-| `GET /api/bundle` | the bundle; `x-rosetta-rev` names its revision |
+| `GET /api/bundle` | HTTP 202 with `message` and `elapsed_ms` during startup, then HTTP 200 with the bundle and its `x-rosetta-rev` header |
 | `GET /api/ws` | patches as the bundle changes |
 | `POST /api/edit` | write-back (below) |
 | `GET /api/queue` | the review queue (below) |
+
+Clients should retry a 202 response until they receive the first complete
+bundle. The other API endpoints return 503 during startup.
 
 The bundle served locally carries the repo's absolute path, so evidence
 and reasons link straight into an editor (`ROSETTA_EDITOR`, default

@@ -55,6 +55,16 @@ impl Incremental {
     /// Extract again. `changed` lists repo-relative paths that changed since
     /// the last pass; `None` means unknown, and everything runs.
     pub fn pass(&mut self, changed: Option<&[String]>) -> Result<Pass, ExtractError> {
+        self.pass_with_progress(changed, |_, _, _| {})
+    }
+
+    /// Report the file count, total jobs and remaining extractor names as
+    /// workers finish. Fragment merging still follows registration order.
+    pub fn pass_with_progress(
+        &mut self,
+        changed: Option<&[String]>,
+        report: impl Fn(usize, usize, &[&'static str]) + Sync,
+    ) -> Result<Pass, ExtractError> {
         let cx = Context::scan(&self.root, self.repo.clone(), &self.ignore)?;
         let listing_changed = cx.files.all() != self.listing.as_slice();
         let changed: Option<BTreeSet<&str>> =
@@ -84,7 +94,14 @@ impl Incremental {
             .zip(&contexts)
             .map(|(&i, (c, _))| (self.extractors[i].as_ref(), c))
             .collect();
-        let fresh = run_parallel(&jobs)?;
+        let pending = std::sync::Mutex::new(jobs.iter().map(|(e, _)| e.name()).collect::<Vec<_>>());
+        let count = cx.files.all().len();
+        report(count, jobs.len(), &pending.lock().expect("pending jobs"));
+        let fresh = run_parallel(&jobs, &|name| {
+            let mut left = pending.lock().expect("pending jobs");
+            left.retain(|&job| job != name);
+            report(count, jobs.len(), &left);
+        })?;
         let mut rerun = Vec::new();
         for ((&i, (_, reads)), fragment) in stale.iter().zip(&contexts).zip(fresh) {
             let reads = reads.lock().map(|r| r.clone()).unwrap_or_default();
@@ -118,6 +135,26 @@ impl Incremental {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_counts_completed_workers_before_linking() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("package.json"), r#"{"name":"demo"}"#).unwrap();
+        let mut inc = Incremental::new(tmp.path(), None, &[]);
+        let remaining = std::sync::Mutex::new(Vec::new());
+        let pass = inc
+            .pass_with_progress(None, |files, total, pending| {
+                assert_eq!(files, 1);
+                let mut events = remaining.lock().unwrap();
+                assert_eq!(total - pending.len(), events.len());
+                events.push(pending.to_vec());
+            })
+            .unwrap();
+        let stages = remaining.into_inner().unwrap();
+        assert_eq!(stages[0], pass.rerun);
+        assert!(stages.last().unwrap().is_empty());
+        assert_eq!(stages.len(), pass.rerun.len() + 1);
+    }
 
     #[test]
     fn only_affected_extractors_run_and_the_result_matches_a_full_run() {

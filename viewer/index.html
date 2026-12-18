@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosetta atlas</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <main class="startup">
+    <section>
+      <strong>Rosetta</strong>
+      <h1>Building your map</h1>
+      <ui-progress aria-label="Preparing repository map">
+        <ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track>
+      </ui-progress>
+      <p id="startup-message" role="status">Connecting to the local server…</p>
+      <span id="startup-time"></span>
+      <noscript>Enable JavaScript to open the interactive map.</noscript>
+    </section>
+  </main>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
