@@ -191,7 +191,7 @@ export class MapView {
     clear(this.title);
     this.title.append(cartouche(this.model.bundle.product.name, by));
     if (keepCamera) return;
-    // Open where the City (or an earlier Map) was looking (E7.7).
+    // Open where the World (or an earlier Map) was looking (E7.7).
     const v = getViewport(st.proj);
     if (v && v.w > 0) {
       const h = v.w * 0.62;

@@ -17,7 +17,7 @@ const root = document.getElementById("app") ?? document.body;
 load()
   .then(({ bundle, rev }) => {
     const live = rev !== null;
-    const app = mount(root, bundle, { city: () => import("./city"), remember: true, live });
+    const app = mount(root, bundle, { world: () => import("./world"), remember: true, live });
     if (live) {
       connect({
         rev,

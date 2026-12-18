@@ -51,7 +51,7 @@ description = "Invoices for small teams."
 profiles = ["software"]         # the vocabularies and extractors that apply (docs/profiles.md); this is the default
 
 [view]
-default = "map"                 # map | city | outline   (D5: map)
+default = "map"                 # map | world | outline  (D5: map)
 projection = "logical"          # logical | deployment   (D6)
 layers = { delivery = true }    # graph layers shown by default; unlisted layers are off
 hidden = ["svc:legacy-admin"]   # parts hidden from every view

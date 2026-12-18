@@ -130,7 +130,7 @@ export const SKINS = new Map<string, Skin>([
   [blocksSkin.name, blocksSkin],
 ]);
 
-/** Add a skin; the City picks it up by name (`#skin=<name>`). */
+/** Add a skin; the World picks it up by name (`#skin=<name>`). */
 export function registerSkin(s: Skin): void {
   SKINS.set(s.name, s);
 }

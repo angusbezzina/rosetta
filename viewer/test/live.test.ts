@@ -111,7 +111,7 @@ test("a tour is recorded in the viewer and saved to the overlay", async () => {
   fakeFetch(log);
   const { store } = mount(document.getElementById("app")!, fixture(), { remember: false, live: true });
   await tick();
-  const menu = [...document.querySelectorAll("details.menu")].find((d) => d.textContent?.startsWith("Tours"))!;
+  const menu = [...document.querySelectorAll("ui-popover.menu")].find((d) => d.textContent?.startsWith("Tours"))!;
   [...menu.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Record"))!.click();
   const bar = document.querySelector(".tour-bar") as HTMLElement;
   (bar.querySelector("#tour-title") as HTMLInputElement).value = "Buying";

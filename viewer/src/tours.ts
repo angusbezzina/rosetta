@@ -1,17 +1,19 @@
 // Tours (E9.4): narrated paths through the map, authored in the overlay or
 // recorded here. Playback drives the shared selection, so the Map and the
-// City both follow each step.
-import { ArrowLeft, ArrowRight } from "lucide";
+// World both follow each step.
+import { ArrowLeft, ArrowRight, Route } from "lucide";
 import { clear, h } from "./dom";
 import { iconSvg } from "./ink";
 import { postEdit } from "./live";
 import type { Model } from "./model";
 import type { State, Store } from "./state";
+import { type Popover, button, popover } from "./ui";
 
 export class Tours {
   readonly menu: HTMLElement;
   readonly bar: HTMLElement;
   private readonly list: HTMLElement;
+  private readonly pop: Popover;
   private recording: { title: string; steps: { target: string; title: string; text: string }[] } | null = null;
 
   constructor(
@@ -19,8 +21,9 @@ export class Tours {
     private readonly store: Store,
     private readonly live: boolean,
   ) {
-    this.list = h("div", { class: "menu-body" });
-    this.menu = h("details", { class: "menu" }, h("summary", { class: "icon-btn" }, "Tours"), this.list);
+    this.pop = popover("Tours", Route);
+    this.list = this.pop.body;
+    this.menu = this.pop.el;
     this.bar = h("section", { class: "tour-bar", "aria-label": "Tour", hidden: true, tabindex: -1 });
     this.bar.addEventListener("keydown", (ev) => {
       if (ev.key === "ArrowRight") this.go(1);
@@ -47,23 +50,18 @@ export class Tours {
     if (!tours.length) this.list.append(h("p", { class: "muted small" }, "No tours yet."));
     for (const t of tours) {
       this.list.append(
-        h(
-          "button",
-          {
-            type: "button",
-            class: "menu-item",
-            onclick: () => {
-              (this.menu as HTMLDetailsElement).open = false;
-              this.store.set({ tour: t.id, step: 0 });
-            },
+        button(
+          [h("strong", {}, t.title), h("span", { class: "muted small" }, ` ${t.steps.length} steps`)],
+          () => {
+            this.pop.close();
+            this.store.set({ tour: t.id, step: 0 });
           },
-          h("strong", {}, t.title),
-          h("span", { class: "muted small" }, ` ${t.steps.length} steps`),
+          { class: "menu-item" },
         ),
       );
     }
     if (this.live) {
-      this.list.append(h("button", { type: "button", class: "menu-item", onclick: () => this.startRecording() }, "Record a tour…"));
+      this.list.append(button("Record a tour…", () => this.startRecording(), { class: "menu-item" }));
     }
   }
 
@@ -110,7 +108,7 @@ export class Tours {
   // ── recording ────────────────────────────────────────────────────────────
 
   private startRecording(): void {
-    (this.menu as HTMLDetailsElement).open = false;
+    this.pop.close();
     this.store.set({ tour: null, step: 0 });
     this.recording = { title: "", steps: [] };
     this.renderRecorder();

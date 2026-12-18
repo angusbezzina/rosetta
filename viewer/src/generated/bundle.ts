@@ -730,7 +730,7 @@ export interface ViewInfo {
   /**
    * The view new readers open on.
    */
-  default: "map" | "city" | "outline";
+  default: "map" | "world" | "outline";
   /**
    * Parts hidden from every view.
    */

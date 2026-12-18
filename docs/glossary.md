@@ -75,7 +75,7 @@ In the viewer, **Glossary** lists the published terms, and each term's
 parts are links that select the part and fly to it. Each part's panel
 lists its **Vocabulary**: the terms that name it, proposed ones marked,
 with the words to avoid. The **Glossary terms** layer (E9) labels every
-part with its terms on the Map and in the City.
+part with its terms on the Map and in the World.
 
 ## GLOSSARY.md and enforcement (E10.5)
 

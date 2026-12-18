@@ -131,7 +131,7 @@ export class Model {
 
   /**
    * A layout that groups parts into regions, for the views that need
-   * groups (the Outline, the City). The body has none: it falls back to
+   * groups (the Outline, the World). The body has none: it falls back to
    * the logical one.
    */
   grouped(p: Projection): Layout {

@@ -4,8 +4,8 @@
 
 ## Why
 
-The study decides how much more to invest in the 3D City. D9 set the bar
-before any results exist. The City stays a **default exploration mode**
+The study decides how much more to invest in the 3D World. D9 set the bar
+before any results exist. The World stays a **default exploration mode**
 only if it **matches the Map on accuracy** (within five points) **and is
 faster on at least three of the five tasks**. Otherwise it stays one
 click away, and the Map remains the default (D5).
@@ -39,7 +39,7 @@ name appears in its key, so the keys and the scoring cannot drift apart.
 ## Design
 
 Each participant answers the five questions for one fixture, each in an
-**assigned view**: Map, City or Outline. Task order rotates with the
+**assigned view**: Map, World or Outline. Task order rotates with the
 participant number and the view goes by position, so over three
 participants every task meets every view (a Latin square). `rosetta
 study plan --participant N` shows a participant's plan.
@@ -82,9 +82,9 @@ accuracy per view, and **D9's verdict**.
 
 The decision memo reports the verdict, the per-task table, the debrief
 themes and anything that undermined a task, such as a question
-misread or a fixture gap. It recommends **go** (the City stays a default
+misread or a fixture gap. It recommends **go** (the World stays a default
 exploration mode and gets deeper investment), **adjust** (keep it one
-click away and fix what the study found) or **stop** (freeze the City).
+click away and fix what the study found) or **stop** (freeze the World).
 The owner approves it at G5.
 
 ## Running it on the private fixture

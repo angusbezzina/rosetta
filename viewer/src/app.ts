@@ -1,9 +1,10 @@
-// The app shell (E6.1): view switcher (Map, City, Outline), shared state,
-// deep links through the URL hash, themes. The 3D City is loaded only when
+// The app shell (E6.1): view switcher (Outline, Map, World), shared state,
+// deep links through the URL hash, themes. The 3D World is loaded only when
 // it opens, so the Map never needs WebGL.
-import { envSelect, glossaryMenu, layersMenu } from "./controls";
+import { PanelRight, PanelRightOpen, Printer, SlidersHorizontal } from "lucide";
+import { envChoice, glossaryMenu, layersMenu } from "./controls";
 import { clear, h, s } from "./dom";
-import { hatches } from "./ink";
+import { hatches, iconSvg } from "./ink";
 import { legend } from "./legend";
 import { MapView } from "./map";
 import { type Bundle, Model } from "./model";
@@ -14,11 +15,12 @@ import { Queue } from "./queue";
 import { Study, studyPlan } from "./study";
 import { Tours } from "./tours";
 import { Search } from "./search";
-import { DEFAULTS, type State, Store, type View, fromHash, toHash } from "./state";
+import { DEFAULTS, type State, Store, type Theme, type View, fromHash, toHash } from "./state";
+import { checkbox, iconButton, popover, radios, segmented, tabs, toggle } from "./ui";
 
 export interface AppOptions {
-  /** Load the 3D City; absent in single-file exports, which have no City. */
-  city?: () => Promise<{ mount(model: Model, store: Store): ViewHandle; body?(model: Model, store: Store): ViewHandle }>;
+  /** Load the 3D World; absent in single-file exports, which have no World. */
+  world?: () => Promise<{ mount(model: Model, store: Store): ViewHandle; body?(model: Model, store: Store): ViewHandle }>;
   /** Remember the last view in localStorage (D5). */
   remember: boolean;
   /** Served live by `rosetta atlas serve`: edits and the review queue (E8). */
@@ -32,7 +34,7 @@ export interface App {
   reload(b: Bundle): void;
 }
 
-/** A mounted view: the Map, the City or the Outline. */
+/** A mounted view: the Map, the World or the Outline. */
 export interface ViewHandle {
   el: Element;
   /** What the view lays over itself and keeps still, such as a title. */
@@ -44,163 +46,196 @@ export interface ViewHandle {
 }
 
 const VIEW_KEY = "rosetta.view";
-const LABELS: Record<View, string> = { map: "Map", city: "City", outline: "Outline", model: "3D Model" };
+const RAIL_KEY = "rosetta.details";
+const KEYS_KEY = "rosetta.keys";
+/** Listeners on the page that belong to the mounted app. */
+let page: AbortController | null = null;
+const LABELS: Record<View, string> = { map: "Map", world: "World", outline: "Outline", model: "3D Model" };
 
 export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App {
   installTheme();
+  page?.abort();
+  page = new AbortController();
+  const signal = page.signal;
   let model = new Model(bundle);
-  const remembered = opts.remember ? safeGet(VIEW_KEY) : null;
+  const stored = opts.remember ? safeGet(VIEW_KEY) : null;
+  const remembered = stored === "city" ? "world" : stored;
   const base: State = {
     ...DEFAULTS,
-    view: (["map", "city", "outline", "model"] as const).find((v) => v === remembered) ?? bundle.view.default ?? "map",
+    view: (["map", "world", "outline", "model"] as const).find((v) => v === remembered) ?? bundle.view.default ?? "map",
     proj: bundle.view.projection ?? "logical",
   };
   // The 3D views load on demand; the Model also needs a body to draw.
-  const has = (v: View) => (v === "city" ? !!opts.city : v === "model" ? !!opts.city && model.hasBody : true);
+  const has = (v: View) => (v === "world" ? !!opts.world : v === "model" ? !!opts.world && model.hasBody : true);
   if (!has(base.view)) base.view = "map";
   const initial = fromHash(location.hash, base);
   if (!has(initial.view)) initial.view = "map";
   const store = new Store(initial);
   const queue = opts.live ? new Queue(store, () => model) : null;
 
-  const views = (["map", "model", "city", "outline"] as const).filter(has);
-  const tabs = new Map<View, HTMLButtonElement>();
-  const tablist = h("div", { role: "tablist", "aria-label": "View", class: "tabs" });
-  for (const v of views) {
-    const b = h(
-      "button",
-      {
-        type: "button",
-        role: "tab",
-        id: `tab-${v}`,
-        "aria-controls": "view",
-        onclick: () => store.set({ view: v }),
-      },
-      LABELS[v],
-    );
-    b.addEventListener("keydown", (ev) => {
-      const i = views.indexOf(v);
-      const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
-      if (!step) return;
-      const next = views[(i + step + views.length) % views.length];
-      store.set({ view: next });
-      tabs.get(next)?.focus();
-      ev.preventDefault();
-    });
-    tabs.set(v, b);
-    tablist.append(b);
-  }
+  const views = (["outline", "map", "model", "world"] as const).filter(has);
+  const nav = tabs(
+    "View",
+    views.map((v) => [v, LABELS[v]] as const),
+    initial.view,
+    (view) => store.set({ view }),
+  );
+  nav.root.classList.add("app");
 
   const search = new Search(model, store);
   const layers = layersMenu(() => model, store);
   const glossary = glossaryMenu(() => model, store);
   const tours = new Tours(() => model, store, !!opts.live);
-  const select = (label: string, key: "proj" | "edges" | "blast", options: [string, string][]) => {
-    const sel = h("select", { "aria-label": label, onchange: (ev: Event) => store.set({ [key]: (ev.target as HTMLSelectElement).value } as Partial<State>) });
-    for (const [v, l] of options) sel.append(h("option", { value: v }, l));
-    sel.value = store.get()[key];
-    store.subscribe((st) => {
-      sel.value = st[key];
-    });
-    return h("label", { class: "control" }, h("span", {}, label), sel);
-  };
-  const poseSelect = () => {
-    const sel = h("select", { "aria-label": "Pose", onchange: (ev: Event) => store.set({ pose: (ev.target as HTMLSelectElement).value || null, ...(store.get().view === "model" ? {} : { proj: "body" as const }) }) });
-    sel.append(h("option", { value: "" }, "As the file has it"));
-    for (const p of model.poses) sel.append(h("option", { value: p.id }, p.name));
-    sel.value = store.get().pose ?? "";
-    store.subscribe((st) => {
-      sel.value = st.pose ?? "";
-    });
-    return h("label", { class: "control" }, h("span", {}, "Pose"), sel);
-  };
-  const themeBtn = h("button", { type: "button", class: "icon-btn", onclick: () => store.set({ theme: nextTheme(store.get().theme) }) });
-  const printBtn = h("button", { type: "button", class: "icon-btn", onclick: () => window.print() }, "Print");
-
-  const header = h(
-    "header",
-    { class: "bar" },
-    h("h1", {}, bundle.product.name),
-    tablist,
-    search.el,
-    select("Group by", "proj", [
+  const st0 = store.get();
+  const groupBy = segmented(
+    "Group by",
+    [
       ["logical", "Domain"],
       ["deployment", "Where it runs"],
       // Only a product whose source gives positions has a real shape.
-      ...(model.hasBody ? [["body", "Real shape"] as [string, string]] : []),
-    ]),
-    // A body with named poses can be drawn in each.
-    model.poses.length > 0 ? poseSelect() : null,
-    select("Connections", "edges", [
+      ...(model.hasBody ? [["body", "Real shape"] as const] : []),
+    ],
+    st0.proj,
+    (proj) => store.set({ proj }),
+    "choice choice-inline",
+  );
+  const edges = segmented(
+    "Connections",
+    [
       ["selection", "Of the selection"],
       ["all", "All"],
       ["none", "None"],
-    ]),
-    select("Reach", "blast", [
-      ["both", "Up and downstream"],
+    ],
+    st0.edges,
+    (v) => store.set({ edges: v }),
+    "choice",
+    "Which connections the Map draws.",
+  );
+  const reach = segmented(
+    "Reach",
+    [
+      ["both", "Both ways"],
       ["down", "Downstream"],
       ["up", "Upstream"],
-    ]),
-    layers,
-    envSelect(() => model, store),
-    tours.menu,
-    glossary,
-    queue?.button ?? null,
-    themeBtn,
-    printBtn,
+    ],
+    st0.blast,
+    (blast) => store.set({ blast }),
+    "choice",
+    "From the selected part: what it depends on (downstream), what depends on it (upstream), or both.",
   );
-  const main = h("div", { id: "view", role: "tabpanel", class: "view" });
-  const panel = new Panel(model, store, !!opts.live);
+  // A body with named poses can be drawn in each.
+  const pose =
+    model.poses.length > 0
+      ? radios("Pose", [["", "As the file has it"], ...model.poses.map((p) => [p.id, p.name] as const)], st0.pose ?? "", (v) =>
+          store.set({ pose: v || null, ...(store.get().view === "model" ? {} : { proj: "body" as const }) }),
+        )
+      : null;
+  const env = envChoice(() => model, store);
+  const sheet = segmented<Theme>(
+    "Sheet",
+    [
+      ["auto", "As the system"],
+      ["light", "Day"],
+      ["dark", "Night"],
+    ],
+    st0.theme,
+    (theme) => store.set({ theme }),
+  );
+  // Single-letter shortcuts can be switched off (WCAG 2.1.4).
+  let keys = safeGet(KEYS_KEY) !== "off";
+  const shortcuts = checkbox(["Single-key shortcuts ", h("span", { class: "muted small" }, "(/ o m d w i)")], keys, (on) => {
+    keys = on;
+    safeSet(KEYS_KEY, on ? "on" : "off");
+  });
+  const options = popover("Display", SlidersHorizontal, "options");
+  options.body.append(edges.el, reach.el, ...(pose ? [pose.el] : []), ...(env ? [env.el] : []), sheet.el, shortcuts);
+
+  let railOpen = !(opts.remember && safeGet(RAIL_KEY) === "closed");
+  const rail = toggle(PanelRight, "Details", railOpen, (open) => setRail(open), "I");
+  const header = h(
+    "header",
+    { class: "bar" },
+    h("div", { class: "bar-lead" }, h("h1", {}, bundle.product.name), nav.list),
+    search.el,
+    groupBy.el,
+    h("div", { class: "bar-tools" }, options.el, layers.el, tours.menu, glossary.el, queue?.button ?? null, iconButton(Printer, "Print", () => window.print()), rail.el),
+  );
+  const main = h("div", { id: "view", class: "viewport" }, ...views.map((v) => nav.panel(v)));
+  const panel = new Panel(model, store, !!opts.live, () => setRail(false, true));
+  const peekWords = h("span", {});
+  const peek = h("button", { type: "button", class: "peek", hidden: true, onclick: () => setRail(true, true) }, iconSvg(PanelRightOpen, 15), peekWords);
+  const body = h("div", { class: "body" }, h("main", { class: "main" }, main, peek, tours.bar), panel.el);
   const announce = h("div", { class: "sr-only", "aria-live": "polite", id: "announce" });
+  const setRail = (open: boolean, focus = false) => {
+    railOpen = open;
+    rail.set(open);
+    body.dataset.details = open ? "open" : "closed";
+    panel.el.hidden = !open;
+    if (opts.remember) safeSet(RAIL_KEY, open ? "open" : "closed");
+    showPeek(store.get());
+    if (!focus) return;
+    if (open) panel.el.focus();
+    else rail.el.querySelector("button")?.focus();
+  };
+  // With the details folded away, the selection still says what it is.
+  const showPeek = (st: State) => {
+    const n = st.sel ? model.node(model.resolve(st.sel) ?? "") : undefined;
+    peek.hidden = railOpen;
+    peekWords.textContent = n ? `Details: ${n.name}` : "Details";
+    peek.setAttribute("aria-label", n ? `Show details of ${n.name}` : "Show details");
+  };
   clear(root);
   // Hatching patterns, shared by the Map and the legend.
   root.append(s("svg", { class: "ink-defs", width: 0, height: 0, "aria-hidden": "true" }, s("defs", {}, ...hatches())));
-  root.append(h("div", { class: "app" }, header, h("div", { class: "body" }, h("main", { class: "main" }, main, tours.bar), panel.el), h("footer", {}, legend((a) => model.archLabel(a), model.hasBody)), announce));
+  nav.root.append(header, body, h("footer", {}, legend((a) => model.archLabel(a), model.hasBody)), announce);
+  root.append(nav.root);
+  setRail(railOpen);
 
   let current: { view: View; handle: ViewHandle } | null = null;
   let loading = 0;
   const show = async (st: State) => {
     if (current?.view === st.view) return;
+    if (current) clear(nav.panel(current.view));
     current?.handle.destroy?.();
     current = null;
-    clear(main);
-    main.setAttribute("aria-labelledby", `tab-${st.view}`);
+    const pane = nav.panel(st.view);
+    clear(pane);
     const ticket = ++loading;
     let handle: ViewHandle;
     if (st.view === "outline") handle = new OutlineView(model, store);
-    else if (st.view === "city" && opts.city) {
-      main.append(h("p", { class: "muted loading" }, "Loading the City…"));
-      const city = await opts.city();
+    else if (st.view === "world" && opts.world) {
+      pane.append(h("p", { class: "muted loading" }, "Loading the World…"));
+      const world = await opts.world();
       if (ticket !== loading) return;
-      clear(main);
-      handle = city.mount(model, store);
-    } else if (st.view === "model" && opts.city) {
-      main.append(h("p", { class: "muted loading" }, "Loading the 3D Model…"));
-      const city = await opts.city();
+      clear(pane);
+      handle = world.mount(model, store);
+    } else if (st.view === "model" && opts.world) {
+      pane.append(h("p", { class: "muted loading" }, "Loading the 3D Model…"));
+      const world = await opts.world();
       if (ticket !== loading) return;
-      clear(main);
-      handle = city.body ? city.body(model, store) : new MapView(model, store);
+      clear(pane);
+      handle = world.body ? world.body(model, store) : new MapView(model, store);
     } else handle = new MapView(model, store);
     current = { view: st.view, handle };
-    main.append(handle.el);
-    if (handle.overlay) main.append(handle.overlay);
+    pane.append(handle.el);
+    if (handle.overlay) pane.append(handle.overlay);
   };
 
   const render = (st: State, prev: State | null) => {
-    for (const [v, b] of tabs) {
-      b.setAttribute("aria-selected", String(v === st.view));
-      b.tabIndex = v === st.view ? 0 : -1;
-    }
+    nav.set(st.view);
+    groupBy.set(st.proj);
+    edges.set(st.edges);
+    reach.set(st.blast);
+    pose?.set(st.pose ?? "");
+    sheet.set(st.theme);
     applyTheme(st.theme);
-    const lit = st.theme === "light" ? "Day" : st.theme === "dark" ? "Night" : "Day or night, as the system has it";
-    themeBtn.textContent = st.theme === "auto" ? "Sheet: auto" : `Sheet: ${lit.toLowerCase()}`;
-    themeBtn.setAttribute("aria-label", `Sheet: ${lit}. Change between day and night`);
     if (!prev || prev.view !== st.view) {
       if (opts.remember) safeSet(VIEW_KEY, st.view);
       void show(st).then(() => current?.handle.update(store.get(), null));
     } else current?.handle.update(st, prev);
     if (!prev || prev.sel !== st.sel) {
       panel.update(st);
+      showPeek(st);
       const n = st.sel ? model.node(model.resolve(st.sel) ?? "") : undefined;
       announce.textContent = n ? `Selected ${n.name}` : "";
     } else if (prev.proj !== st.proj) panel.update(st);
@@ -221,38 +256,41 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     else if (current) {
       // Rebuild the view in place.
       const v = current.view;
+      clear(nav.panel(v));
       current.handle.destroy?.();
       current = null;
       void show({ ...st, view: v }).then(() => current?.handle.update(store.get(), null));
     }
     panel.update(st);
+    showPeek(st);
     queue?.refresh();
     tours.refresh();
-    (layers as HTMLElement & { refresh?: () => void }).refresh?.();
-    (glossary as (HTMLElement & { refresh?: () => void }) | null)?.refresh?.();
+    layers.refresh();
+    glossary.refresh();
   };
 
-  window.addEventListener("hashchange", () => store.set(fromHash(location.hash, base)));
-  document.addEventListener("keydown", (ev) => {
-    const t = ev.target as HTMLElement;
-    if (t.closest("input, select, textarea") || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-    if (ev.key === "/") {
-      ev.preventDefault();
-      search.focus();
-    } else if (ev.key === "m") store.set({ view: "map" });
-    else if (ev.key === "o") store.set({ view: "outline" });
-    else if (ev.key === "c" && opts.city) store.set({ view: "city" });
-    else if (ev.key === "d" && has("model")) store.set({ view: "model" });
-  });
+  window.addEventListener("hashchange", () => store.set(fromHash(location.hash, base)), { signal });
+  document.addEventListener(
+    "keydown",
+    (ev) => {
+      const t = ev.target as HTMLElement;
+      if (!keys || t.closest?.("input, select, textarea") || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (ev.key === "/") {
+        ev.preventDefault();
+        search.focus();
+      } else if (ev.key === "m") store.set({ view: "map" });
+      else if (ev.key === "o") store.set({ view: "outline" });
+      else if (ev.key === "w" && has("world")) store.set({ view: "world" });
+      else if (ev.key === "d" && has("model")) store.set({ view: "model" });
+      else if (ev.key === "i") setRail(!railOpen, true);
+    },
+    { signal },
+  );
   if (queue) root.append(queue.dialog);
   // A study session (E12.1): the panel sits over the views.
   const plan = studyPlan();
   if (plan) root.append(new Study(plan, store).el);
   return { store, reload };
-}
-
-function nextTheme(t: State["theme"]): State["theme"] {
-  return t === "auto" ? "light" : t === "light" ? "dark" : "auto";
 }
 
 function applyTheme(t: State["theme"]): void {

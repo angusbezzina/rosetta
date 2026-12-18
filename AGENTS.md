@@ -125,3 +125,5 @@ bd prime                # Refresh Beads context
 
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
+
+- The viewer's controls are ui-sdk web components (`viewer/src/ui.ts`). Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `viewer/node_modules/@ui-sdk/web/docs/llms.txt`.

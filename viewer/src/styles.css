@@ -1,3 +1,5 @@
+@import "@ui-sdk/core/layer.css";
+
 /* Rosetta viewer: one ink on paper. Colours come from CSS custom
    properties that app.ts writes from src/palette.ts (day, night, print);
    the paper, the pen and the lettering are set here. */
@@ -122,18 +124,33 @@ button.link {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem 0.6rem;
+  gap: 0.5rem 0.9rem;
   padding: 0.5rem 0.95rem;
   border-bottom: 3px double var(--fg);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   position: relative;
   z-index: 5;
+}
+
+.bar-lead,
+.bar-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.bar-lead {
+  gap: 0.9rem;
+}
+
+.bar-tools {
+  margin-left: auto;
 }
 
 .bar h1 {
   font: 400 1.45rem/1 var(--display);
   letter-spacing: 0.01em;
-  margin: 0 0.5rem 0 0;
+  margin: 0;
 }
 
 .tabs {
@@ -142,10 +159,11 @@ button.link {
   border-radius: 2px;
 }
 
-.tabs [role="tab"] {
+.tabs [data-slot="tabs-tab"] {
   border: 0;
   background: transparent;
-  padding: 0.32rem 0.85rem 0.26rem;
+  color: var(--fg);
+  padding: 0.38rem 0.9rem 0.32rem;
   font: 400 0.8rem/1.3 var(--display);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -153,51 +171,269 @@ button.link {
   transition: background-color 160ms ease-out, color 160ms ease-out;
 }
 
-.tabs [role="tab"] + [role="tab"] {
+.tabs ui-tabs-tab + ui-tabs-tab [data-slot="tabs-tab"] {
   border-left: 1px solid var(--fg);
 }
 
-.tabs [role="tab"]:hover {
+.tabs [data-slot="tabs-tab"]:hover {
   background: var(--region);
 }
 
-.tabs [role="tab"][aria-selected="true"] {
+.tabs [data-slot="tabs-tab"][data-selected] {
   background: var(--fg);
   color: var(--bg);
 }
 
-.control {
-  display: inline-flex;
-  gap: 0.35rem;
-  align-items: center;
-  color: var(--muted);
-  font-style: italic;
-}
-
-.control select,
+/* One button for the whole viewer: a ruled box that fills with ink while
+   it is held down, pressed in, or has its sheet open. */
+.btn,
 .icon-btn,
 .search input {
   background: color-mix(in srgb, var(--surface) 70%, transparent);
   border: 1px solid var(--fg);
   border-radius: 2px;
-  padding: 0.22rem 0.5rem;
+  padding: 0.3rem 0.6rem;
   color: var(--fg);
-  font-style: normal;
-  transition: background-color 160ms ease-out;
+  font: inherit;
+  line-height: 1.3;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
 }
 
-.control select:hover,
+.btn,
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn-icon {
+  padding: 0.3rem 0.45rem;
+}
+
+.btn:hover,
 .icon-btn:hover {
   background: var(--region);
 }
 
-.icon-btn:active {
+.btn:active,
+.icon-btn:active,
+.btn[data-open],
+.btn[data-pressed] {
   background: var(--fg);
   color: var(--bg);
 }
 
-.icon-btn {
+.btn[data-open] .ico:last-child {
+  rotate: 180deg;
+}
+
+.btn .ico {
+  flex: none;
+  transition: rotate 160ms ease-out;
+}
+
+/* A choice among a few: its name, then every option in sight. */
+.choice {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.choice-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.choice-label {
+  color: var(--muted);
+  font-style: italic;
+}
+
+[data-slot="segmented-control"] {
+  display: inline-flex;
+  justify-self: start;
+  border: 1px solid var(--fg);
+  border-radius: 2px;
+}
+
+[data-slot="segmented-control-indicator"] {
+  display: none;
+}
+
+[data-slot="segmented-control-item"] {
+  padding: 0.3rem 0.65rem;
+  line-height: 1.3;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+
+[data-slot="segmented-control-item"] + [data-slot="segmented-control-item"] {
+  border-left: 1px solid var(--fg);
+}
+
+[data-slot="segmented-control-item"]:hover {
+  background: var(--region);
+}
+
+[data-slot="segmented-control-item"][data-checked] {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+[data-slot="radio-group"] {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.radio,
+.check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+  cursor: pointer;
+}
+
+[data-slot="radio"],
+[data-slot="checkbox"] {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  translate: 0 0.15rem;
+  border: 1px solid var(--fg);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  cursor: pointer;
+}
+
+[data-slot="radio"] {
+  border-radius: 50%;
+}
+
+[data-slot="checkbox"] {
+  border-radius: 2px;
+}
+
+[data-slot="radio-indicator"] {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--fg);
+}
+
+[data-slot="checkbox"][data-checked] {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+[data-slot="checkbox-indicator"] {
+  display: grid;
+}
+
+[data-slot="checkbox-indicator"] .ico {
+  stroke-width: 3;
+}
+
+/* A sheet laid over the map: what a button in the bar opens. */
+.sheet {
+  width: max-content;
+  min-width: 17rem;
+  max-width: min(26rem, calc(100vw - 1.5rem));
+  max-height: min(75vh, var(--available-height, 75vh));
+  overflow: auto;
+  margin: 0;
+  padding: 0.8rem 1rem 1rem;
+  border: 0;
+  color: var(--fg);
+  background: var(--surface) var(--paper);
+  box-shadow: var(--sheet-shadow);
+  translate: 0 0.6rem;
+  transition: opacity 140ms ease-out, translate 140ms ease-out;
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  opacity: 0;
+  translate: 0 0.3rem;
+}
+
+.sheet-title {
+  display: block;
+  margin: 0 0 0.6rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--region-stroke);
+  font: 400 0.82rem/1.3 var(--display);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.sheet-body {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.sheet-body.options {
+  gap: 0.9rem;
+}
+
+.sheet-body h3 {
+  font: italic 400 1rem/1.3 var(--display);
+  margin: 0.5rem 0 0.1rem;
+}
+
+.sheet-body h3:first-child {
+  margin-top: 0;
+}
+
+.sheet-body p {
+  margin: 0 0 0.3rem;
+  max-width: 24rem;
+}
+
+.tip {
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border: 0;
+  border-radius: 2px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  translate: 0 0.35rem;
+}
+
+.tip[data-side="top"] {
+  translate: 0 -0.35rem;
+}
+
+.count {
+  font: 400 0.95rem/1 var(--text);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.choice-note {
+  max-width: 22rem;
+}
+
+.btn .kbd {
+  margin-left: 0.1rem;
+  opacity: 0.75;
+}
+
+.kbd {
+  margin-left: 0.5rem;
+  padding: 0 0.3rem;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-size: 0.72rem;
 }
 
 .search {
@@ -247,13 +483,23 @@ button.link {
 
 .body {
   display: grid;
-  grid-template-columns: 1fr minmax(18rem, 26rem);
+  grid-template-columns: minmax(0, 1fr) clamp(18rem, 32vw, 26rem);
   min-height: 0;
+}
+
+.body[data-details="closed"] {
+  grid-template-columns: 1fr;
 }
 
 .main {
   display: grid;
   position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.viewport {
+  display: grid;
   min-width: 0;
   min-height: 0;
 }
@@ -274,11 +520,113 @@ button.link {
   background: radial-gradient(ellipse at center, transparent 58%, color-mix(in srgb, var(--fg) 13%, transparent) 100%);
 }
 
+/* With the details folded away, a tab on the map's edge brings them back. */
+.peek {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 3;
+  max-height: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 0.35rem;
+  border: 1px solid var(--fg);
+  border-right: 0;
+  border-radius: 2px 0 0 2px;
+  background: var(--surface) var(--paper);
+  color: var(--fg);
+  font: 400 0.8rem/1.3 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+
+.peek[hidden] {
+  display: none;
+}
+
+.peek:hover {
+  background: var(--fg);
+  color: var(--bg);
+}
+
 .panel {
   overflow: auto;
-  padding: 1rem 1.15rem 3rem;
   border-left: 3px double var(--fg);
   background: color-mix(in srgb, var(--surface) 62%, transparent);
+}
+
+.panel:focus-visible {
+  outline-offset: -3px;
+}
+
+.panel-body {
+  padding: 1rem 1.15rem 3rem;
+}
+
+.panel-close {
+  position: sticky;
+  top: 0.6rem;
+  z-index: 2;
+  float: right;
+  margin: 0.6rem 0.6rem 0 0.5rem;
+}
+
+.panel-close .btn {
+  background: var(--surface);
+}
+
+.panel-close .btn:hover {
+  background: var(--region);
+}
+
+/* A section of the details that folds away under its heading. */
+.fold-section {
+  display: block;
+  margin-top: 1.1rem;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.3rem 0 0.2rem;
+  border: 0;
+  border-bottom: 1px solid var(--region-stroke);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold:hover {
+  border-bottom-color: var(--fg);
+}
+
+.fold .ico {
+  flex: none;
+  transition: rotate 160ms ease-out;
+}
+
+.fold[data-closed] .ico {
+  rotate: -90deg;
+}
+
+[data-slot="collapsible-panel"] {
+  display: block;
+  padding-top: 0.45rem;
 }
 
 .panel h2 {
@@ -299,9 +647,7 @@ button.link {
 }
 
 .panel h3 {
-  margin: 1.5rem 0 0.4rem;
-  padding-bottom: 0.15rem;
-  border-bottom: 1px solid var(--region-stroke);
+  margin: 0;
   font: 400 0.82rem/1.3 var(--display);
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -331,6 +677,8 @@ button.link {
 
 .panel dd {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .panel ul {
@@ -801,17 +1149,6 @@ svg.map .part.appear {
   stroke-linejoin: round;
 }
 
-.edits {
-  margin: 1.2rem 0;
-  border-top: 1px solid var(--region-stroke);
-  padding-top: 0.6rem;
-}
-
-.edits summary {
-  cursor: pointer;
-  font-style: italic;
-}
-
 form.edit {
   display: grid;
   gap: 0.35rem;
@@ -906,42 +1243,6 @@ dialog.queue::backdrop {
   font: 400 1.15rem/1.3 var(--display);
 }
 
-.menu {
-  position: relative;
-}
-
-.menu > summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.menu > summary::-webkit-details-marker {
-  display: none;
-}
-
-.menu-body {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 0.6rem);
-  left: 0;
-  min-width: 16rem;
-  max-height: 70vh;
-  overflow: auto;
-  padding: 0.55rem 0.8rem;
-  background: var(--surface) var(--paper);
-  box-shadow: var(--sheet-shadow);
-}
-
-.menu-body h3 {
-  font: italic 400 1rem/1.3 var(--display);
-  margin: 0.5rem 0 0.2rem;
-}
-
-.check {
-  display: block;
-  margin: 0.15rem 0;
-}
-
 .chip {
   display: inline-block;
   width: 0.9em;
@@ -960,7 +1261,16 @@ dialog.queue::backdrop {
 }
 
 .glossary-menu {
-  min-width: 22rem;
+  width: 22rem;
+  max-width: 100%;
+}
+
+.glossary-menu dl {
+  margin: 0;
+}
+
+.glossary-menu dt:first-child {
+  margin-top: 0;
 }
 
 .glossary-menu dt {
@@ -987,6 +1297,8 @@ dialog.queue::backdrop {
   background: none;
   border: 0;
   padding: 0.35rem 0.3rem;
+  color: var(--fg);
+  font: inherit;
   cursor: pointer;
 }
 
@@ -1282,32 +1594,32 @@ svg.map.far .edge-label {
   width: 1.1em;
 }
 
-.city-placeholder,
+.world-placeholder,
 .loading {
   padding: 2rem;
 }
 
-.city {
+.world {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
 }
 
-.city-canvas {
+.world-canvas {
   display: block;
   width: 100%;
   height: 100%;
   touch-action: none;
 }
 
-.city-labels {
+.world-labels {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-.city-labels span {
+.world-labels span {
   position: absolute;
   left: 0;
   top: 0;
@@ -1317,14 +1629,14 @@ svg.map.far .edge-label {
   text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg);
 }
 
-.city-labels span.district {
+.world-labels span.district {
   font: 400 14px/1.2 var(--display);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-.city-tip,
-.city-stats {
+.world-tip,
+.world-stats {
   position: absolute;
   left: 0;
   top: 0;
@@ -1335,7 +1647,7 @@ svg.map.far .edge-label {
   font-size: 12px;
 }
 
-.city-stats {
+.world-stats {
   left: auto;
   right: 0.6rem;
   top: 0.6rem;
@@ -1349,6 +1661,12 @@ svg.map.far .edge-label {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(55vh, 1fr) auto;
     overflow: auto;
+  }
+  .body[data-details="closed"] {
+    grid-template-rows: 1fr;
+  }
+  .bar-tools {
+    margin-left: 0;
   }
   .panel {
     border-left: 0;
@@ -1399,8 +1717,10 @@ svg.map.far .edge-label {
   }
   .bar .tabs,
   .bar .search,
-  .bar .control,
-  .bar .icon-btn,
+  .bar .choice,
+  .bar-tools,
+  .peek,
+  .panel-close,
   .legend summary {
     display: none;
   }

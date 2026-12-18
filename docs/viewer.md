@@ -15,10 +15,23 @@ rosetta atlas diff BASE.. --images DIR          # before/after PNGs for a PR
 
 ## The shell (E6.1)
 
-The header holds the views (**Map**, **City**, **Outline**), search,
-*Group by* (domain or where it runs), *Connections* (of the selection, all,
-none), *Reach* (up and downstream, downstream, upstream), the theme
-(auto, light, dark) and Print.
+The header is one row. From the left: the product's name, the views
+(**Outline**, **Map**, then **3D Model** and **World** where they
+exist), search, and *Group by* (domain, where it runs, or real shape).
+On the right are four menus and two buttons:
+
+- **Display:** *Connections* (of the selection, all, none), *Reach* (both
+  ways, downstream, upstream), *Pose* and *Environment* where the
+  product has them, the *Sheet* (as the system, day, night), and a
+  switch for the single-key shortcuts.
+- **Layers**, **Tours** and **Glossary**.
+- **Print**, and **Details**, which shows or hides the details panel.
+
+The controls are ui-sdk web components (`viewer/src/ui.ts`): tabs,
+popovers, segmented choices, radios, checkboxes, a toggle, tooltips and
+collapsible sections. ui-sdk supplies the keyboard, focus and ARIA;
+`styles.css` supplies the look. On a narrow window the menus wrap to a
+second row and keep their names.
 
 Every view shares one state: selection, search, projection, layers,
 environment and tour position. The URL hash mirrors it
@@ -33,18 +46,19 @@ its joints), where the given
 layout puts it (`docs/layout.md`). Drag to orbit, scroll to zoom, click a
 part for its details, `F` to fit. The **Pose** menu redraws it in a named
 pose. It draws the file's numbers; it does not simulate, and it does not
-load meshes. It ships in the City's chunk, so it also needs WebGL and is
+load meshes. It ships in the World's chunk, so it also needs WebGL and is
 absent from single-file exports, where the Map's "Real shape" shows the
 same body from the side.
 
-The 3D City ([city.md](city.md)) is a separate chunk that loads only when
-the City opens. The Map needs no WebGL. The initial load (`dist/app.js` and `dist/app.css`) is
-about 147 KB gzipped against a 250 KB budget, which CI enforces with
-`npm run size`. Most of that is the lettering face, which travels inside
-the stylesheet so that an export stays one file.
+The 3D World ([world.md](world.md)) is a separate chunk that loads only when
+the World opens. The Map needs no WebGL. The initial load (`dist/app.js` and `dist/app.css`) is
+about 216 KB gzipped against a 250 KB budget, which CI enforces with
+`npm run size`. Just over half is the lettering face, which travels
+inside the stylesheet so that an export stays one file; about 70 KB is
+ui-sdk.
 
-Keyboard: `/` searches, `m` opens the Map, `o` the Outline and `c` the
-City.
+Keyboard: `/` searches, `o` opens the Outline, `m` the Map, `d` the 3D
+Model and `w` the World. `i` shows or hides the details panel.
 
 ## The 2D Map (E6.2)
 
@@ -110,13 +124,23 @@ Search is an ARIA combobox. It matches exact IDs and names first, then
 prefixes, then substrings, then aliases and descriptions. Picking a
 result selects the part everywhere and brings it into view.
 
-The details panel shows:
+The details panel sits on the right. Its close button, the **Details**
+button in the header and the `i` key hide it, and the Map takes the
+room; a tab on the Map's right edge, named for the selected part, brings
+it back. The choice is remembered.
+
+The panel shows, in this order:
 - the part's kind, domain, owners (from CODEOWNERS for the domain file),
   where it runs and its repo;
-- every **why**, **decision** and **hosting reason** about it, with
-  author, dates and file:line;
-- what it depends on and what uses it, with inferred connections marked;
-- its evidence, infrastructure-as-code first.
+- **Why:** every why, decision and hosting reason about it, with author,
+  dates and file:line;
+- **Depends on** and **Used by**, with inferred connections marked;
+- **Parts inside** and **Vocabulary**;
+- **Facts** and **Evidence** (infrastructure-as-code first), folded
+  until asked for.
+
+Each section folds under its heading, and stays as the reader left it
+from one part to the next.
 
 Reasons awaiting review carry *proposed* (or *proposed by an agent*).
 Reasons that may no longer hold carry *may be stale* and say why: not
@@ -131,7 +155,7 @@ never carry local paths.
 
 `rosetta atlas export` writes one HTML file. The viewer's standalone
 script and styles are inline, and the bundle is embedded as JSON. It
-opens offline in any browser: nothing is fetched, and there is no City.
+opens offline in any browser: nothing is fetched, and there is no World.
 `--format svg|png` draws the Map in Rust with no browser, in the viewer's
 colours; a test keeps the two palettes equal. These images still draw
 plain cards with the earlier glyphs; the hand-inked drawing is the
@@ -190,7 +214,7 @@ compares.
 ```sh
 cd viewer
 npm ci
-npm run build      # dist/: app.js (+ City chunk), app.css, standalone.js
+npm run build      # dist/: app.js (+ World chunk), app.css, standalone.js
 npm test           # unit, DOM, keyboard and axe tests
 npm run size       # the initial-load budget
 npm run typecheck

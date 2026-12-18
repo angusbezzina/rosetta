@@ -1,4 +1,4 @@
-// The City's scene model, without three.js: layout rectangles extruded into
+// The World's scene model, without three.js: layout rectangles extruded into
 // boxes, districts as ground plates, plinths showing where parts run. Pure,
 // so it is tested without WebGL.
 import type { Archetype, Kind, Layout, RegionKind } from "../generated/bundle";
@@ -41,7 +41,7 @@ const INSET = 0.12;
 export function boxes(model: Model, layout: Layout): Box[] {
   const out: Box[] = [];
   for (const p of layout.parts) {
-    // The City shows the top level: a part's building stands for what is
+    // The World shows the top level: a part's building stands for what is
     // inside it. The Map and the Outline open it.
     if (model.hidden.has(p.id) || p.slot === "inside") continue;
     const n = model.node(p.id);

@@ -82,3 +82,4 @@ Specs: `docs/ir.md`, `docs/overlay-schema.md`, `docs/truth-format.md`. Fixtures 
 - Every config-file error is a `rosetta_ir::Diagnostic` (`file:line:column: message`).
 - IDs come from declared names, never paths; never print secret values, only variable names.
 - The private Virgil truth never enters this repo.
+- The viewer's controls are ui-sdk web components (`viewer/src/ui.ts`). Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `viewer/node_modules/@ui-sdk/web/docs/llms.txt`.

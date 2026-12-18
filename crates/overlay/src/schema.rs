@@ -285,7 +285,9 @@ impl View {
 pub enum ViewMode {
     #[default]
     Map,
-    City,
+    // The 3D view. It was called the City; `city` still loads.
+    #[serde(alias = "city")]
+    World,
     Outline,
 }
 

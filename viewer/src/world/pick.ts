@@ -1,5 +1,5 @@
 // Picking on layout boxes (E7.4): a bounding volume hierarchy over the
-// parts' boxes, never over skin meshes, so what you hover in the City is
+// parts' boxes, never over skin meshes, so what you hover in the World is
 // exactly what the Map would select there.
 
 export interface Aabb {

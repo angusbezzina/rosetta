@@ -31,7 +31,7 @@ A hand-drawn diagram cannot make that claim.
 - Read in the viewer (`rosetta atlas serve`), as one offline HTML file
   (`rosetta atlas export`), and as pictures in ATLAS.md, READMEs and PRs.
 - People and agents share the same map and the same glossary.
-- Views: the 2D Map, the Outline, and 3D views (City, and the 3D Model for
+- Views: the 2D Map, the Outline, and 3D views (World, and the 3D Model for
   products with a body).
 
 ## Capabilities and Constraints

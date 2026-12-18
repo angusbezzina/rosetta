@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **The City is now the World.** The 3D view is renamed. `view=city` in a
+  link and `default = "city"` in `.rosetta/atlas.toml` still work. Its key
+  is now `w`.
+- **A one-row header.** The Outline is the first view. Connections,
+  Reach, Pose, Environment and the sheet moved into a **Display** menu, and
+  Group by shows every option at once.
+- **The details panel opens and closes** (its close button, the Details
+  button, or `i`), and its sections fold. Why and the connections come
+  first; Facts and Evidence are folded until asked for. "Depends on" now
+  reads from the selected part ("calls cart").
+- Single-key shortcuts can be switched off in the Display menu.
+- The viewer's controls are built on ui-sdk web components. The initial
+  load is about 216 KB gzipped (budget 250 KB).
+
 ## v0.3.0 (2026-12-05)
 
 - **The viewer is redrawn as a map inked on parchment.** One indigo ink

@@ -2,6 +2,7 @@
 // where it runs, what it talks to, and the evidence, with open-in-editor
 // links (infrastructure-as-code first). Stale and proposed reasons are
 // marked plainly.
+import { X } from "lucide";
 import { clear, h } from "./dom";
 import { iconSvg } from "./ink";
 import { iconFor } from "./palette";
@@ -9,6 +10,7 @@ import { postEdit } from "./live";
 import type { Anchor } from "./generated/bundle";
 import { type Edge, type Model, type Note, editorLink } from "./model";
 import type { State, Store } from "./state";
+import { iconButton, link, section } from "./ui";
 
 export class Panel {
   readonly el: HTMLElement;
@@ -16,17 +18,20 @@ export class Panel {
   private readonly store: Store;
   private readonly live: boolean;
   private message = "";
+  /** What update() redraws; the close button above it stays put. */
+  private readonly body: HTMLElement;
 
-  constructor(model: Model, store: Store, live = false) {
+  constructor(model: Model, store: Store, live = false, onClose?: () => void) {
     this.model = model;
     this.store = store;
     this.live = live;
-    this.el = h("aside", {
-      id: "panel",
-      class: "panel",
-      tabindex: -1,
-      "aria-label": "Details",
-    });
+    this.body = h("div", { class: "panel-body" });
+    this.el = h(
+      "aside",
+      { id: "panel", class: "panel", tabindex: -1, "aria-label": "Details" },
+      onClose ? h("div", { class: "panel-close" }, iconButton(X, "Hide details", onClose, "I")) : null,
+      this.body,
+    );
     this.update(store.get());
   }
 
@@ -36,12 +41,12 @@ export class Panel {
 
   update(st: State): void {
     // Keep a half-typed edit across live updates.
-    if (this.el.contains(document.activeElement) && document.activeElement?.closest("form.edit")) return;
-    clear(this.el);
+    if (this.body.contains(document.activeElement) && document.activeElement?.closest("form.edit")) return;
+    clear(this.body);
     const id = st.sel ? this.model.resolve(st.sel) : undefined;
     const n = id ? this.model.node(id) : undefined;
     if (!id || !n) {
-      this.el.append(
+      this.body.append(
         ...compact(
         h("h2", {}, this.model.bundle.product.name),
         this.model.bundle.product.description ? h("p", {}, this.model.bundle.product.description) : null,
@@ -56,7 +61,7 @@ export class Panel {
     const domain = this.model.bundle.domains.find((d) => d.id === n.domain);
     const hosts = this.model.hosts(id);
     const bone = this.model.bone(id);
-    this.el.append(
+    this.body.append(
       ...compact(
       h("h2", {}, placed ? iconSvg(iconFor(n.kind, placed.archetype), 22) : null, n.name),
       h(
@@ -79,23 +84,24 @@ export class Panel {
       ]),
       ),
     );
+    this.body.append(this.notes(id));
+    this.body.append(this.links(id, "down", "Depends on"), this.links(id, "up", "Used by"));
     const inside = this.model.bundle.graph.nodes.filter((k) => k.parent === id);
     if (inside.length) {
       const ul = h("ul", {});
       for (const k of inside) {
-        ul.append(h("li", {}, h("button", { type: "button", class: "link", onclick: () => this.store.set({ sel: k.id }) }, k.name), k.description ? h("span", { class: "muted small" }, ` ${k.description}`) : null));
+        ul.append(h("li", {}, link(k.name, () => this.store.set({ sel: k.id })), k.description ? h("span", { class: "muted small" }, ` ${k.description}`) : null));
       }
-      this.el.append(h("section", { class: "links" }, h("h3", {}, `Parts inside (${inside.length})`), ul));
+      this.body.append(section("inside", "Parts inside", [ul], { cls: "links", count: inside.length }));
     }
+    const voc = this.vocabulary(id);
+    if (voc) this.body.append(voc);
     const facts = Object.entries(n.attrs ?? {}).filter(([k]) => !INTERNAL_ATTRS.has(k));
     if (facts.length) {
-      this.el.append(h("section", { class: "facts" }, h("h3", {}, "Facts"), dl(facts.map(([k, v]): [string, string] => [k.replace(/_/g, " "), String(v)]))));
+      this.body.append(section("facts", "Facts", [dl(facts.map(([k, v]): [string, string] => [k.replace(/_/g, " "), String(v)]))], { open: false, cls: "facts" }));
     }
-    this.el.append(this.notes(id));
-    this.el.append(this.vocabulary(id));
-    if (this.live) this.el.append(this.edits(id, n.domain ?? null));
-    this.el.append(this.links(id, "down", "Depends on"), this.links(id, "up", "Used by"));
-    this.el.append(this.evidence(id));
+    this.body.append(this.evidence(id));
+    if (this.live) this.body.append(this.edits(id, n.domain ?? null));
   }
 
   /** Forms that write to the overlay as proposals (E8.4). */
@@ -129,10 +135,11 @@ export class Panel {
     const domains = h("datalist", { id: "edit-domains" });
     for (const d of this.model.bundle.domains) domains.append(h("option", { value: d.id }, d.name));
     const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-    return h(
-      "details",
-      { class: "edits" },
-      h("summary", {}, "Edit (written to .rosetta/ as proposals)"),
+    return section(
+      "edit",
+      "Propose a change",
+      [
+      h("p", { class: "muted small" }, "Written to .rosetta/ as proposals, for review in a pull request."),
       form("Add a why", [field("why", "Why it exists", h("textarea", { rows: 2, required: true }))], "Propose why", (f) => ({ op: "why", part: id, text: str(f, "why") })),
       form(
         "Record a decision",
@@ -161,17 +168,15 @@ export class Panel {
         }),
       ),
       status,
+      ],
+      { open: false, cls: "edits" },
     );
   }
 
   /** The project terms that name or live in this part (E10.4). */
-  private vocabulary(id: string): HTMLElement {
+  private vocabulary(id: string): HTMLElement | null {
     const terms = this.model.bundle.terms.filter((t) => (t.refs ?? []).some((r) => this.model.resolve(r) === id));
-    const sec = h("section", { class: "vocabulary" }, h("h3", {}, "Vocabulary"));
-    if (!terms.length) {
-      sec.append(h("p", { class: "muted small" }, "No project terms name this part."));
-      return sec;
-    }
+    if (!terms.length) return null;
     const dl = h("dl", {});
     for (const t of terms) {
       dl.append(
@@ -179,8 +184,7 @@ export class Panel {
         h("dd", {}, t.definition, t.avoid?.length ? h("span", { class: "muted small" }, ` Not: ${t.avoid.join(", ")}.`) : null),
       );
     }
-    sec.append(dl);
-    return sec;
+    return section("vocabulary", "Vocabulary", [dl], { cls: "vocabulary", count: terms.length });
   }
 
   private summary(): HTMLElement {
@@ -188,19 +192,13 @@ export class Panel {
     return dl([
       ["Parts", String(g.nodes.length)],
       ["Connections", String(g.edges.length)],
-      ["Domains", String(this.model.bundle.domains.length || "-")],
+      ["Domains", this.model.bundle.domains.length ? String(this.model.bundle.domains.length) : null],
     ]);
   }
 
   private notes(id: string): HTMLElement {
     const notes = this.model.notesFor(id);
-    const sec = h("section", { class: "notes" }, h("h3", {}, "Why"));
-    if (!notes.length) {
-      sec.append(h("p", { class: "muted" }, "No reason recorded yet."));
-      return sec;
-    }
-    for (const n of notes) sec.append(this.note(n));
-    return sec;
+    return section("why", "Why", notes.length ? notes.map((n) => this.note(n)) : [h("p", { class: "muted" }, "No reason recorded yet.")], { cls: "notes" });
   }
 
   private note(n: Note): HTMLElement {
@@ -231,39 +229,34 @@ export class Panel {
 
   private links(id: string, dir: "up" | "down", title: string): HTMLElement {
     const edges = this.model.flows(id, dir);
-    const sec = h("section", { class: "links" }, h("h3", {}, `${title} (${edges.length})`));
-    if (!edges.length) return sec;
+    if (!edges.length) return section(dir, title, [h("p", { class: "muted small" }, dir === "down" ? "Nothing it depends on is recorded." : "Nothing recorded uses it.")], { cls: "links", count: 0 });
     const ul = h("ul", {});
     for (const e of edges) {
       const other = dir === "down" ? e.to : e.from;
       const n = this.model.node(other);
       const inferred = (e.provenance ?? []).length > 0 && (e.provenance ?? []).every((p) => p.source === "inferred" || p.source === "agent");
       const conf = inferred ? Math.max(0, ...(e.provenance ?? []).map((p) => p.confidence ?? 0)) : 0;
+      const verb = e.kind.replace(/_/g, " ");
+      const name = link(n?.name ?? other, () => this.store.set({ sel: other }));
+      // Read from the selected part: it "calls cart"; "frontend calls" it.
       ul.append(
         h(
           "li",
           {},
-          h("button", { type: "button", class: "link", onclick: () => this.store.set({ sel: other }) }, n?.name ?? other),
-          ` ${e.kind.replace(/_/g, " ")}`,
+          ...(dir === "down" ? [`${verb} `, name] : [name, ` ${verb}`]),
           detail(e) ? h("span", { class: "muted small" }, ` (${detail(e)})`) : null,
           inferred ? h("span", { class: "badge inferred" }, conf ? `inferred ~${conf}%` : "inferred") : null,
         ),
       );
     }
-    sec.append(ul);
-    return sec;
+    return section(dir, title, [ul], { cls: "links", count: edges.length });
   }
 
   private evidence(id: string): HTMLElement {
     const ev = this.model.evidence(id);
     const n = this.model.node(id);
     const sources = [...new Set((n?.provenance ?? []).map((p) => `${p.source}${p.by ? ` (${p.by})` : ""}`))];
-    const sec = h(
-      "section",
-      { class: "evidence" },
-      h("h3", {}, "Evidence"),
-      sources.length ? h("p", { class: "muted small" }, `From ${sources.join(", ")}`) : null,
-    );
+    const from = sources.length ? h("p", { class: "muted small" }, `From ${sources.join(", ")}`) : null;
     const ul = h("ul", {});
     for (const e of ev.slice(0, 30)) {
       const where = `${e.repo ? `${e.repo}/` : ""}${e.file}${e.line ? `:${e.line}` : ""}`;
@@ -278,9 +271,8 @@ export class Panel {
         ),
       );
     }
-    if (ev.length) sec.append(ul);
-    if (ev.length > 30) sec.append(h("p", { class: "muted small" }, `and ${ev.length - 30} more`));
-    return sec;
+    const more = ev.length > 30 ? h("p", { class: "muted small" }, `and ${ev.length - 30} more`) : null;
+    return section("evidence", "Evidence", [from, ev.length ? ul : null, more], { open: false, cls: "evidence", count: ev.length });
   }
 }
 

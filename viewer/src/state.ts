@@ -3,7 +3,7 @@
 // any view can be linked to and reloads land in the same place.
 import type { Projection } from "./model";
 
-export type View = "map" | "city" | "outline" | "model";
+export type View = "map" | "world" | "outline" | "model";
 export type EdgeMode = "selection" | "all" | "none";
 export type Theme = "auto" | "light" | "dark";
 export type Blast = "both" | "up" | "down";
@@ -42,7 +42,7 @@ export const DEFAULTS: State = {
   step: 0,
 };
 
-const VIEWS: readonly View[] = ["map", "city", "outline", "model"];
+const VIEWS: readonly View[] = ["map", "world", "outline", "model"];
 const EDGES: readonly EdgeMode[] = ["selection", "all", "none"];
 const THEMES: readonly Theme[] = ["auto", "light", "dark"];
 const BLASTS: readonly Blast[] = ["both", "up", "down"];
@@ -61,7 +61,8 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
   }
   const step = Number.parseInt(p.get("step") ?? "", 10);
   return {
-    view: oneOf(p.get("view"), VIEWS, base.view),
+    // Links made when the World was called the City still open it.
+    view: oneOf(p.get("view") === "city" ? "world" : p.get("view"), VIEWS, base.view),
     sel: p.get("sel") ?? null,
     q: p.get("q") ?? "",
     proj: oneOf(p.get("proj"), ["logical", "deployment", "body"] as const, base.proj),

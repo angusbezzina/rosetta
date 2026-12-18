@@ -1,6 +1,6 @@
 // The 3D Model view (E15.10): a body's parts drawn as their real shapes,
 // where the source puts them. It draws; it does not simulate. Loaded with
-// the City, so nothing here is in the Map's bundle.
+// the World, so nothing here is in the Map's bundle.
 import CameraControls from "camera-controls";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -72,14 +72,14 @@ export class BodyView implements ViewHandle {
     this.model = model;
     this.store = store;
     const canvas = h("canvas", {
-      class: "city-canvas",
+      class: "world-canvas",
       tabindex: 0,
       role: "application",
       "aria-roledescription": "3D model",
       "aria-label": `3D model of ${model.bundle.product.name}. Drag to orbit, scroll to zoom, click a part for details, F fits.`,
     });
-    this.tip = h("div", { class: "city-tip", role: "tooltip", hidden: true });
-    this.el = h("div", { class: "city body3d" }, canvas, this.tip);
+    this.tip = h("div", { class: "world-tip", role: "tooltip", hidden: true });
+    this.el = h("div", { class: "world body3d" }, canvas, this.tip);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.controls = new CameraControls(this.camera, canvas);

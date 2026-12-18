@@ -74,7 +74,7 @@ export class Study {
     }
     const t = this.task();
     const n = this.plan.tasks.length;
-    const viewName = t.view === "map" ? "Map" : t.view === "city" ? "City" : "Outline";
+    const viewName = t.view === "map" ? "Map" : t.view === "world" ? "World" : "Outline";
     this.el.append(h("p", { class: "muted small" }, `Question ${this.i + 1} of ${n} · use the ${viewName}`));
     if (!this.started) {
       this.el.append(

@@ -2,7 +2,7 @@
 
 A living, system-first map of how a product works: its parts, how they
 connect, and why they are the way they are. You can view it as a 2D Map, a
-3D City or an Outline. People and agents use the same map and the same words.
+3D World or an Outline. People and agents use the same map and the same words.
 
 - **Derived** from the repos: manifests, IaC, deploy files and code.
 - **Curated** in `.rosetta/`: domains, whys, decisions, tours and a glossary
@@ -29,7 +29,7 @@ Or build it: `cargo build --release` (`target/release/rosetta`).
 ```bash
 cd your-repo
 rosetta init --owner @your-team     # .rosetta/, CODEOWNERS, PR and drift workflows
-rosetta atlas serve --open          # the Map, City and Outline, live as you save
+rosetta atlas serve --open          # the Map, World and Outline, live as you save
 rosetta check                       # what CI runs on every PR
 ```
 
@@ -79,7 +79,7 @@ rosetta check                       # what CI runs on every PR
 - `docs/check.md`, `docs/atlas-lock.md`, `docs/atlas-diff.md`: the rules, the lock, the diff
 - `docs/layout.md`: the layout engine: districts, vacant lots, docks and gates, the deployment projection
 - `docs/viewer.md`: the 2D Map, the Outline, search and the details panel, exports, PR images, redaction, accessibility
-- `docs/city.md`: the 3D City: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
+- `docs/world.md`: the 3D World: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
 - `docs/serve.md`: live serve: watcher, incremental extraction, patches, write-back, the review queue
 - `docs/layers.md`: layers (hosting, ownership, why coverage, checks, glossary, data flow), environments, tours
 - `docs/glossary.md`: the glossary: candidates, specificity scoring, publishing rules, GLOSSARY.md, enforcement

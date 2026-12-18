@@ -47,7 +47,7 @@ A profile is everything subject-specific, in one place:
 |---|---|
 | Part kinds, each with its ID family | `Kind`, `Family` in `crates/ir/src/kind.rs` |
 | Connection kinds, each with flags | `EdgeKind`; `FLOW_KINDS` in `viewer/src/model.ts` |
-| Each kind's archetype, legend label and 3D height | `Archetype::of` in `crates/layout/src/footprint.rs`; `ARCH_LABEL` in `viewer/src/palette.ts`; `HEIGHT` in `viewer/src/city/model.ts` |
+| Each kind's archetype, legend label and 3D height | `Archetype::of` in `crates/layout/src/footprint.rs`; `ARCH_LABEL` in `viewer/src/palette.ts`; `HEIGHT` in `viewer/src/world/model.ts` |
 | Projections | `Projection::{Logical, Deployment}` in `crates/layout/src/lib.rs` |
 | Variant axes (section 7) | `Environment` |
 | Extractors | the 14 in `crates/extract/src/extractors/mod.rs` |
@@ -235,7 +235,7 @@ exists and that there are no cycles.
   district of its own inside its parent's, with the same vacancy rule,
   so the stability guarantees in `docs/layout.md` hold at every level.
 - **The views** open one level at a time: the Outline as a tree, the
-  Map and City through the existing semantic zoom.
+  Map and World through the existing semantic zoom.
 
 **Software.** Code modules are records today, not parts
 (`RecordKind::Module`). I propose they become nested `mod:` parts, but
@@ -318,7 +318,7 @@ writes it by hand.
 | `extrusion` | a 2D outline and a height (a room, a slab) |
 | `mesh` | a file in the repo, an optional scale |
 
-**The skin contract** (`viewer/src/city/skins.ts`) changes in two ways:
+**The skin contract** (`viewer/src/world/skins.ts`) changes in two ways:
 
 - `geometry(kind)` becomes `geometry(archetype)`, since kinds are no
   longer a fixed list. The city skin's twelve buildings become the
@@ -326,9 +326,9 @@ writes it by hand.
 - A part that has a shape is drawn as that shape. The skin supplies
   only its material and colour.
 
-Picking stays on boxes, never on skin meshes (`viewer/src/city/pick.ts`):
+Picking stays on boxes, never on skin meshes (`viewer/src/world/pick.ts`):
 layout boxes for assigned layouts, rotated bounding boxes for given
-ones. The rule in `docs/city.md` (what you hover is what the Map would
+ones. The rule in `docs/world.md` (what you hover is what the Map would
 select) holds.
 
 **Meshes** are served by `rosetta atlas serve` through the same path
@@ -336,7 +336,7 @@ guard as other repo files. The viewer loads glTF and STL in v0.2; any
 other format, a missing file, or a single-file export falls back to the
 part's bounding box. A map is never blank because a mesh is.
 
-The 3D view's tab is named by the profile: "City" for software, "Model"
+The 3D view's tab is named by the profile: "World" for software, "Model"
 for a robot.
 
 ### Rejected: shapes belong to the skin, one per kind

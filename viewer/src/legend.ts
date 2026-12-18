@@ -73,7 +73,7 @@ export function legend(label: (a: Archetype) => string = (a) => ARCH_LABEL[a], b
     "details",
     { class: "legend" },
     h("summary", {}, "Legend"),
-    h("div", { class: "legend-body" }, h("h3", {}, "Parts"), items, h("p", { class: "muted small" }, "A wall ruled twice is a domain. A dotted fence is not a domain: external services line the right edge by category, actors and entry points the left."), h("h3", {}, "Connections and focus"), lines, h("h3", {}, "Reasons"), badges, ...real, h("h3", {}, "In the City"), city),
+    h("div", { class: "legend-body" }, h("h3", {}, "Parts"), items, h("p", { class: "muted small" }, "A wall ruled twice is a domain. A dotted fence is not a domain: external services line the right edge by category, actors and entry points the left."), h("h3", {}, "Connections and focus"), lines, h("h3", {}, "Reasons"), badges, ...real, h("h3", {}, "In the World"), city),
   );
 }
 

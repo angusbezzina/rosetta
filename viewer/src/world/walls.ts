@@ -1,4 +1,4 @@
-// Boundaries in the City (E7.6): each `[[boundary]]` stands as a translucent
+// Boundaries in the World (E7.6): each `[[boundary]]` stands as a translucent
 // wall around what it protects; edges that cross it light up as gates,
 // allowed (an `except`) or not.
 import type { BoundaryInfo, EdgeKind, Layout } from "../generated/bundle";

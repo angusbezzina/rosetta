@@ -1,4 +1,4 @@
-// The City's three.js scene, without a renderer: ground plates, plinths,
+// The World's three.js scene, without a renderer: ground plates, plinths,
 // buildings (instanced per kind, in the chosen skin), plain blocks and
 // district blocks for semantic zoom, boundary walls and edge channels.
 // Building it needs no WebGL, so it is tested and timed in Node.
@@ -34,7 +34,7 @@ interface Slot {
 
 const UNIT = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 
-export class CityScene {
+export class WorldScene {
   readonly root = new THREE.Group();
   readonly boxes: Box[];
   private readonly byDistrict = new Map<string, Box[]>();

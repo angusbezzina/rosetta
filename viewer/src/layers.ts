@@ -2,7 +2,7 @@
 // layer never moves a box; it only paints through one visual channel, and
 // each channel has one owner at a time, so two layers never fight over the
 // same ink. Every layer has a legend and an Outline column, and the same
-// layers paint the Map and the City.
+// layers paint the Map and the World.
 //
 // Graph layers are different: parts the extractors put on a layer (such
 // as `delivery`) are shown or hidden as a whole. Their places stay

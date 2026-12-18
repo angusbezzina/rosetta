@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../src/app";
-import { boxes } from "../src/city/model";
+import { boxes } from "../src/world/model";
 import { INFO_LAYERS, activeLayers, envStatus, graphLayers, partShown, stages, toggle } from "../src/layers";
 import { Model } from "../src/model";
 import { DEFAULTS } from "../src/state";
@@ -37,7 +37,7 @@ test("switching layers never moves a box", async () => {
   }
   store.set({ env: "staging" });
   assert.equal(geometry(), before, "the environment moved a box");
-  // The City's boxes come from the same layout whatever the layers say.
+  // The World's boxes come from the same layout whatever the layers say.
   assert.equal(JSON.stringify(boxes(model, b.layouts.logical)), cityBefore);
 });
 
@@ -106,7 +106,7 @@ test("environments: production by default, staging shown as differences", async 
   installDom();
   const { store } = mount(document.getElementById("app")!, b, { remember: false });
   await tick();
-  const sel = document.querySelector('select[aria-label="Environment"]') as HTMLSelectElement;
+  const sel = document.querySelector('[aria-labelledby="c-environment"]') as HTMLElement & { value: string };
   assert.equal(sel.value, "prod");
   const cls = (id: string) => document.querySelector(`.part[data-id="${id}"]`)!.classList;
   assert.ok(cls("svc:debug-console").contains("env-absent"), "staging-only part is a difference in prod");
@@ -126,7 +126,7 @@ test("the checkout tour plays on the small-product fixture", async () => {
   assert.ok(t, "the fixture has a checkout tour");
   const { store } = mount(document.getElementById("app")!, b, { remember: false });
   await tick();
-  const menu = [...document.querySelectorAll("details.menu")].find((d) => d.textContent?.startsWith("Tours"))!;
+  const menu = [...document.querySelectorAll("ui-popover.menu")].find((d) => d.textContent?.startsWith("Tours"))!;
   const start = [...menu.querySelectorAll("button")].find((x) => x.textContent?.includes(t.title))!;
   start.click();
   await tick();
@@ -156,7 +156,7 @@ test("every published term is navigable, and parts show their vocabulary", async
   ];
   const { store } = mount(document.getElementById("app")!, b, { remember: false });
   await tick();
-  const menu = [...document.querySelectorAll("details.menu")].find((d) => d.textContent?.startsWith("Glossary"))!;
+  const menu = [...document.querySelectorAll("ui-popover.menu")].find((d) => d.textContent?.startsWith("Glossary"))!;
   const terms = [...menu.querySelectorAll("dt")].map((d) => d.textContent);
   assert.deepEqual(terms, ["larder"], "only accepted, defined, anchored terms are published");
   const refs = [...menu.querySelectorAll<HTMLButtonElement>("button[data-ref]")];

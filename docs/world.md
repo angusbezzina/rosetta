@@ -1,14 +1,18 @@
-# The 3D City (E7)
+# The 3D World (E7)
 
-The City is the exploration mode: the shared layout ([layout.md](layout.md))
+The World is the exploration mode: the shared layout ([layout.md](layout.md))
 extruded into buildings, drawn with three.js. It is a peer of the 2D Map,
 not a replacement. Both draw the same coordinates, share the same
 selection, search and reach, and a switch between them keeps your place.
-The City is a separate chunk (about 210 KB gzipped) that loads only when
+The World is a separate chunk (about 210 KB gzipped) that loads only when
 it opens. Without WebGL it says so and points to the Map.
 
+The World used to be called the City. `view=city` in a link and
+`default = "city"` in `.rosetta/atlas.toml` still open it. The default
+skin keeps the name `city`, because it draws a city.
+
 ```
-viewer/src/city/
+viewer/src/world/
   model.ts      layout rectangles → boxes, region ground plates (no three.js)
   lod.ts        semantic zoom levels with hysteresis; on-screen district sizes
   pick.ts       BVH over layout boxes; ray picking
@@ -51,7 +55,7 @@ Colours are the Map's, from the same palette.
 ## Camera and glide-to (E7.2)
 
 The camera uses `camera-controls`: drag to orbit, right-drag to pan,
-scroll to zoom towards the cursor. Selecting a part from the City, the
+scroll to zoom towards the cursor. Selecting a part from the World, the
 Outline or search glides the camera to it with an eased fit-to-box
 (about 0.25 s smoothing, landing well under a second). Under
 `prefers-reduced-motion` the camera cuts instead of gliding, and the
@@ -107,20 +111,20 @@ around what it protects, a domain's district or one part. Every edge
 that crosses it is a post in the wall: green when allowed by `except`,
 red when the boundary forbids it (and `rosetta check` fails on it).
 
-## Map–City morph (E7.7)
+## Map–World morph (E7.7)
 
-The Map and the City share coordinates, so switching is a camera move.
-The City opens top-down over exactly what the Map showed, then tilts.
-Back on the Map, it opens over what the City looked at. Selection and
+The Map and the World share coordinates, so switching is a camera move.
+The World opens top-down over exactly what the Map showed, then tilts.
+Back on the Map, it opens over what the World looked at. Selection and
 search are shared state, so they survive the switch.
 
-Switching the grouping (by domain, or by where it runs) morphs the City:
+Switching the grouping (by domain, or by where it runs) morphs the World:
 every building keeps its shape, colour and name, and slides to its new
 place (D6).
 
 ## Performance (E7.8)
 
-`viewer/test/city.test.ts` builds a 15,000-part city in Node and flies a
+`viewer/test/world.test.ts` builds a 15,000-part world in Node and flies a
 camera in over it. CI fails if any of these regress:
 
 | Budget | Limit | Typical |
@@ -132,5 +136,5 @@ camera in over it. CI fails if any of these regress:
 | CPU per frame that changes levels | < 25 ms | about 4 ms |
 
 CI has no GPU, so frame rate on integrated graphics is measured by hand:
-open the City with `#stats=1`, which overlays fps, instances, draw calls
+open the World with `#stats=1`, which overlays fps, instances, draw calls
 and frame time. The budget is 60 fps with 15,000 visible instances.

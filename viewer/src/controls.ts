@@ -1,12 +1,21 @@
 // Header controls for layers, environments and tours (E9).
+import { BookOpen, Layers } from "lucide";
 import { clear, h } from "./dom";
 import { INFO_LAYERS, activeLayers, graphLayers, layerOn, stages, toggle } from "./layers";
 import type { Model } from "./model";
 import type { Store } from "./state";
+import { type Choice, checkbox, link, popover, radios } from "./ui";
+
+/** A menu in the bar, with a way to redraw it when the model changes. */
+export interface Menu {
+  el: HTMLElement;
+  refresh(): void;
+}
 
 /** A popover listing graph layers and information layers, with legends. */
-export function layersMenu(model: () => Model, store: Store): HTMLElement {
-  const body = h("div", { class: "menu-body" });
+export function layersMenu(model: () => Model, store: Store): Menu {
+  const pop = popover("Layers", Layers);
+  const body = pop.body;
   const render = () => {
     clear(body);
     const m = model();
@@ -15,19 +24,13 @@ export function layersMenu(model: () => Model, store: Store): HTMLElement {
     if (g.length) {
       body.append(h("h3", {}, "Show"));
       for (const name of g) {
-        const box = h("input", { type: "checkbox", id: `layer-${name}` });
-        box.checked = layerOn(m, st, name);
-        box.addEventListener("change", () => store.set({ layers: toggle(store.get(), name, box.checked) }));
-        body.append(h("label", { class: "check", for: `layer-${name}` }, box, ` ${name} parts`));
+        body.append(checkbox([`${name} parts`], layerOn(m, st, name), (on) => store.set({ layers: toggle(store.get(), name, on) }), `layer-${name}`));
       }
     }
     body.append(h("h3", {}, "Paint"), h("p", { class: "muted small" }, "One layer per channel: turning one on turns off another that paints the same way."));
     const active = new Set(activeLayers(st).map((l) => l.id));
     for (const l of INFO_LAYERS) {
-      const box = h("input", { type: "checkbox", id: `layer-${l.id}` });
-      box.checked = active.has(l.id);
-      box.addEventListener("change", () => store.set({ layers: toggle(store.get(), l.id, box.checked) }));
-      body.append(h("label", { class: "check", for: `layer-${l.id}` }, box, ` ${l.label}`, h("span", { class: "muted small" }, ` (${l.channel})`)));
+      body.append(checkbox([l.label, h("span", { class: "muted small" }, ` (${l.channel})`)], active.has(l.id), (on) => store.set({ layers: toggle(store.get(), l.id, on) }), `layer-${l.id}`));
       if (active.has(l.id)) {
         const ul = h("ul", { class: "legend-list layer-legend", "aria-label": `${l.label} legend` });
         for (const e of l.legend(m)) {
@@ -44,37 +47,27 @@ export function layersMenu(model: () => Model, store: Store): HTMLElement {
         body.append(ul);
       }
     }
+    const n = active.size;
+    pop.label(n ? `Layers (${n})` : "Layers");
   };
   store.subscribe((s, p) => {
     if (JSON.stringify(s.layers) !== JSON.stringify(p.layers)) render();
   });
   render();
-  const d = h("details", { class: "menu" }, h("summary", { class: "icon-btn" }, "Layers"), body);
-  (d as HTMLElement & { refresh?: () => void }).refresh = render;
-  return d;
+  return { el: pop.el, refresh: render };
 }
 
 /** The environment switcher: production by default, others as differences. */
-export function envSelect(model: () => Model, store: Store): HTMLElement | null {
+export function envChoice(model: () => Model, store: Store): Choice<string> | null {
   const ss = stages(model());
   if (!ss.length) return null;
-  const sel = h("select", { "aria-label": "Environment" });
-  const fill = () => {
-    clear(sel);
-    const st = stages(model());
-    for (const s of st) sel.append(h("option", { value: s }, s));
-    sel.append(h("option", { value: "all" }, "all stages"));
-    sel.value = store.get().env ?? st[0] ?? "all";
-  };
-  fill();
-  sel.addEventListener("change", () => {
+  const current = () => store.get().env ?? stages(model())[0] ?? "all";
+  const c = radios("Environment", [...ss.map((s) => [s, s] as const), ["all", "All stages"] as const], current(), (v) => {
     const first = stages(model())[0];
-    store.set({ env: sel.value === first ? null : sel.value });
+    store.set({ env: v === first ? null : v });
   });
-  store.subscribe((s) => {
-    sel.value = s.env ?? stages(model())[0] ?? "all";
-  });
-  return h("label", { class: "control" }, h("span", {}, "Environment"), sel);
+  store.subscribe(() => c.set(current()));
+  return c;
 }
 
 /** Published terms: accepted, defined, anchored to parts that exist (E10.3). */
@@ -85,9 +78,9 @@ export function publishedTerms(m: Model) {
 }
 
 /** The glossary: each term flies to the parts it names (E10.4). */
-export function glossaryMenu(model: () => Model, store: Store): HTMLElement | null {
-  const body = h("div", { class: "menu-body glossary-menu" });
-  const d = h("details", { class: "menu" }, h("summary", { class: "icon-btn" }, "Glossary"), body);
+export function glossaryMenu(model: () => Model, store: Store): Menu {
+  const pop = popover("Glossary", BookOpen, "glossary-menu");
+  const body = pop.body;
   const render = () => {
     clear(body);
     const m = model();
@@ -109,18 +102,13 @@ export function glossaryMenu(model: () => Model, store: Store): HTMLElement | nu
             "span",
             { class: "term-refs" },
             ...refs.map((r) =>
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: "link",
-                  "data-ref": r,
-                  onclick: () => {
-                    (d as HTMLDetailsElement).open = false;
-                    store.set({ sel: r });
-                  },
-                },
+              link(
                 m.node(r)?.name ?? r,
+                () => {
+                  pop.close();
+                  store.set({ sel: r });
+                },
+                { "data-ref": r },
               ),
             ),
           ),
@@ -130,6 +118,5 @@ export function glossaryMenu(model: () => Model, store: Store): HTMLElement | nu
     body.append(dl);
   };
   render();
-  (d as HTMLElement & { refresh?: () => void }).refresh = render;
-  return d;
+  return { el: pop.el, refresh: render };
 }

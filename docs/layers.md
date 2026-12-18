@@ -21,7 +21,7 @@ Regions left empty by a hidden layer are hidden too.
 Each information layer paints through one **channel**, and a channel has
 one owner at a time. Turning on Ownership turns off Hosting, since both
 tint. Every layer has a legend in the menu and a column in the Outline,
-and paints the Map and the City alike.
+and paints the Map and the World alike.
 
 | Layer | Channel | Shows | Outline column |
 |---|---|---|---|
@@ -34,7 +34,7 @@ and paints the Map and the City alike.
 
 Tints are Okabe-Ito colours blended into the card, so text keeps its
 contrast. Badges and labels are text, readable without colour. In the
-City, a tint colours the building, a failing check reddens it, and
+World, a tint colours the building, a failing check reddens it, and
 badges and terms follow the building's name.
 
 Layers live in the URL (`#layers=why,hosting,delivery`), so a layered
@@ -48,7 +48,7 @@ When the parts run on more than one stage, **Environment** chooses one.
 It defaults to production (`prod`, `production` or `live`). Other stages
 are shown as differences from production:
 
-| A part… | Map | City | Outline |
+| A part… | Map | World | Outline |
 |---|---|---|---|
 | runs in the stage | as usual | as usual | runs in *stage* |
 | runs elsewhere but not here | faded, dashed | faded | not in *stage* |
@@ -75,7 +75,7 @@ text = "A server action creates a Stripe Checkout session."
 ```
 
 **Tours** in the header plays one. Each step selects its part, so the
-Map brings it into view and the City glides to it, and the caption bar
+Map brings it into view and the World glides to it, and the caption bar
 shows the step's title and text. Back and Next move through the steps,
 or ← and → with the bar focused; Escape ends the tour. The position is
 in the URL (`#tour=checkout&step=3`).

@@ -1,17 +1,17 @@
-// The City without WebGL (E7): skins, semantic zoom, picking parity with
+// The World without WebGL (E7): skins, semantic zoom, picking parity with
 // the Map, edge channels, boundary walls and the performance budget.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import type { Bundle, Kind, Layout } from "../src/generated/bundle";
 import { Model } from "../src/model";
-import { channels } from "../src/city/channels";
-import { ENTER, EXIT, level, levels, screenSizes } from "../src/city/lod";
-import { boxes, grounds, PLINTH } from "../src/city/model";
-import { Bvh } from "../src/city/pick";
-import { CityScene, type Palette } from "../src/city/scene";
-import { KINDS, SKINS, type Skin, blocksSkin, citySkin, registerSkin } from "../src/city/skins";
-import { walls } from "../src/city/walls";
+import { channels } from "../src/world/channels";
+import { ENTER, EXIT, level, levels, screenSizes } from "../src/world/lod";
+import { boxes, grounds, PLINTH } from "../src/world/model";
+import { Bvh } from "../src/world/pick";
+import { WorldScene, type Palette } from "../src/world/scene";
+import { KINDS, SKINS, type Skin, blocksSkin, citySkin, registerSkin } from "../src/world/skins";
+import { walls } from "../src/world/walls";
 import { fixture } from "./helpers";
 
 const PALETTE: Palette = {
@@ -26,10 +26,10 @@ const PALETTE: Palette = {
   providers: ["#e69f00", "#56b4e9"],
 };
 
-function scene(b: Bundle, skin: Skin = citySkin): { model: Model; city: CityScene; layout: Layout } {
+function scene(b: Bundle, skin: Skin = citySkin): { model: Model; city: WorldScene; layout: Layout } {
   const model = new Model(b);
   const layout = b.layouts.logical;
-  const city = new CityScene(boxes(model, layout), grounds(layout), walls(model, layout, b.boundaries ?? []), skin, PALETTE, () => 0);
+  const city = new WorldScene(boxes(model, layout), grounds(layout), walls(model, layout, b.boundaries ?? []), skin, PALETTE, () => 0);
   return { model, city, layout };
 }
 
@@ -239,6 +239,6 @@ test("a kind from another profile is drawn as its archetype", () => {
   assert.equal(count(citySkin.geometry("link", "store")), count(citySkin.geometry("datastore", "store")));
   const m = new Model(fixture("robot-arm"));
   const bs = boxes(m, m.bundle.layouts.logical);
-  assert.deepEqual(bs.map((b) => b.id), ["robot:heron"], "the City shows the top level");
+  assert.deepEqual(bs.map((b) => b.id), ["robot:heron"], "the World shows the top level");
   assert.equal(m.archLabel("function"), "Joint");
 });

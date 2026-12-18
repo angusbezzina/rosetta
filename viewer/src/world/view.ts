@@ -1,4 +1,4 @@
-// The 3D City view (E7): the shared layout extruded. Camera glides to the
+// The 3D World view (E7): the shared layout extruded. Camera glides to the
 // selection (E7.2), districts zoom semantically (E7.3), picking uses the
 // layout boxes (E7.4), edges appear on demand (E7.5), plinths and boundary
 // walls show hosting and rules (E7.6), and the switch from the Map is a
@@ -16,7 +16,7 @@ import { channels } from "./channels";
 import { type Level, levels, screenSizes } from "./lod";
 import { type Box, PLINTH, boxes, grounds, providerIndex } from "./model";
 import { Bvh } from "./pick";
-import { type Palette, CityScene } from "./scene";
+import { type Palette, WorldScene } from "./scene";
 import { SKINS, citySkin } from "./skins";
 import { walls } from "./walls";
 
@@ -82,7 +82,7 @@ function reducedMotion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export class CityView implements ViewHandle {
+export class WorldView implements ViewHandle {
   readonly el: HTMLElement;
   private model: Model;
   private readonly store: Store;
@@ -93,7 +93,7 @@ export class CityView implements ViewHandle {
   private readonly labels: HTMLElement;
   private readonly tip: HTMLElement;
   private readonly stats: HTMLElement | null;
-  private city!: CityScene;
+  private city!: WorldScene;
   private bvh!: Bvh;
   private byId = new Map<string, Box>();
   private lod = new Map<string, Level>();
@@ -109,16 +109,16 @@ export class CityView implements ViewHandle {
     this.model = model;
     this.store = store;
     const canvas = h("canvas", {
-      class: "city-canvas",
+      class: "world-canvas",
       tabindex: 0,
       role: "application",
       "aria-roledescription": "3D map",
-      "aria-label": `3D city of ${model.bundle.product.name}. Drag to orbit, scroll to zoom, arrow keys move between parts, F fits, Enter opens details.`,
+      "aria-label": `3D world of ${model.bundle.product.name}. Drag to orbit, scroll to zoom, arrow keys move between parts, F fits, Enter opens details.`,
     });
-    this.labels = h("div", { class: "city-labels", "aria-hidden": "true" });
-    this.tip = h("div", { class: "city-tip", role: "tooltip", hidden: true });
-    this.stats = location.hash.includes("stats=1") ? h("div", { class: "city-stats" }) : null;
-    this.el = h("div", { class: "city" }, canvas, this.labels, this.tip, this.stats);
+    this.labels = h("div", { class: "world-labels", "aria-hidden": "true" });
+    this.tip = h("div", { class: "world-tip", role: "tooltip", hidden: true });
+    this.stats = location.hash.includes("stats=1") ? h("div", { class: "world-stats" }) : null;
+    this.el = h("div", { class: "world" }, canvas, this.labels, this.tip, this.stats);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
@@ -157,7 +157,7 @@ export class CityView implements ViewHandle {
     const bs = boxes(this.model, layout).filter((b) => partShown(this.model, st, b.id));
     this.byId = new Map(bs.map((b) => [b.id, b]));
     this.scene.background = new THREE.Color(cssVar("--bg"));
-    this.city = new CityScene(bs, grounds(layout), walls(this.model, layout, this.model.bundle.boundaries ?? []), this.skin(), palette(), (b) => providerIndex(b.provider ?? "", PROVIDERS.length));
+    this.city = new WorldScene(bs, grounds(layout), walls(this.model, layout, this.model.bundle.boundaries ?? []), this.skin(), palette(), (b) => providerIndex(b.provider ?? "", PROVIDERS.length));
     this.scene.add(this.city.root);
     this.bvh = new Bvh(bs.map((b) => ({ id: b.id, min: [b.x, 0, b.z], max: [b.x + b.w, PLINTH + b.h, b.z + b.d] })));
     this.lod = new Map();
@@ -414,7 +414,7 @@ export class CityView implements ViewHandle {
   }
 
   destroy(): void {
-    // Leave the Map looking where the City looked.
+    // Leave the Map looking where the World looked.
     const t = new THREE.Vector3();
     this.controls.getTarget(t);
     const dist = this.camera.position.distanceTo(t);

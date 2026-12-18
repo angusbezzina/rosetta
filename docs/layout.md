@@ -1,6 +1,6 @@
 # Layout: where things go on the map (E5)
 
-The 2D Map, the 3D City and PR images all draw the same coordinates (D4),
+The 2D Map, the 3D World and PR images all draw the same coordinates (D4),
 so switching views never loses your place. Position belongs to the
 layout. Layers and skins never move anything. The engine is
 `crates/layout`. `rosetta atlas layout` prints its output as JSON, typed
