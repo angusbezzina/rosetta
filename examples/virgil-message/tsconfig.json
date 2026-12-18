@@ -1,0 +1,4 @@
+{
+  "extends": "../../packages/atlas-viewer/tsconfig.json",
+  "include": ["*.ts"]
+}
