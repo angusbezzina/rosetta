@@ -159,6 +159,7 @@ mod tests {
             .push(Edge::new(id("ext:stripe"), EdgeKind::Calls, id("svc:app")));
         let stop = |target: &str, title: Option<&str>, text: &str| Step {
             target: target.into(),
+            evidence: None,
             title: title.map(str::to_owned),
             text: text.into(),
             via: None,

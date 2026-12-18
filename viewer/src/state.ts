@@ -28,6 +28,10 @@ export interface State {
   pose: string | null;
   tour: string | null;
   step: number;
+  /** An overview group is distinct from a graph part. */
+  group: string | null;
+  /** Percentage of vertical separation between architectural tiers. */
+  peel: number;
 }
 
 export const DEFAULTS: State = {
@@ -45,6 +49,8 @@ export const DEFAULTS: State = {
   pose: null,
   tour: null,
   step: 0,
+  group: null,
+  peel: 65,
 };
 
 const VIEWS: readonly View[] = ["map", "world", "outline", "model"];
@@ -65,6 +71,7 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
     else layers[l] = true;
   }
   const step = Number.parseInt(p.get("step") ?? "", 10);
+  const peel = Number(p.get("peel") ?? base.peel);
   return {
     // Links made when the World was called the City still open it.
     view: oneOf(p.get("view") === "city" ? "world" : p.get("view"), VIEWS, base.view),
@@ -81,6 +88,8 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
     pose: p.get("pose") ?? null,
     tour: p.get("tour") ?? null,
     step: Number.isFinite(step) && step >= 0 ? step : 0,
+    group: p.has("sel") ? null : p.get("group"),
+    peel: Number.isFinite(peel) ? Math.min(100, Math.max(0, Math.round(peel))) : base.peel,
   };
 }
 
@@ -89,6 +98,8 @@ export function toHash(s: State, base: State = DEFAULTS, includeView = false): s
   const p = new URLSearchParams();
   if (includeView || s.view !== base.view) p.set("view", s.view);
   if (s.sel) p.set("sel", s.sel);
+  else if (s.group) p.set("group", s.group);
+  if (s.peel !== base.peel) p.set("peel", String(s.peel));
   if (s.q) p.set("q", s.q);
   if (s.proj !== base.proj) p.set("proj", s.proj);
   if (s.edges !== base.edges) p.set("edges", s.edges);
@@ -128,6 +139,7 @@ export class Store {
   set(patch: Partial<State>): void {
     const prev = this.s;
     const next = { ...prev, ...patch };
+    if (next.sel) next.group = null;
     if (sameState(prev, next)) return;
     this.s = next;
     for (const l of this.listeners) l(next, prev);

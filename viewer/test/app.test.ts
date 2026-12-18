@@ -8,6 +8,7 @@ import { mount } from "../src/app";
 import type { Store } from "../src/state";
 import { getViewport, setViewport } from "../src/viewport";
 import { fixture, installDom } from "./helpers";
+import { mountViewer } from "../src/explorer";
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -174,8 +175,9 @@ test("the standalone export mounts from embedded JSON", async () => {
   document.body.append(s);
   await import("../src/standalone");
   await tick();
-  assert.ok(document.querySelector("svg.map"));
-  assert.equal(document.querySelectorAll("[role=tab]").length, 2);
+  assert.ok(document.querySelector(".sheet-part svg"));
+  assert.deepEqual([...document.querySelectorAll(".ex-switch button")].map(b => b.textContent), ["2D map", "3D cutaway", "Outline"]);
+  assert.equal(document.querySelector(".queue"), null);
 });
 
 test("the Map opens where the World was looking, and reports where it looks", async () => {
@@ -247,4 +249,14 @@ test("the sections of the details fold, and stay as the reader left them", async
   store.set({ sel: "svc:checkout" });
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(fold("Why").getAttribute("aria-expanded"), "false", "the next part keeps it folded");
+});
+
+test("the illustrated overview and journey have labelled keyboard controls", async () => {
+  const dom = installDom();
+  mountViewer(document.getElementById("app")!, fixture("journeys"), { remember: false });
+  await tick();
+  assert.deepEqual(await audit(dom), []);
+  document.querySelector<HTMLButtonElement>(".ex-choice")!.click();
+  await tick();
+  assert.deepEqual(await audit(dom), []);
 });

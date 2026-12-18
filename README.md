@@ -1,8 +1,8 @@
 # Rosetta
 
-A living, system-first map of how a product works: its parts, how they
-connect, and why they are the way they are. You can view it as a 2D Map, a
-3D World or an Outline. People and agents use the same map and the same words.
+Rosetta maps how a product works, how its parts connect and why they are
+there. Explore a software repository in the **2D map**, **3D cutaway** or
+**Outline**. Follow a journey and check the source behind each step.
 
 - **Derived** from the repos: manifests, IaC, deploy files and code.
 - **Curated** in `.rosetta/`: domains, whys, decisions, tours and a glossary
@@ -29,9 +29,21 @@ Or build it: `cargo build --release` (`target/release/rosetta`).
 ```bash
 cd your-repo
 rosetta init --owner @your-team     # .rosetta/, CODEOWNERS, PR and drift workflows
-rosetta atlas serve --open          # the Map, World and Outline, live as you save
+rosetta atlas serve --open          # 2D map, 3D cutaway and Outline, live as you save
 rosetta check                       # what CI runs on every PR
 ```
+
+To try the checked-in viewer on another repository, run this from the
+Rosetta checkout. Cargo embeds the viewer in the binary.
+
+```sh
+cargo run --release --locked -p rosetta-cli -- atlas serve ../your-repo --open
+```
+
+Choose **Open Atlas** for the detailed Map, World and authoring tools.
+The [Fieldbook walkthrough](fixtures/journeys/README.md) includes seven
+reviewed journeys you can explore offline. Without an authored tour,
+Rosetta can [suggest starting points from source](docs/auto-journeys.md).
 
 ## Commands
 
@@ -42,7 +54,7 @@ rosetta check                       # what CI runs on every PR
 | `rosetta atlas build [repo] [--check]` | Rebuild `.rosetta/atlas.lock`, the committed shape of the map, and `layout.lock`, where everything sits |
 | `rosetta atlas layout [repo] [--projection P]` | The map's coordinates as JSON: logical districts and the deployment projection |
 | `rosetta atlas serve [repo] [--open]` | The viewer on localhost, live as you save; edits become proposals in `.rosetta/` |
-| `rosetta atlas export [repo] [--format html\|svg\|png] [--redact]` | The 2D Map as one offline HTML file (Map + Outline), or an image |
+| `rosetta atlas export [repo] [--format html\|svg\|png] [--redact]` | One offline HTML file with the software cutaway, map and Outline, or a static image |
 | `rosetta atlas bundle [repo]` | Everything the viewer draws, as JSON |
 | `rosetta atlas query <question> [--root repo]` | Ask the map: hosting, flow, blast, externals, owns, part… (JSON) |
 | `rosetta atlas doc [repo]` | ATLAS.md: the map as a document with Mermaid diagrams |
@@ -78,7 +90,7 @@ rosetta check                       # what CI runs on every PR
 - `docs/governance.md`: change control: `init`, the lock, `check`, the action, proposals, drift
 - `docs/check.md`, `docs/atlas-lock.md`, `docs/atlas-diff.md`: the rules, the lock, the diff
 - `docs/layout.md`: the layout engine: districts, vacant lots, docks and gates, the deployment projection
-- `docs/viewer.md`: the 2D Map, the Outline, search and the details panel, exports, PR images, redaction, accessibility
+- `docs/viewer.md`: software explorer, detailed Atlas, search and the details panel, exports, PR images, redaction, accessibility
 - [Explore a repository](docs/evaluation/repository-map.md) and [follow seven Fieldbook journeys](fixtures/journeys/README.md) offline
 - `docs/world.md`: the 3D World: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
 - `docs/serve.md`: live serve: watcher, incremental extraction, patches, write-back, the review queue

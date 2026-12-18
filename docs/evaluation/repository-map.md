@@ -19,11 +19,11 @@ target/debug/rosetta overlay fixtures/journeys/.rosetta --graph fixtures/journey
 target/debug/rosetta atlas export fixtures/multiplatform/repo --redact -o /tmp/targets.html
 ```
 
-Open Fieldbook with networking disabled. Start with **Overview** and
-expand the products in Details. Compare send on desktop and iPhone,
-then follow the clip from the extension to the local service. Change
-from Map to Outline while **Data flow** is on. Open **Show sources** on
-a relationship. Visit a neighbour, return to the step and reload. Try
+Open Fieldbook with networking disabled. Select a counted group to
+inspect its members. Compare send on desktop and iPhone, then follow
+the clip from the extension to the local service. Change from **2D map**
+to **3D cutaway** and **Outline** while **Data flow** is on. Open
+**Inspect evidence** on a step. Visit a neighbour, return to the step and reload. Try
 `#view=map&tour=missing&sel=svc:missing` and recover with **Overview**.
 For each claim, distinguish source declarations, inferred activity,
 proposed corrections and observed results. A visible arrow alone
@@ -130,8 +130,19 @@ cargo test --workspace --locked
 git diff --exit-code -- schema viewer/src/generated viewer/test viewer/dist
 ```
 
-The synthetic replay covers 57 stops in each of Map and Outline. HTML
-supports offline playback. SVG and PNG show static projections. ATLAS.md
-and Mermaid retain captions and explicit handoffs. Source resolution and
-proposals require a local server. The existing World loads separately.
-Its equivalent route presentation is pending [reader and owner review](protocol.md#repository-map-review).
+The synthetic replay checks 57 stops across the map, cutaway input and
+Outline. Test the WebGL renderer separately in a browser, including
+compact and expanded spacing and fallback to the map. HTML supports
+offline playback. SVG and PNG show static projections. ATLAS.md and
+Mermaid retain captions and explicit handoffs. Local source resolution
+and proposals require a server.
+
+The owner selected the illustrated 2D and 3D direction after reviewing
+the previous shell. The implementation uses the cutaway for guided 3D
+exploration and keeps the detailed World in **Open Atlas**. On the
+pinned source, [automatic suggestions](../auto-journeys.md) identified
+seven reading paths with 15 citations and no verified handoffs between
+those locations. The independent reviewed replay has seven paths with
+57 stops. Suggestions leave the extraction scores above unchanged.
+[Owner review of the integrated result and reader testing](protocol.md#repository-map-review)
+remain open under `rosetta-2wg.5.1` and `rosetta-2wg.5.5`.

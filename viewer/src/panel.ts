@@ -3,12 +3,11 @@
 // links (infrastructure-as-code first). Stale and proposed reasons are
 // marked plainly.
 import { X } from "lucide";
-import { locationFor } from "./evidence";
+import { basis, reference } from "./evidence";
 import { clear, h } from "./dom";
 import { iconSvg } from "./ink";
 import { iconFor } from "./palette";
 import { postEdit, revision } from "./live";
-import type { Anchor, Evidence, Provenance, Resolution } from "./generated/bundle";
 import { inventory, layerDetails } from "./inventory";
 import { type Edge, type Model, type Note, editorLink } from "./model";
 import type { State, Store } from "./state";
@@ -262,34 +261,13 @@ export class Panel {
     return section(dir, title, [ul], { cls: "links", count: edges.length });
   }
 
-  private reference(e: Evidence, p: Pick<Provenance, "by"> & { source: string }): HTMLElement {
-    const b = this.model.bundle;
-    const loc = locationFor(b, e);
-    const line = loc?.actual ?? e.line;
-    const end = e.end_line && line === e.line && e.end_line !== line ? `–${e.end_line}` : "";
-    const where = `${e.repo ? `${e.repo}/` : ""}${e.file}${line ? `:${line}${end}` : ""}`;
-    const valid = loc ? ["located", "moved", "range_only"].includes(loc.status) : !b.source?.locations;
-    const unsafePath = /(^[\\/]|(^|[\\/])\.\.([\\/]|$)|:)/.test(e.file);
-    const href = unsafePath || !valid || e.repo || b.redacted ? null : editorLink(b, e.file, line);
-    const status = b.redacted ? "Source details redacted" : loc ? RESOLUTION[loc.status] : "Recorded reference";
-    const preview = b.redacted ? null : loc ? loc.declaration : b.source?.locations ? null : e.excerpt;
-    return h("li", {},
-      href ? h("a", { href }, where) : h("code", {}, where),
-      e.anchor && !b.redacted ? h("span", { class: "muted small" }, ` ${anchorText(e.anchor)}`) : null,
-      h("div", { class: "muted small" }, basis(p), " · ", status,
-        loc?.status === "moved" ? ` from line ${e.line}` : "",
-        loc?.revision ? ` · file ${loc.revision}` : ""),
-      preview ? h("code", {}, preview) : null,
-    );
-  }
-
   private edgeEvidence(edge: Edge): HTMLElement {
     const refs = (edge.provenance ?? []).flatMap((p) => (p.evidence ?? []).map((e) => ({ e, p })));
     const claims = (edge.provenance ?? []).map(basis);
     if (!refs.length) return h("div", { class: "muted small" }, ...[...new Set(claims)].map((v) => v + " · "), "No supporting reference");
     const body = h("ul", { hidden: true });
     const toggle = link("Show sources", () => {
-      if (!body.childElementCount) for (const { e, p } of refs) body.append(this.reference(e, p));
+      if (!body.childElementCount) for (const { e, p } of refs) body.append(reference(this.model.bundle, e, p));
       body.hidden = !body.hidden;
       const button = toggle.querySelector("button")!;
       button.textContent = body.hidden ? "Show sources" : "Hide sources";
@@ -306,19 +284,9 @@ export class Panel {
     const from = h("p", { class: "muted small" }, sources.join(", ") || "Unknown source",
       rev !== undefined ? ` · Live revision ${rev}` : b.redacted ? " · Redacted" : " · Snapshot");
     const ul = h("ul", {});
-    for (const e of ev) ul.append(this.reference(e, e));
+    for (const e of ev) ul.append(reference(this.model.bundle, e, e));
     return section("evidence", "Evidence", [from, ev.length ? ul : h("p", { class: "muted" }, "No supporting reference.")], { open: false, cls: "evidence", count: ev.length });
   }
-}
-
-const RESOLUTION: Record<Resolution, string> = {
-  located: "Declaration located", moved: "Declaration moved", range_only: "Location only · symbol unverified",
-  multiple: "Multiple declarations · review required", missing: "File missing", stale: "Stale reference", withheld: "Source withheld",
-};
-
-function basis(p: { source: string; by?: string | null }): string {
-  const source = p.source === "agent" ? "Agent proposal" : p.source === "observed" ? "Observed at runtime" : p.source;
-  return p.by ? `${source} (${p.by})` : source;
 }
 
 function dl(rows: [string, string | null][]): HTMLElement {
@@ -346,9 +314,4 @@ const INTERNAL_ATTRS: ReadonlySet<string> = new Set(["domain_from"]);
 function detail(e: Edge): string {
   const attrs = Object.entries(e.attrs ?? {}).map(([k, v]) => `${k.replace(/_/g, " ")} ${String(v)}`);
   return [e.label, ...attrs].filter(Boolean).join(", ");
-}
-
-/** An evidence anchor as a person reads it. */
-function anchorText(a: Anchor): string {
-  return [a.path, a.heading ? `§ ${a.heading}` : null, a.id ? `#${a.id}` : null, a.page ? `page ${a.page}` : null].filter(Boolean).join(", ");
 }

@@ -132,6 +132,14 @@ fn inspect(files: &RepoFiles, file: &str, refs: &mut [Location]) {
 }
 
 pub fn resolve(root: &Path, graph: &Graph) -> Vec<Location> {
+    resolve_in(RepoFiles::scan(root, &[]).ok().as_ref(), graph, &[])
+}
+
+pub(crate) fn resolve_in(
+    files: Option<&RepoFiles>,
+    graph: &Graph,
+    tours: &[crate::bundle::TourInfo],
+) -> Vec<Location> {
     let mut by_file: BTreeMap<&str, Vec<Location>> = BTreeMap::new();
     let mut seen = BTreeSet::new();
     for ev in graph
@@ -140,6 +148,12 @@ pub fn resolve(root: &Path, graph: &Graph) -> Vec<Location> {
         .flat_map(|n| &n.provenance)
         .chain(graph.edges.iter().flat_map(|e| &e.provenance))
         .flat_map(|p| &p.evidence)
+        .chain(
+            tours
+                .iter()
+                .flat_map(|t| t.steps.iter())
+                .filter_map(|s| s.evidence.as_ref()),
+        )
         .filter(|e| e.repo.is_none())
     {
         let symbol = ev.anchor.as_ref().and_then(|a| a.id.as_ref());
@@ -147,11 +161,9 @@ pub fn resolve(root: &Path, graph: &Graph) -> Vec<Location> {
             by_file.entry(&ev.file).or_default().push(Location::new(ev));
         }
     }
-    if !by_file.is_empty()
-        && let Ok(files) = RepoFiles::scan(root, &[])
-    {
+    if let Some(files) = files {
         for (file, refs) in &mut by_file {
-            inspect(&files, file, refs);
+            inspect(files, file, refs);
         }
     }
     by_file.into_values().flatten().collect()

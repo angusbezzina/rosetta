@@ -1,0 +1,123 @@
+.explorer .map-sheet {
+  position: absolute;
+  inset: 0;
+  max-width: 1140px;
+  margin: auto;
+  container-type: size;
+}
+.explorer .sheet-ink,
+.explorer .sheet-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.explorer .sheet-links {
+  fill: none;
+  stroke: #277974;
+  stroke-width: 2.4;
+}
+.explorer .sheet-links g { pointer-events: stroke }
+.explorer .sheet-arrow { fill: #277974; stroke: none }
+.explorer .sheet-zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  font: 11px/1.3 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: var(--muted);
+}
+.explorer .sheet-zone + .sheet-zone { padding-top: 6px; border-top: 1px dashed #b9c4bc }
+.explorer .sheet-empty { position: absolute; inset: 42% 10% auto; text-align: center; color: var(--muted) }
+.explorer .sheet-part {
+  transform: translate(-50%, -50%);
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  aspect-ratio: 140 / 108;
+  cursor: pointer;
+  font: inherit;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+}
+.explorer .sheet-part::before {
+  content: "";
+  position: absolute;
+  inset: -4% 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse closest-side, #f6f5ef 86%, transparent);
+}
+.explorer .sheet-part svg { width: 100%; filter: drop-shadow(0 5px 2px #132f3918) }
+.explorer .sheet-part:hover::before,
+.explorer .sheet-part:focus-visible::before,
+.explorer .sheet-part[aria-pressed=true]::before { background: #fce9dc; border: 1px dashed #e44c2b }
+.explorer .sheet-caption {
+  position: absolute;
+  top: 101%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: max-content;
+  max-width: var(--label-width);
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: clamp(13px, 1.8cqw, 17px);
+  line-height: 1.13;
+  font-weight: 600;
+  background: var(--paper);
+  border: 1px solid #b6c1bf;
+  box-shadow: 0 2px 4px #142f3810;
+}
+.explorer .sheet-name {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.explorer .sheet-step,
+.explorer .sheet-count { font: 12px/1.2 var(--mono); color: var(--teal) }
+.explorer .sheet-count {
+  position: absolute;
+  top: 3%;
+  right: 6%;
+  padding: 3px 6px;
+  min-width: 23px;
+  border-radius: 20px;
+  border: 1px solid #9fbbb5;
+  background: #f4fcf6;
+}
+.explorer .sheet-detail {
+  position: absolute;
+  top: calc(100% + 3px);
+  width: max-content;
+  max-width: var(--label-width);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font: 11px/1.3 var(--mono);
+  background: #f6f5ef;
+}
+.explorer .sheet-part[aria-pressed=true] :is(.sheet-caption, .sheet-count) {
+  color: var(--rust);
+  border-color: #e44c2b;
+  background: #fff5ef;
+}
+.explorer .sheet-part[aria-pressed=true] .sheet-step { color: var(--rust) }
+@container (max-width: 539px) {
+  .explorer .sheet-links { stroke-width: 1.9 }
+  .explorer .sheet-caption { gap: 4px; padding: 3px 5px; font-size: 12px }
+  .explorer .sheet-step, .explorer .sheet-count { font-size: 11px }
+  .explorer .sheet-count { min-width: 18px; top: 0; right: 0; padding: 2px 4px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .explorer .sheet-part svg { transition: transform .22s }
+  .explorer .sheet-part:hover svg { transform: translateY(-3px) }
+}

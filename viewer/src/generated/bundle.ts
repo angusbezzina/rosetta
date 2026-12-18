@@ -744,10 +744,18 @@ export interface TourInfo {
   description?: string | null;
   id: string;
   steps: StepInfo[];
+  /**
+   * Suggested from static source landmarks. Authored tours omit this flag.
+   */
+  suggested?: boolean;
   title: string;
 }
 export interface StepInfo {
   condition?: string | null;
+  /**
+   * Local source landmark on the target. Does not imply a transition.
+   */
+  evidence?: Evidence | null;
   gap?: string | null;
   outcome?: string | null;
   target: string;

@@ -1,6 +1,6 @@
 // Entry point for the served app: load the bundle, mount, and follow live
 // updates when `rosetta atlas serve` is behind us.
-import { mount } from "./app";
+import { mountViewer } from "./explorer";
 import { connect, rememberRevision } from "./live";
 import type { Bundle } from "./model";
 
@@ -18,7 +18,7 @@ load()
   .then(({ bundle, rev }) => {
     const live = rev !== null;
     if (live) rememberRevision(bundle, rev);
-    const app = mount(root, bundle, { world: () => import("./world"), remember: true, live });
+    const app = mountViewer(root, bundle, { world: () => import("./world"), remember: true, live });
     if (live) {
       connect({
         rev,

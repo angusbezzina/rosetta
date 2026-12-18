@@ -1,4 +1,4 @@
-# The viewer: Map, Outline and exports (E6)
+# The software explorer and detailed Atlas
 
 The viewer is a TypeScript app in `viewer/` with no framework. It draws
 the **bundle**, one JSON document holding the graph, both layouts
@@ -7,13 +7,48 @@ typed from `schema/bundle.schema.json`.
 
 ```sh
 rosetta atlas bundle [ROOT]                     # the bundle as JSON
-rosetta atlas export [ROOT] [-o atlas.html]     # one HTML file: Map + Outline, offline
+rosetta atlas export [ROOT] [-o atlas.html]     # offline map, software cutaway and Outline
 rosetta atlas export --format svg|png [--dark] [--edges] [--projection deployment]
 rosetta atlas export --redact                   # hide hostnames, accounts, regions
 rosetta atlas diff BASE.. --images DIR          # before/after PNGs for a PR
 ```
 
-## The shell (E6.1)
+## Software explorer
+
+Run `cargo run --locked --release -p rosetta-cli -- atlas serve ../your-repo --open`
+from this checkout. The binary embeds the files in `viewer/dist`. Restart
+the server after updating Rosetta. Regenerate older HTML exports to use
+the new viewer. Neither an old binary nor an existing export updates when
+you pull the branch.
+
+The opening map shows product launchers and collapses large groups into
+counted illustrations. Select a group to browse its members or use `/` to
+search. Use **Platforms** to narrow the products, **Capabilities** to
+compare starts and **Layers** to inspect additional facts. Dense overviews
+show a subset of supported connections. Select a part for its own links.
+
+Choose a journey beside the map. **Previous**, **Next step** and the left
+and right arrow keys move through the numbered steps. **Inspect evidence**
+shows the recorded references. A [suggested journey](auto-journeys.md)
+identifies places to read when there is no authored tour. Numbers indicate
+reading order. Arrows require a supported relation. Visits to the same part
+share one illustration, and a long route shows up to twelve distinct
+parts around the current step. Choose **Overview** to reset the scope.
+
+Switch among **2D map** (`m`), **3D cutaway** (`w`) and **Outline** (`o`).
+Each uses the same selection, platform choices, layers and step. Drag
+the cutaway or focus it and use the arrow keys to orbit, press Home to
+reset, and adjust **Peel layers** to separate the tiers. Select a model
+or tab to its label. When WebGL is unavailable the map keeps your place.
+Reload a link such as `#view=world&tour=desktop&step=1&peel=80` to return
+to the same step and spacing.
+
+**Open Atlas** opens the detailed viewer in another tab with the current
+selection. Use it for domain and deployment layouts, proposals and tour
+authoring. **Explorer** returns to the illustrated view. Non-software
+profiles, body layouts and reader studies retain their original shell.
+
+## Detailed Atlas (E6.1)
 
 Open the [Fieldbook walkthrough](../fixtures/journeys/README.md) to
 try the repository overview. The header contains the view switcher,
@@ -51,11 +86,10 @@ absent from single-file exports, where the Map's "Real shape" shows the
 same body from the side.
 
 The 3D World ([world.md](world.md)) is a separate chunk that loads only when
-the World opens. The Map needs no WebGL. The initial load (`dist/app.js` and `dist/app.css`) is
-about 227 KB gzipped against a 250 KB budget, which CI enforces with
-`npm run size`. Just over half is the lettering face, which travels
-inside the stylesheet so that an export stays one file; about 70 KB is
-ui-sdk.
+the World opens. The Map needs no WebGL. The served software explorer initially loads about
+166 KB gzipped against the 250 KB budget enforced by `npm run size`.
+The cutaway and World share a lazy Three.js chunk. The detailed Atlas
+loads its own lettering separately.
 
 Keyboard: `/` searches, `o` opens the Outline, `m` the Map, `d` the 3D
 Model and `w` the World. `i` shows or hides the details panel.
@@ -158,7 +192,8 @@ never carry local paths.
 
 `rosetta atlas export` writes one HTML file. The viewer's standalone
 script and styles are inline, and the bundle is embedded as JSON. It
-opens offline in any browser: nothing is fetched, and there is no World.
+opens offline and includes the software cutaway. The detailed World,
+body model and live review actions require the server.
 `--format svg|png` draws the Map in Rust with no browser, in the viewer's
 colours; a test keeps the two palettes equal. These images still draw
 plain cards with the earlier glyphs; the hand-inked drawing is the
@@ -222,7 +257,7 @@ compares.
 ```sh
 cd viewer
 npm ci
-npm run build      # dist/: app.js (+ World chunk), app.css, standalone.js
+npm run build      # dist/ includes lazy 3D modules and an offline bundle
 npm test           # unit, DOM, keyboard and axe tests
 npm run size       # the initial-load budget
 npm run typecheck

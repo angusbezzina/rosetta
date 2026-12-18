@@ -13,12 +13,12 @@ cargo run --quiet -p rosetta-cli --example replay -- fixtures/journeys html > /t
 cargo run --quiet -p rosetta-cli -- overlay fixtures/journeys/.rosetta --graph fixtures/journeys/graph.json
 ```
 
-Start on the Map. Select desktop and iPhone in the platform filter. Open
-**Tours**, choose **Send from desktop**, and turn on **Data flow** and
-**Records & storage**. Compare the same operation on iPhone. Use **Back**
-and **Next**, or focus the caption and use the arrow keys. Switch to
-Outline in the middle of a tour. Select a neighbouring service and use
-**Return to step** to resume. **End tour** leaves the current selection.
+Start on the **2D map**. Select desktop and iPhone in **Platforms**.
+Choose **Send from desktop**, then enable **Data flow** and **Records &
+storage** in **Layers**. Use **Next step** and **Inspect evidence**.
+Switch to **3D cutaway** during the journey, move **Peel layers** and
+compare the same part in **Outline**. Select a neighbouring service and
+use **Return to step**. Choose **Overview** to try **Send from iPhone**.
 
 | Tour | Follow | Check the alternative |
 |---|---|---|
@@ -54,7 +54,7 @@ branch. The final notification step intentionally lacks delivery proof.
 Each key row holds a node ID or a directed `from kind to` triple,
 condition, outcome, `file:line` reference, and optional gap. Empty strings
 mean no condition or outcome. The test checks the expected rows against
-the graph and the rendered Map and Outline. It exercises repeated visits,
+the graph, the rendered map and Outline, and the cutaway input. It exercises repeated visits,
 missing targets, reversed or duplicate edges, unsupported shortcuts,
 missing evidence, a stale key and an invented successful result. Human
 review still establishes whether the source supports the wording.

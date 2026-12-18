@@ -20,6 +20,8 @@ import { DEFAULTS, type State, Store, type Theme, type View, fromHash, toHash } 
 import { button, checkbox, iconButton, popover, radios, segmented, tabs, toggle } from "./ui";
 
 export interface AppOptions {
+  /** Link to the illustrated software explorer when using the detailed Atlas. */
+  explorer?: boolean;
   /** Load the 3D World; absent in single-file exports, which have no World. */
   world?: () => Promise<{ mount(model: Model, store: Store): ViewHandle; body?(model: Model, store: Store): ViewHandle }>;
   /** Remember the last view in localStorage (D5). */
@@ -160,7 +162,9 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
   const header = h(
     "header",
     { class: "bar" },
-    h("div", { class: "bar-lead" }, h("h1", {}, bundle.product.name), nav.list),
+    h("div", { class: "bar-lead" },
+      opts.explorer ? h("a", { class: "back-explorer", href: location.pathname + location.hash }, "← Explorer") : null,
+      h("h1", {}, bundle.product.name), nav.list),
     search.el,
     groupBy.el,
     h("div", { class: "bar-tools" }, options.el, glossary.el, queue?.button ?? null, iconButton(Printer, "Print", () => window.print()), rail.el),
@@ -275,6 +279,8 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     // Remembered preferences are local. Carry the actual view in a shared
     // link even when it matches this browser's preference.
     const hash = toHash(st, base, opts.remember);
+    const back = header.querySelector<HTMLAnchorElement>(".back-explorer");
+    if (back) back.href = location.pathname + toHash(st, DEFAULTS, true);
     if (hash !== location.hash && !restoring) {
       const url = hash || location.pathname + location.search;
       const typing = prev && prev.q !== st.q && prev.sel === st.sel;

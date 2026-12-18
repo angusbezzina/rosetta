@@ -143,7 +143,7 @@ export function capabilitiesMenu(model: () => Model, store: Store): Menu {
     if (pop.el.hidden) return;
     const choose = (capability: string | null) => {
       pop.close();
-      store.set({ capability, tour: null, step: 0 });
+      store.set({ capability, tour: null, step: 0, group: null, sel: null });
     };
     pop.body.append(h("p", { class: "muted small" }, "Compare entry points and recorded paths. Open Tours for a step-by-step account."),
       link("All capabilities", () => choose(null)));

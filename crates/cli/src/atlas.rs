@@ -825,7 +825,7 @@ pub fn doc_cmd(root: &Path) -> Result<ExitCode> {
 
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum ExportFormat {
-    /// One HTML file with the 2D Map and the Outline; opens offline.
+    /// One offline HTML file with a 2D map, Outline and software 3D cutaway.
     Html,
     Svg,
     Png,

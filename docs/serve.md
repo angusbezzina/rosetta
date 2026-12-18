@@ -4,8 +4,9 @@
 rosetta atlas serve [ROOT] [--port 4317] [--open]
 ```
 
-`serve` opens the viewer for a repo: the Map, the World and the Outline,
-embedded in the binary. It runs on `http://localhost:4317/`. The map
+`serve` opens the [viewer](viewer.md) embedded in the binary. Software
+repositories open in the illustrated explorer. Choose **Open Atlas** for
+the detailed Map, World and proposal tools. It runs on `http://localhost:4317/`. The map
 updates as you save files, and edits made in the viewer are written to
 `.rosetta/` as proposals for a pull request.
 
@@ -85,7 +86,9 @@ it. A viewer applies a patch only when `base` matches its own revision;
 otherwise it sends `{"type": "resync"}` and gets the whole bundle back.
 It reconnects with backoff if the connection drops.
 
-The page never reloads. The Map keeps its camera and selection: cards
+The explorer updates in place and retains the selected part and step.
+A removed step or missing handoff gets an explanation. In the detailed
+Atlas, the Map keeps its camera and selection. Cards
 that moved slide to their new place, and new ones fade in. The Outline
 keeps its open groups and focus, and the World slides its buildings. Under
 reduced motion nothing animates.

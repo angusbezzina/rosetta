@@ -1,5 +1,9 @@
 # The 3D World (E7)
 
+Choose **Open Atlas** to reach World from the software explorer. The
+[3D cutaway](viewer.md#software-explorer) shares the explorer's grouped
+overview and guided steps. World shows the detailed repository layout.
+
 The World is the exploration mode: the shared layout ([layout.md](layout.md))
 extruded into buildings, drawn with three.js. It is a peer of the 2D Map,
 not a replacement. Both draw the same coordinates, share the same

@@ -131,13 +131,21 @@ pub fn assemble(root: &Path, mut graph: Graph, opts: &Options) -> Result<Bundle,
     }
     if let Some(r) = &redactions {
         crate::redact::bundle(&mut b, r);
-    } else if let Some(editor) = opts.source {
+    } else if opts.source.is_some() || crate::discovery::eligible(&b) {
         let abs = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
-        b.source = Some(SourceInfo {
-            locations: crate::evidence::resolve(&abs, &b.graph),
-            root: abs.to_string_lossy().to_string(),
-            editor: editor.to_string(),
-        });
+        let files = rosetta_extract::RepoFiles::scan(&abs, &[]).ok();
+        if let Some(files) = &files
+            && crate::discovery::eligible(&b)
+        {
+            b.tours = crate::discovery::suggest(&b, files);
+        }
+        if let Some(editor) = opts.source {
+            b.source = Some(SourceInfo {
+                locations: crate::evidence::resolve_in(files.as_ref(), &b.graph, &b.tours),
+                root: abs.to_string_lossy().to_string(),
+                editor: editor.to_string(),
+            });
+        }
     }
     Ok(b)
 }

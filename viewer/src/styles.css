@@ -4,22 +4,6 @@
    properties that app.ts writes from src/palette.ts (day, night, print);
    the paper, the pen and the lettering are set here. */
 
-@font-face {
-  font-family: "IM Fell English";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("../assets/fonts/im-fell-english-400-latin.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "IM Fell English";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("../assets/fonts/im-fell-english-400-italic-latin.woff2") format("woff2");
-}
-
 :root {
   --display: "IM Fell English", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --text: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;

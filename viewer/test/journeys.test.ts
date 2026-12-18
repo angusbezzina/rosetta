@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { mount } from "../src/app";
+import { mountViewer } from "../src/explorer";
+import type { Plan } from "../src/explorer/plan";
 import { type Bundle, Model } from "../src/model";
 import { relationId } from "../src/repository";
 import { tourEdge } from "../src/route";
@@ -39,6 +41,7 @@ function check(b: Bundle, key: Key, rev: string) {
 
 async function rehearse(b: Bundle, key: Key, rev: string) {
   check(b, key, rev);
+  await explore(b, key);
   installDom();
   const { store } = mount(document.getElementById("app")!, b, { remember: false });
   for (const view of ["map", "outline"] as const) {
@@ -69,6 +72,39 @@ async function rehearse(b: Bundle, key: Key, rev: string) {
         for (const item of [condition, outcome, source, gap].filter(Boolean)) {
           assert.ok(bar.textContent?.includes(item), `${view}/${tour}/${i} missing ${item}`);
         }
+      }
+    }
+  }
+}
+
+async function explore(b: Bundle, key: Key) {
+  installDom();
+  let scene: Plan | undefined;
+  const { store } = mountViewer(document.getElementById("app")!, b, {
+    remember: false,
+    cutaway: async () => ({
+      mountCutaway: () => ({ update(plan) { scene = plan; }, reset() {}, destroy() { scene = undefined; } }),
+    }),
+  });
+  for (const view of ["map", "world", "outline"] as const) {
+    store.set({ view });
+    await settle();
+    for (const [tour, steps] of Object.entries(key.paths)) {
+      store.set({ tour, step: 0, sel: steps[0][0] });
+      for (const [i, [relation, condition, outcome, source, gap]] of steps.entries()) {
+        if (i) document.querySelector<HTMLButtonElement>(".ex-actions .ex-primary")!.click();
+        const id = relation.split(" ").at(-1)!;
+        const context = [view, tour, i].join("/");
+        const selected = view === "map" ? document.querySelector(".sheet-part[aria-pressed=true]")?.getAttribute("data-id") :
+          view === "outline" ? document.querySelector("tr[aria-selected=true]")?.getAttribute("data-key") : scene?.selected;
+        assert.equal(selected, id, context);
+        assert.equal(store.get().step, i, context);
+        const body = document.querySelector(".ex-step")!;
+        for (const text of [condition, outcome, gap].filter(Boolean)) {
+          assert.ok(body.textContent?.includes(text), context + " missing " + text);
+        }
+        if (!body.textContent?.includes(source)) body.querySelector<HTMLButtonElement>(".ex-evidence button[aria-pressed=false]")?.click();
+        assert.ok(body.textContent?.includes(source), context + " missing reference");
       }
     }
   }

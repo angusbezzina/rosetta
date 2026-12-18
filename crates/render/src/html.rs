@@ -1,13 +1,16 @@
-//! The 2D Map as one HTML file that opens offline in any browser (E6.5):
+//! The explorer and detailed Atlas as one HTML file for offline use (E6.5):
 //! the viewer's standalone script and styles inline, the bundle as JSON.
 //!
 //! The viewer is built by `npm run build` in `viewer/` and committed under
 //! `viewer/dist/`, so building `rosetta` needs no Node.
 
-/// The viewer's standalone 2D Map script.
+/// The viewer's standalone script.
 pub const STANDALONE_JS: &str = include_str!("../../../viewer/dist/standalone.js");
 /// The viewer's styles.
-pub const APP_CSS: &str = include_str!("../../../viewer/dist/app.css");
+pub const APP_CSS: &str = concat!(
+    include_str!("../../../viewer/dist/app.css"),
+    include_str!("../../../viewer/dist/atlas-fonts.css")
+);
 
 /// Escape for an HTML text node.
 fn esc(s: &str) -> String {
@@ -19,7 +22,7 @@ fn esc(s: &str) -> String {
 /// Make text safe inside a `<script>` element: no `</script`, no `<!--`.
 /// JSON stays valid because `\/` is an escaped `/`.
 pub fn script_safe(s: &str) -> String {
-    s.replace("</", "<\\/").replace("<!--", "<\\!--")
+    s.replace("</", "<\\/").replace("<!--", "\\u003c!--")
 }
 
 /// A single-file page showing `bundle_json` (a serialised bundle).
@@ -43,5 +46,11 @@ mod tests {
         assert!(!page.contains("</script><script>alert"));
         assert!(page.contains("<title>a&lt;b · atlas</title>"));
         assert_eq!(page.matches("</script>").count(), 2);
+    }
+
+    #[test]
+    fn comment_markers_in_source_excerpts_keep_valid_json() {
+        let data = r#"{"excerpt":"<!-- archived -->"}"#;
+        assert_eq!(script_safe(data), r#"{"excerpt":"\u003c!-- archived -->"}"#);
     }
 }

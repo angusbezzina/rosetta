@@ -489,6 +489,11 @@ impl<'a> Atlas<'a> {
                             v["condition"] = json!(s.condition);
                             v["gap"] = json!(s.gap);
                             if !self.b.redacted
+                                && let Some(ev) = &s.evidence
+                            {
+                                v["evidence"] = json!(ev);
+                            }
+                            if !self.b.redacted
                                 && let Some(e) = s.edge(&self.b.graph)
                             {
                                 v["connection"] =
@@ -508,9 +513,11 @@ impl<'a> Atlas<'a> {
                             v
                         })
                         .collect();
-                    return Ok(
-                        json!({"question": "flow", "tour": t.id, "title": t.title, "description": t.description, "steps": steps}),
-                    );
+                    let mut flow = json!({"question": "flow", "tour": t.id, "title": t.title, "description": t.description, "steps": steps});
+                    if t.suggested {
+                        flow["suggested"] = json!(true);
+                    }
+                    return Ok(flow);
                 }
                 let n = self.part(q)?;
                 let chain: Vec<Value> = self

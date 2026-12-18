@@ -287,10 +287,12 @@ pub fn bundle(b: &mut Bundle, r: &Redactions) {
         t.definition = r.text(&t.definition);
         t.refs = t.refs.iter().map(|x| r.id(x)).collect();
     }
+    b.tours.retain(|t| !t.suggested);
     for t in &mut b.tours {
         t.title = r.text(&t.title);
         t.description = t.description.as_deref().map(|d| r.text(d));
         for s in &mut t.steps {
+            s.evidence = None;
             if let Some(v) = &mut s.via {
                 v.from = r.id(&v.from);
             }

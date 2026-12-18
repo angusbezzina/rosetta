@@ -138,6 +138,9 @@ pub struct TermInfo {
 pub struct TourInfo {
     pub id: String,
     pub title: String,
+    /// Suggested from static source landmarks. Authored tours omit this flag.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub suggested: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub steps: Vec<StepInfo>,
@@ -146,6 +149,9 @@ pub struct TourInfo {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct StepInfo {
     pub target: String,
+    /// Local source landmark on the target. Does not imply a transition.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<rosetta_ir::Evidence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     pub text: String,
@@ -163,6 +169,7 @@ impl From<&rosetta_overlay::schema::Step> for StepInfo {
     fn from(s: &rosetta_overlay::schema::Step) -> Self {
         Self {
             target: s.target.get_ref().clone(),
+            evidence: None,
             title: s.title.clone(),
             text: s.text.clone(),
             via: s.via.clone(),
@@ -446,6 +453,7 @@ pub fn build(graph: Graph, layouts: Layouts, i: &Inputs) -> Bundle {
         b.tours.push(TourInfo {
             id: t.value.id.get_ref().clone(),
             title: t.value.title.clone(),
+            suggested: false,
             description: t.value.description.clone(),
             steps: t.value.steps.iter().map(StepInfo::from).collect(),
         });

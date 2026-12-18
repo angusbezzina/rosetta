@@ -1,0 +1,264 @@
+// Default software viewer. The server and the offline file use this same entry.
+import { ArrowUpRight, Box, ListTree, Map as MapIcon, RotateCcw, SlidersHorizontal } from "lucide";
+import { mount as mountAtlas, type App, type AppOptions } from "../app";
+import { capabilitiesMenu, envChoice, glossaryMenu, layersMenu, platformsMenu } from "../controls";
+import { h, s } from "../dom";
+import { iconSvg } from "../ink";
+import { stages } from "../layers";
+import { Model, type Bundle } from "../model";
+import { OutlineView } from "../outline";
+import { Queue } from "../queue";
+import { Search } from "../search";
+import { DEFAULTS, fromHash, Store, toHash, type State } from "../state";
+import { studyPlan } from "../study";
+import { button, popover } from "../ui";
+import { drawMap, releaseMap } from "./map";
+import { project, type Plan } from "./plan";
+import { goTo, sidebar } from "./sidebar";
+
+type Cutaway = typeof import("./cutaway");
+type Options = AppOptions & { cutaway?: () => Promise<Pick<Cutaway, "mountCutaway">> };
+let page: AbortController | undefined;
+
+function wordmark() {
+  const mark = s("svg", { width: 32, height: 34, viewBox: "0 0 32 34", "aria-hidden": "true" },
+    s("path", { fill: "#213541", d: "M0 23l16-8 16 8-16 9z" }),
+    s("path", { fill: "#298279", stroke: "#fffef9", "stroke-width": 2, d: "M0 17l16-8 16 8-16 9z" }),
+    s("path", { fill: "#e44c2b", stroke: "#fffef9", "stroke-width": 2, d: "M0 11l16-9 16 9-16 9z" }));
+  return h("strong", { class: "ex-brand" }, mark, "Rosetta");
+}
+
+export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): App {
+  page?.abort();
+  const software = !bundle.profiles?.length || bundle.profiles.some(p => p.id === "software");
+  const study = studyPlan();
+  const atlas = new URLSearchParams(location.search).has("atlas");
+  const classic = !software || !!study || atlas || !!bundle.layouts.body;
+  document.documentElement.toggleAttribute("data-explorer", !classic);
+  if (classic) {
+    if (opts.world && !document.getElementById("atlas-fonts")) {
+      document.head.append(h("link", { id: "atlas-fonts", rel: "stylesheet", href: "atlas-fonts.css" }));
+    }
+    return mountAtlas(root, bundle, { ...opts, explorer: software && atlas && !study && !bundle.layouts.body });
+  }
+  page = new AbortController();
+  const signal = page.signal;
+  let model = new Model(bundle);
+  const base = { ...DEFAULTS, proj: bundle.view.projection ?? "logical", view: bundle.view.default ?? "map" };
+  function read() {
+    const st = fromHash(location.hash, base);
+    if (st.view === "model") st.view = "map";
+    const stop = model.bundle.tours.find(t => t.id === st.tour)?.steps[st.step];
+    if (stop && !st.sel && !st.group) st.sel = model.resolve(stop.target) ?? stop.target;
+    return st;
+  }
+  const store = new Store(read());
+  const search = new Search(model, store);
+  const platforms = platformsMenu(() => model, store);
+  const layers = layersMenu(() => model, store);
+  const glossary = glossaryMenu(() => model, store);
+  const capabilities = capabilitiesMenu(() => model, store);
+  const environment = envChoice(() => model, store);
+  const stageMenu = popover("Environment", SlidersHorizontal);
+  stageMenu.body.append(environment.el);
+  const queue = opts.live ? new Queue(store, () => model, swap) : null;
+  const projectName = h("span", { class: "ex-project" }, bundle.product.name);
+  const open = h("a", { class: "ex-open", target: "_blank", rel: "noopener" }, "Open Atlas", iconSvg(ArrowUpRight, 15));
+  const header = h("header", { class: "ex-bar" }, wordmark(), projectName,
+    h("span", { class: "ex-pin" }, opts.live ? "Live" : bundle.redacted ? "Redacted" : "Snapshot"),
+    search.el, glossary.el, queue?.button, open);
+
+  const viewButtons = ([
+    ["map", "2D map", MapIcon], ["world", "3D cutaway", Box], ["outline", "Outline", ListTree],
+  ] as const).map(([view, label, icon]) =>
+    button([iconSvg(icon, 17), h("span", {}, label)], () => store.set({ view }), { "data-view": view, "aria-label": label }));
+  const views = h("div", { role: "group", "aria-label": "View", class: "ex-switch" }, ...viewButtons);
+  const drawing = h("div", { class: "ex-plane" });
+  const solid = h("div", { class: "ex-plane", hidden: true });
+  const table = h("div", { class: "ex-plane", hidden: true });
+  const stage = h("div", { class: "ex-stage" }, drawing, solid, table);
+  const hint = h("span", { role: "status", class: "ex-hint" });
+  const legend = h("div", { class: "ex-legend" });
+  const output = h("output", { for: "ex-peel" });
+  const peel = h("input", { id: "ex-peel", type: "range", min: 0, max: 100, step: 1 });
+  peel.addEventListener("input", () => store.set({ peel: peel.valueAsNumber }));
+  const spacing = h("label", { class: "ex-peel", hidden: true }, "Peel layers", peel, output);
+  const side = h("aside", { class: "ex-side", "aria-label": "Explore repository", tabindex: -1 });
+  let cutaway: ReturnType<Cutaway["mountCutaway"]> | undefined;
+  let outline: OutlineView | undefined;
+  let plan: Plan;
+  let loading = false;
+  let failure = false;
+  const reset = button([iconSvg(RotateCcw, 17)], () => {
+    cutaway?.reset();
+    outline?.fitOverview();
+    store.set({ peel: DEFAULTS.peel });
+  }, { class: "ex-reset", "aria-label": "Reset view", title: "Reset view" });
+  const overview = button("Overview", () => {
+    failure = false;
+    store.set({ ...DEFAULTS, view: store.get().view, proj: base.proj });
+    cutaway?.reset();
+    outline?.fitOverview();
+  }, { class: "ex-overview" });
+  const filters = h("nav", { class: "ex-filters", "aria-label": "Map options" },
+    overview, platforms.el, capabilities.el, layers.el, stageMenu.el);
+  const toolbar = h("div", { class: "ex-toolbar" }, views, reset, filters);
+  const surface = h("section", { class: "ex-map", "aria-label": "Repository map" }, toolbar, stage,
+    h("div", { class: "ex-foot" }, hint, spacing, legend));
+  root.replaceChildren(h("div", { class: "explorer" }, header, h("main", {}, surface, side), queue?.dialog));
+
+  function pick(id: string) {
+    const st = store.get();
+    if (id.startsWith(":group:")) {
+      store.set({ group: st.group === id ? null : id, sel: null });
+      return;
+    }
+    const t = model.bundle.tours.find(t => t.id === st.tour);
+    if (t) {
+      const index = t.steps.findIndex(step => model.resolve(step.target) === id);
+      if (index !== -1) {
+        goTo(model, store, t, model.resolve(t.steps[st.step]?.target ?? "") === id ? st.step : index);
+        return;
+      }
+    }
+    store.set({ sel: id });
+  }
+
+  function fallback() {
+    if (signal.aborted) return;
+    failure = true;
+    cutaway?.destroy();
+    cutaway = undefined;
+    solid.replaceChildren();
+    store.set({ view: "map" });
+  }
+
+  async function startCutaway() {
+    if (loading) return;
+    loading = true;
+    solid.replaceChildren(h("p", { class: "ex-empty", role: "status" }, "Opening 3D cutaway…"));
+    try {
+      const mod = await (opts.cutaway ? opts.cutaway() : import("./cutaway"));
+      if (signal.aborted || store.get().view !== "world") return;
+      solid.replaceChildren();
+      cutaway = mod.mountCutaway(solid, pick, fallback);
+      cutaway.update(plan, store.get().peel);
+    } catch {
+      if (store.get().view === "world") fallback();
+    } finally {
+      loading = false;
+    }
+  }
+
+  function display(st: State, prev: State | null) {
+    const is3D = st.view === "world";
+    drawing.hidden = st.view !== "map";
+    table.hidden = st.view !== "outline";
+    solid.hidden = !is3D;
+    spacing.hidden = !is3D;
+    reset.hidden = st.view === "map";
+    for (const b of views.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.view === st.view));
+    if (prev?.view === "world" && !is3D) {
+      cutaway?.destroy();
+      cutaway = undefined;
+      solid.replaceChildren();
+    }
+    if (prev?.view === "map" && drawing.hidden) {
+      releaseMap(drawing);
+      drawing.replaceChildren();
+    }
+    if (st.view === "map") {
+      drawMap(drawing, plan, pick);
+      if (!plan.nodes.length) drawing.replaceChildren(h("p", { class: "ex-empty" }, "No visible parts in this scope. Select Overview to return."));
+    } else if (is3D) {
+      failure = false;
+      if (cutaway) cutaway.update(plan, st.peel);
+      else void startCutaway();
+    } else {
+      if (!outline) {
+        outline = new OutlineView(model, store);
+        table.replaceChildren(outline.el);
+      } else if (!prev || prev.view !== "outline") outline.reload(model, st);
+      else outline.update(st, prev);
+    }
+    const route = st.tour ? model.repository.routes.get(st.tour) : undefined;
+    hint.textContent = failure ? "3D unavailable. Your selection is on the 2D map." :
+      is3D ? "Drag or use arrows to orbit · Home resets" : st.view === "outline" ? "Use the arrow keys to explore" :
+      route && !route.edges.size ? "Only numbered parts are on this path. Handoffs are unverified." :
+      st.tour ? "Select a stop to inspect it" : "Select a part or group to explore";
+    legend.replaceChildren();
+    if (st.view !== "outline") {
+      if (plan.edges.some(e => !e.conditional)) legend.append(h("span", {}, "Supported connection"));
+      if (plan.edges.some(e => e.conditional)) legend.append(h("span", { class: "dashed" }, "Conditional"));
+    }
+  }
+
+  let restoring = false;
+  const render = (st: State, prev: State | null) => {
+    const hash = toHash(st, base, true);
+    const continuous = prev && (prev.q !== st.q || prev.peel !== st.peel);
+    if (hash !== location.hash && !restoring) {
+      if (!prev || continuous) history.replaceState(null, "", hash);
+      else history.pushState(null, "", hash);
+    }
+    open.href = "?atlas=1" + toHash(st, DEFAULTS, true);
+    peel.value = String(st.peel);
+    output.value = st.peel + "%";
+    if (prev && continuous && toHash({ ...prev, peel: st.peel, q: st.q }) === toHash(st)) {
+      if (st.peel !== prev.peel) cutaway?.update(plan, st.peel);
+      return;
+    }
+    plan = project(model, st);
+    const group = plan.nodes.find(n => n.id === st.group);
+    stageMenu.el.hidden = !stages(model).length;
+    overview.hidden = !(st.sel || st.tour || st.group || st.platforms.length || st.capability || st.env || Object.keys(st.layers).length);
+    const focused = document.activeElement;
+    const wasInside = side.contains(focused);
+    const mapFocus = focused instanceof HTMLElement && drawing.contains(focused) ? focused.dataset.id : null;
+    display(st, prev);
+    if (mapFocus) drawing.querySelector<HTMLElement>('[data-id="' + CSS.escape(st.sel ?? st.group ?? mapFocus) + '"]')?.focus({ preventScroll: true });
+    if (prev && toHash({ ...prev, view: st.view, peel: st.peel }) === toHash(st)) return;
+    const inspect = side.querySelector("details.ex-evidence[open]");
+    side.replaceChildren(sidebar(model, store, plan, group));
+    if (inspect && st.tour && prev?.tour === st.tour) side.querySelector("details.ex-evidence")?.setAttribute("open", "");
+    side.scrollTop = 0;
+    if (wasInside) side.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+  };
+
+  function swap(next: Model) {
+    model = next;
+    projectName.textContent = model.bundle.product.name;
+    search.setModel(model);
+    for (const menu of [layers, platforms, capabilities, environment, glossary]) menu.refresh();
+    render(store.get(), null);
+  }
+
+  const restore = () => {
+    restoring = true;
+    try { store.set(read()); } finally { restoring = false; }
+  };
+  window.addEventListener("popstate", restore, { signal });
+  window.addEventListener("hashchange", restore, { signal });
+  signal.addEventListener("abort", () => {
+    releaseMap(drawing);
+    cutaway?.destroy();
+  });
+  document.addEventListener("keydown", ev => {
+    if (ev.defaultPrevented || ev.altKey || ev.metaKey || ev.ctrlKey ||
+      (ev.target as Element).closest?.("input, textarea, select, [role=treegrid], dialog, canvas, ui-popover-content")) return;
+    const st = store.get();
+    const t = model.bundle.tours.find(t => t.id === st.tour);
+    if (ev.key === "Escape" && (st.sel || st.tour || st.group)) store.set({ sel: null, group: null, tour: null, step: 0 });
+    else if (t && ev.key === "ArrowRight") goTo(model, store, t, st.step + 1);
+    else if (t && ev.key === "ArrowLeft") goTo(model, store, t, st.step - 1);
+    else if (ev.key === "m") store.set({ view: "map" });
+    else if (ev.key === "w") store.set({ view: "world" });
+    else if (ev.key === "o") store.set({ view: "outline" });
+    else if (ev.key === "/") search.focus();
+    else return;
+    ev.preventDefault();
+  }, { signal });
+  store.subscribe(render);
+  render(store.get(), null);
+  return { store, reload(b) { swap(new Model(b)); void queue?.refresh(); } };
+}

@@ -12,6 +12,7 @@
 
 pub mod assemble;
 pub mod bundle;
+mod discovery;
 pub mod edits;
 pub mod evidence;
 pub mod mcp;

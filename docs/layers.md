@@ -3,7 +3,7 @@
 ## Explore a repository
 
 On first use, a software atlas opens in Map unless the project chooses a
-different view. Saved preferences and explicit links still work. **Overview**
+different view. Explicit links take priority. **Overview**
 returns to the whole repository in the current view and grouping. Its
 inventory separates products and entry points from services, stores,
 providers and supporting code. Expand a group to inspect any part.
@@ -25,13 +25,13 @@ the same information in columns.
   paths. A declared action can exist without a tour. If several tours
   start at one part, an action needs an exact title match to select one.
   A single tour at a declared start provides its candidate path. A guided
-  tour pauses the comparison until **End tour**.
+  tour pauses the comparison until **Back to comparison**.
 - **Search** looks beyond the active filters. It includes product terms,
   accepted glossary aliases, targets, hosts and tour titles. Repository
   exclusions in `[view].hidden` stay excluded. A filtered selection
   retains its identity and offers **Reveal**. A removed or ambiguous
   selection gets an explanation instead.
-- **Fit selection** centres the selected card or Outline row. Narrow
+- In the detailed Atlas, **Fit selection** centres the selected card or Outline row. Narrow
   screens zoom into a selected card automatically. The compass fits the
   whole Map without dropping the selection.
 - **Layers** adds descriptions without moving cards. **Only** isolates
@@ -94,8 +94,10 @@ Ownership and Hosting share a tint, so choosing either replaces the other.
 Why coverage badges distinguish accepted, proposed, possibly stale and
 missing reasons. Failing checks outlines identify parts in the bundle's
 findings. Glossary terms label their referenced parts. These existing
-channels also serve World. New route presentation in World awaits the
-2D review.
+channels also serve World in the detailed Atlas. The illustrated map and
+cutaway share the same landmarks, numbered stops and directed arrows.
+A label shows the first applicable mark. Select the part to read all
+enabled layers.
 
 A graph layer, such as `delivery`, controls whole parts. The repository
 can enable it with `[view] layers = { delivery = true }`. Deployment also
@@ -140,11 +142,13 @@ outcome = "Submitted"
 gap = "Submission alone cannot establish indexing."
 ```
 
-**Tours** starts playback. Back and Next move through steps, as do the
-arrow keys when the bar has focus. Escape ends playback. Inspect another
-part and choose **Return to step** to resume. A link such as
-`#tour=clip&step=2` opens the third step. With a local server,
-**Record a tour…** saves plain steps for review. Add sourced handoffs
+Choose a journey beside the map, or use **Tours** under **Open Atlas**.
+When the repo has no authored tour, [suggested journeys](auto-journeys.md)
+can point to relevant source locations. Use **Previous**, **Next step** or
+the arrow keys. Escape ends playback. Inspect another part and choose
+**Return to step** to resume. A link such as `#tour=clip&step=2` opens the
+third step. With a local server, **Open Atlas → Tours → Record a tour…**
+saves plain steps for review. Add sourced handoffs
 in the overlay.
 
 With `[outputs] tours = "docs/tours"`, `rosetta atlas build` writes

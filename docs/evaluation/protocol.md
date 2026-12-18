@@ -104,8 +104,8 @@ Record the build, fixture revision, viewport, view and starting state.
 
 For the first review use the first three rows in Map and Outline. Rotate
 task order by participant number and alternate the initial view. For
-the full round rotate all seven, adding World only after its review gate
-and implementation. Where a previous version supports a task, alternate
+the full round rotate all seven, adding the illustrated 3D cutaway
+after review of the integrated viewer. Where a previous version supports a task, alternate
 which version is shown first. Report unsupported tasks separately.
 
 | Prompt | Minimum evidence for a complete Fieldbook answer |

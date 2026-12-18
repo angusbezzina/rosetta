@@ -1583,6 +1583,17 @@
             "null"
           ]
         },
+        "evidence": {
+          "description": "Local source landmark on the target. Does not imply a transition.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "gap": {
           "type": [
             "string",
@@ -1677,6 +1688,10 @@
           "items": {
             "$ref": "#/$defs/StepInfo"
           }
+        },
+        "suggested": {
+          "description": "Suggested from static source landmarks. Authored tours omit this flag.",
+          "type": "boolean"
         },
         "title": {
           "type": "string"
