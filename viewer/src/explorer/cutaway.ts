@@ -1,13 +1,12 @@
 // The miniature cutaway uses the same landmarks and sourced connections as
 // the map. Geometry is built only on first use or a change of inventory.
 import { h, s } from "../dom";
-import { landmarkLabel, type Landmark, type Plan, type Shape } from "./plan";
+import { landmarkLabel, type Landmark, type PathLink, type Plan, type Shape } from "./plan";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const ink = 0x283846, steel = 0x71848c, porcelain = 0xfffdf3, teal = 0x277974, glow = 0x6adeca, red = 0xe44c2b;
-const up = new T.Vector3(0, 1, 0);
 
 function part(parent: T.Group, shape: T.BufferGeometry, color: number, x: number, y: number, z: number) {
   const mesh = new T.Mesh(shape, new T.MeshStandardMaterial({
@@ -185,7 +184,7 @@ const builders: Record<Shape, (g: T.Group) => void> = {
 };
 // Row membership follows architectural boundaries. The number on a tour
 // label is deliberately absent from this calculation.
-interface Slot { id: string; row: number; x: number; side: number }
+interface Slot { id: string; row: number; x: number; side: number; tier: number }
 const home = Math.atan2(7, 16);
 
 export function cutawayRows(nodes: Landmark[], width: number, height: number) {
@@ -196,8 +195,7 @@ export function cutawayRows(nodes: Landmark[], width: number, height: number) {
     tiers.set(n.tier, tier);
   }
   const groups = [...tiers.keys()].sort((a, b) => a - b).map((k) => tiers.get(k)!);
-  // Choose columns for the available space once, independent of orbit,
-  // selection or the reader's spacing preference. Balance incomplete rows.
+  // Choose columns independently of orbit and selection. Balance incomplete rows.
   let columns = 1, best = 0;
   const max = Math.max(1, ...groups.map((g) => g.length));
   for (let c = 1; c <= Math.min(5, max); c++) {
@@ -214,8 +212,8 @@ export function cutawayRows(nodes: Landmark[], width: number, height: number) {
       start += count;
     }
   }
-  const slots: Slot[] = rows.flatMap((r, row) => r.map(({ id }, i) =>
-    ({ id, row, x: i - (r.length - 1) / 2, side: 0 })));
+  const slots: Slot[] = rows.flatMap((r, row) => r.map(({ id, tier }, i) =>
+    ({ id, tier, row, x: i - (r.length - 1) / 2, side: 0 })));
   // Prefer the nearest label rail. Split ties between rails so one very
   // populous tier cannot crowd all the labels to one side.
   const order = [...slots].sort((a, b) => a.x - b.x || a.row % 2 - b.row % 2);
@@ -238,7 +236,8 @@ function miniature(node: Landmark, select: (id: string) => void) {
   const line = s("path", { fill: "none" });
   const pin = s("circle", { r: 3 });
   const leader = s("g", {}, line, pin);
-  return { g, rim, shape: node.shape, title, detail, label, leader, line, pin };
+  const top = new T.Box3().setFromObject(g).max.y;
+  return { g, rim, top, shape: node.shape, title, detail, label, leader, line, pin };
 }
 
 type Mini = ReturnType<typeof miniature>;
@@ -253,46 +252,159 @@ function dispose(root: T.Object3D) {
   });
 }
 
-function wire(from: T.Group, to: T.Group, conditional: boolean) {
-  const g = new T.Group();
-  const shaft = part(g, new T.BufferGeometry(), teal, 0, 0, 0);
-  const arrow = part(g, new T.ConeGeometry(0.18, 0.46, 16), teal, 0, 0, 0);
-  const socket = disc(g, teal, 0, 0, 0, 0.085, 0.05);
-  const a = new T.Vector3(), b = new T.Vector3();
-  const previousFrom = new T.Vector3(NaN), previousTo = new T.Vector3();
-  return {
-    g,
-    align() {
-      if (previousFrom.equals(from.position) && previousTo.equals(to.position)) return;
-      previousFrom.copy(from.position);
-      previousTo.copy(to.position);
-      const horizontal = from.position.y === to.position.y;
-      const right = from.position.x < to.position.x ? 1 : -1;
-      const down = from.position.y > to.position.y;
-      const side = horizontal ? right : down ? 1 : -1;
-      a.set(horizontal ? side * 1.51 : side * 1.24, down ? -0.21 : 0.03, 0.38 * side).add(from.position);
-      b.set(horizontal ? -side * 1.51 : side * 1.39, down || horizontal ? 0.03 : -0.21, 0.38 * side).add(to.position);
-      socket.position.copy(b);
-      const length = a.distanceTo(b);
-      // A small bow keeps the cable clear of the rim and separates replies.
-      const mid = a.clone().lerp(b, 0.5);
-      mid.z += Math.min(1.7, length * 0.25);
-      if (horizontal) mid.y += length > 3 ? 2.3 : 0.36;
-      const path = new T.QuadraticBezierCurve3(a, mid, b);
-      const segments = conditional ? Math.max(6, Math.round(length / 0.44) * 2) : 12;
-      const tube = new T.TubeGeometry(path, segments, 0.035, 8);
-      if (conditional) {
-        // Each ring has eight quads. Omit alternate rings to mark a condition.
-        const indices = Array.from(tube.index!.array);
-        tube.setIndex(indices.filter((_, i) => Math.floor(i / (8 * 6)) % 2 === 0));
+interface Point { x: number; y: number }
+interface Bounds { left: number; right: number; top: number; bottom: number }
+interface Footprint extends Point, Bounds { row: number }
+interface Route { edge: PathLink; points: Point[]; tip: Point; angle: number }
+
+function between(n: number, a: number, b: number) {
+  return n >= Math.min(a, b) && n <= Math.max(a, b);
+}
+
+// In screen space a projected cable can't disappear inside an intervening
+// object. Keep long connections in a free column and distribute ports on
+// the same face so that replies and fan-in have their own arrowheads.
+export function cutawayRoutes(edges: PathLink[], parts: Map<string, Footprint>, rowHeight: number) {
+  const boxes = [...parts.values()];
+  const routes: Route[] = [];
+  const links = edges.filter((e) => e.from !== e.to && parts.has(e.from) && parts.has(e.to));
+  const lanes: number[] = [];
+  const runs: { x1: number; x2: number; y: number }[] = [];
+  // Distinct paths may need to turn in the same gap. Avoid drawing
+  // separate arrows as a single line, particularly in the hosting view.
+  function turn(x1: number, x2: number, center: number) {
+    if (Math.abs(x1 - x2) < 5) return center;
+    const step = Math.min(6, rowHeight * 0.06);
+    const y = [center, center - step, center + step].find((candidate) => !runs.some((r) =>
+      Math.abs(r.y - candidate) < step - 0.1 && r.x1 < Math.max(x1, x2) && r.x2 > Math.min(x1, x2))) ?? center;
+    runs.push({ x1: Math.min(x1, x2), x2: Math.max(x1, x2), y });
+    return y;
+  }
+  function port(id: string, sign: number, edge: PathLink) {
+    const p = parts.get(id)!;
+    const others = links.flatMap((e) => {
+      if (e.from !== id && e.to !== id) return [];
+      const other = parts.get(e.from === id ? e.to : e.from)!;
+      return Math.sign(other.row - p.row) === sign ? [{ e, x: other.x }] : [];
+    }).sort((a, b) => a.x - b.x);
+    const index = others.findIndex(({ e }) => e === edge);
+    const spacing = Math.min(18, (p.right - p.left) * 0.65 / Math.max(1, others.length - 1));
+    return p.x + (index - (others.length - 1) / 2) * spacing;
+  }
+
+  for (const edge of links) {
+    const a = parts.get(edge.from)!, b = parts.get(edge.to)!;
+    const dy = Math.sign(b.row - a.row), dx = Math.sign(b.x - a.x);
+    let points: Point[];
+    if (!dy) {
+      const reciprocal = links.some((e) => e.from === edge.to && e.to === edge.from);
+      const offset = reciprocal ? dx * Math.min(8, rowHeight * 0.12) : 0;
+      const start = { x: dx > 0 ? a.right : a.left, y: a.y + offset };
+      const end = { x: dx > 0 ? b.left : b.right, y: b.y + offset };
+      if (boxes.some((p) => p.row === a.row && p !== a && p !== b && between(p.x, a.x, b.x))) {
+        const direction = reciprocal ? dx : 1;
+        const y = a.y + direction * (rowHeight / 2 - 4);
+        points = [start, { x: start.x + dx * 5, y }, { x: end.x - dx * 5, y }, end];
+      } else points = [start, end];
+    } else {
+      const start = { x: port(edge.from, dy, edge), y: dy > 0 ? a.bottom : a.top };
+      const end = { x: port(edge.to, -dy, edge), y: dy > 0 ? b.top : b.bottom };
+      const first = a.y + dy * rowHeight / 2;
+      const last = b.y - dy * rowHeight / 2;
+      if (Math.abs(a.row - b.row) === 1) {
+        const y = turn(start.x, end.x, first);
+        points = Math.abs(start.x - end.x) < 6 ? [start, end]
+          : [start, { x: start.x, y }, { x: end.x, y }, end];
+      } else {
+        const middle = boxes.filter((p) => between(p.y, first, last));
+        const candidates = [start.x, end.x, (start.x + end.x) / 2,
+          ...middle.flatMap((p) => [p.left - 7, p.right + 7])];
+        const cost = (x: number) => Math.abs(x - start.x) + Math.abs(x - end.x)
+          + middle.filter((p) => between(x, p.left - 4, p.right + 4)).length * 10000
+          + lanes.filter((other) => Math.abs(x - other) < 7).length * 300;
+        const x = candidates.sort((p, q) => cost(p) - cost(q))[0];
+        lanes.push(x);
+        const enter = turn(start.x, x, first), exit = turn(x, end.x, last);
+        points = [start, { x: start.x, y: enter }, { x, y: enter }, { x, y: exit }, { x: end.x, y: exit }, end];
       }
-      shaft.geometry.dispose();
-      shaft.geometry = tube;
-      const t = horizontal || length < 3 ? 0.56 : 1 - 0.92 / length;
-      arrow.position.copy(path.getPoint(t));
-      arrow.quaternion.setFromUnitVectors(up, path.getTangent(t));
-    },
-  };
+    }
+    // Prefer the destination. If a turn falls immediately before it, put
+    // the arrow on the preceding run where its direction is unambiguous.
+    let i = points.length - 1;
+    while (i > 1 && Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y) < (i === points.length - 1 ? 10 : 20)) i--;
+    const source = points[i - 1], dest = points[i];
+    const tip = i === points.length - 1 ? dest : { x: (dest.x + source.x) / 2, y: (dest.y + source.y) / 2 };
+    routes.push({ edge, points, tip, angle: Math.atan2(dest.y - source.y, dest.x - source.x) });
+  }
+  return routes;
+}
+
+function connections(svg: SVGSVGElement, plan: Plan, parts: Map<string, Footprint>, rowHeight: number, rail: number, width: number) {
+  const related = (e: PathLink) => e.from === plan.selected || e.to === plan.selected;
+  const routes = cutawayRoutes(plan.edges, parts, rowHeight);
+  const emphasis = routes.some(({ edge }) => related(edge));
+  const occupied: Bounds[] = [...parts.values(), ...routes.map(({ tip: { x, y } }) =>
+    ({ left: x - 9, right: x + 9, top: y - 9, bottom: y + 9 }))];
+  const shafts = routes.flatMap(({ edge, points }) => points.slice(1).map((p, i) => ({
+    edge, left: Math.min(p.x, points[i].x), right: Math.max(p.x, points[i].x),
+    top: Math.min(p.y, points[i].y), bottom: Math.max(p.y, points[i].y),
+  })));
+  const size = width < 560 ? 5 : 6;
+  const captions = s("g", { class: "cutaway-verbs" });
+  const marked: (Point & { verb: string })[] = [];
+  svg.replaceChildren();
+  // Keep evidence-linked routes visible above every model and leader.
+  routes.sort((a, b) => Number(related(a.edge)) - Number(related(b.edge)));
+  for (const { edge, points, tip, angle } of routes) {
+    const d = "M" + points.map(({ x, y }) => x + "," + y).join("L");
+    const arrow = `M0,0 l${-size * 1.9},${-size} l${size * 0.4},${size} l${-size * 0.4},${size} Z`;
+    const state = related(edge) ? "active" : emphasis ? "muted" : "";
+    svg.append(s("g", {
+      class: "cutaway-link " + state, "data-from": edge.from, "data-to": edge.to,
+      "data-conditional": String(edge.conditional),
+    }, s("title", {}, edge.label),
+      s("path", { d, class: "halo" }), s("path", { d, class: "shaft" }),
+      s("path", { d: arrow, class: "head", transform: `translate(${tip.x},${tip.y}) rotate(${angle * 180 / Math.PI})` })));
+  }
+  // Prefer shorter connections, where the relationship would otherwise
+  // be hardest to read. Don't let a badge bridge two unrelated routes.
+  for (const { edge, points } of routes.sort((a, b) => a.points.length - b.points.length)) {
+    const verb = edge.verb;
+    if (!verb || (emphasis && !related(edge))) continue;
+    const w = verb.length * 6.2 + 12;
+    const spots: (Point & { anchor?: number })[] = [];
+    const beside = (x: number, y: number, side: number) => spots.push({ anchor: x, x: x + side * (w / 2 + 8), y });
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+      if (Math.abs(a.x - b.x) > w + 4 || Math.abs(a.y - b.y) > 30) spots.unshift({ x, y });
+      if (Math.abs(a.y - b.y) > 10) { beside(x, y, -1); beside(x, y, 1); }
+      if (Math.abs(a.y - b.y) > 95) {
+        for (const pos of [a.y, b.y]) {
+          beside(x, (y + pos) / 2, -1);
+          beside(x, (y + pos) / 2, 1);
+        }
+      }
+      if (Math.abs(a.x - b.x) > 20) {
+        beside(Math.min(a.x, b.x), y, -1);
+        beside(Math.max(a.x, b.x), y, 1);
+      }
+    }
+    for (const { x, y, anchor } of spots) {
+      if (x - w / 2 < rail + 8 || x + w / 2 > width - rail - 8) continue;
+      if (marked.some((p) => p.verb === verb && Math.hypot(x - p.x, y - p.y) < 135)) continue;
+      const overlaps = (r: Bounds) => x - w / 2 < r.right + 5 && x + w / 2 > r.left - 5 && y - 11 < r.bottom && y + 11 > r.top;
+      if (occupied.some(overlaps) || shafts.some((p) => p.edge !== edge && overlaps(p))) continue;
+      marked.push({ x, y, verb });
+      occupied.push({ left: x - w / 2, right: x + w / 2, top: y - 11, bottom: y + 11 });
+      captions.append(s("g", { class: related(edge) ? "active" : "", "data-from": edge.from, "data-to": edge.to },
+        anchor == null ? null : s("line", { x1: anchor, y1: y, x2: x, y2: y, stroke: "currentColor" }),
+        s("rect", { x: x - w / 2, y: y - 9, width: w, height: 18, rx: 5 }),
+        s("text", { x, y: y + 4, "text-anchor": "middle" }, verb)));
+      break;
+    }
+  }
+  svg.append(captions);
 }
 
 // Fit labels in projected order. Reserve space for the remaining labels
@@ -315,7 +427,7 @@ export function labelCenters(points: number[], heights: number[], height: number
 
 interface Pin { mini: Mini; row: number; x: number; y: number; bottom: number; edge: number }
 
-function placeLabels(list: Pin[], side: number, width: number, height: number) {
+function placeLabels(list: Pin[], side: number, width: number, top: number, height: number) {
   // An inner label's leader must clear the base of its neighbour, even
   // on a wide screen where four or five parts share a row.
   list.sort((a, b) => a.row - b.row || side * (b.x - a.x));
@@ -325,18 +437,47 @@ function placeLabels(list: Pin[], side: number, width: number, height: number) {
     const y = Math.max(pin.bottom, ...adjacent.map((p) => p.bottom)) + 5 * adjacent.length;
     return { y, bend: `L${adjacent[0].edge},${y} L${pin.edge},${y}` };
   });
-  const centers = labelCenters(routes.map((r) => r.y), list.map((p) => p.mini.label.offsetHeight), height);
+  for (const { mini } of list) {
+    mini.label.classList.toggle("dense", list.length * 62 > height);
+    mini.label.classList.toggle("snug", width < 550 && list.length * 37 > height);
+    mini.label.classList.toggle("compact", list.length * (width < 550 ? 30 : 47) > height);
+  }
+  const centers = labelCenters(routes.map((r) => r.y - top), list.map((p) => p.mini.label.offsetHeight), height);
   const widths = list.map((p) => p.mini.label.offsetWidth);
   for (const [i, { mini, x, y }] of list.entries()) {
     const { label, line, pin } = mini;
-    const w = widths[i], cy = centers[i];
-    const left = side < 0 ? 5 : width - w - 5;
+    const w = widths[i], cy = centers[i] + top;
+    const left = side < 0 ? 9 : width - w - 7;
     label.style.left = left + "px";
     label.style.top = cy + "px";
     line.setAttribute("d", `M${side < 0 ? left + w : left},${cy} ${routes[i].bend} L${x},${y}`);
     pin.setAttribute("cx", String(x));
     pin.setAttribute("cy", String(y));
   }
+}
+
+// Reserve rails for the labels and a gap between rows for arrowheads.
+// The shelf positions stay fixed through orbit so labels and layer
+// boundaries remain aligned even as the reader looks down onto the bases.
+export function cutawayGrid(nodes: Landmark[], width: number, height: number) {
+  const rail = Math.min(185, Math.floor(width * 0.265));
+  const room = Math.max(30, width - 2 * rail - 30);
+  const { slots, rows, columns } = cutawayRows(nodes, room, height);
+  const rowHeight = height / Math.max(1, rows);
+  const cell = room / columns;
+  const scale = Math.max(1, Math.min(80, (cell - 11) / 3.7, (rowHeight - 12) / 3.05));
+  const stride = Math.min(cell, Math.max(6 * scale, room / 4));
+  const shelves = slots.map((slot) => {
+    const single = !slots.some((p) => p.row === slot.row && p.id !== slot.id);
+    const shift = Math.min(scale * 1.15, Math.max(0, (room - 4 * scale) / 2));
+    const dx = single && rows > 1 ? shift * slot.side : slot.x * stride;
+    return { ...slot, x: width / 2 + dx, y: (slot.row + 0.5) * rowHeight };
+  });
+  return { rail, rowHeight, scale, shelves };
+}
+
+function tierName(plan: Plan, tier: number) {
+  return plan.tiers?.[tier] ?? ["Entry points", "Compute", "Storage", "Integrations"][tier] ?? `Level ${tier + 1}`;
 }
 
 export function mountCutaway(host: HTMLElement, select: (id: string) => void, fallback: () => void) {
@@ -349,9 +490,11 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
+  const bands = h("div", { class: "cutaway-bands", "aria-hidden": "true" });
   const leaders = s("svg", { class: "cutaway-leaders", "aria-hidden": "true" });
-  const empty = h("p", { class: "ex-empty", hidden: true }, "No visible parts in this scope. Select Overview to return.");
-  const stage = h("div", { class: "cutaway" }, canvas, leaders, empty);
+  const links = s("svg", { class: "cutaway-links", "aria-hidden": "true" });
+  const empty = h("p", { class: "ex-empty", hidden: true });
+  const stage = h("div", { class: "cutaway" }, bands, canvas, leaders, links, empty);
   host.append(stage);
   const scene = new T.Scene();
   const key = new T.DirectionalLight(0xfff6e8, 2.4);
@@ -374,15 +517,25 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
   orbit.saveState();
 
   const objects = new Map<string, Mini>();
-  const wires = new Map<string, ReturnType<typeof wire>>();
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const tiers = new Map<number, HTMLElement>();
   let plan: Plan = { nodes: [], edges: [], selected: null };
-  let peel = 0.65, target = peel, frame = 0, disposed = false;
+  let disposed = false;
   let lastWidth = 0, lastHeight = 0;
 
   function sync(next: Plan) {
     empty.hidden = next.nodes.length > 0;
+    if (!empty.hidden) empty.textContent = next.empty ?? "No visible parts in this scope. Select Overview to return.";
     canvas.hidden = !empty.hidden;
+    stage.dataset.lens = next.lens ?? "structure";
+    bands.replaceChildren();
+    tiers.clear();
+    for (const tier of [...new Set(next.nodes.map((n) => n.tier))].sort((a, b) => a - b)) {
+      const name = tierName(next, tier);
+      const heading = h("span", {}, h("b", {}, String(tiers.size + 1).padStart(2, "0")), name);
+      const band = h("div", { class: "cutaway-tier", "data-tier": tier }, heading);
+      bands.append(band);
+      tiers.set(tier, band);
+    }
     const wanted = new Map(next.nodes.map((n) => [n.id, n]));
     for (const [id, old] of objects) {
       if (wanted.get(id)?.shape === old.shape) continue;
@@ -416,26 +569,9 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
       label.setAttribute("aria-label", landmarkLabel(n));
       const paths = next.edges.filter((e) => e.from === n.id || e.to === n.id).map((e) => e.label).join("\n");
       label.title = [n.label, n.sourceName, n.detail, paths].filter(Boolean).join("\n");
-      if (paths) label.setAttribute("aria-description", paths);
-      else label.removeAttribute("aria-description");
+      label.setAttribute("aria-description", [tierName(next, n.tier), paths].filter(Boolean).join("\n"));
     }
-    const routes = new Set<string>();
-    for (const edge of next.edges) {
-      const a = objects.get(edge.from), b = objects.get(edge.to);
-      if (!a || !b || a === b) continue;
-      const id = JSON.stringify([edge.from, edge.to, edge.conditional, a.shape, b.shape]);
-      routes.add(id);
-      if (!wires.has(id)) {
-        const cable = wire(a.g, b.g, edge.conditional);
-        scene.add(cable.g);
-        wires.set(id, cable);
-      }
-    }
-    for (const [id, cable] of wires) {
-      if (routes.has(id)) continue;
-      dispose(cable.g);
-      wires.delete(id);
-    }
+
     plan = next;
   }
 
@@ -448,45 +584,47 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
       lastWidth = width;
       lastHeight = height;
     }
-    const rail = Math.min(185, Math.floor(width * 0.265));
-    const room = Math.max(30, width - 2 * rail - 26);
-    const { slots, rows, columns } = cutawayRows(plan.nodes, room, height);
+    const { rail, rowHeight, scale, shelves } = cutawayGrid(plan.nodes, width, height);
     stage.style.setProperty("--label-width", rail + "px");
-    const labels = Math.ceil(slots.length / 2);
-    stage.classList.toggle("dense", labels * 62 > height);
-    stage.classList.toggle("compact", labels * 48 > height);
-    const shift = rows === 1 ? 0 : (0.16 + 1.56 * peel) * (columns === 1 ? 0.6 : 1);
-    const stride = 3.96 + 0.64 * peel;
-    const angle = Math.abs(orbit.getAzimuthalAngle() - home);
-    const rise = 2.65 + 0.86 * peel + 0.75 * angle * Math.max(1, columns - 1);
-    const extent = Math.max((columns - 1) * stride, 2 * shift);
-    // Allow for the full projected diagonal of the stack at this azimuth.
-    // Tilting the camera then never clips the nearest base or changes zoom.
-    const diagonal = Math.hypot((rows - 1) * rise, extent * Math.sin(angle));
-    const scale = Math.min(room / (4 + extent), (height - 16) / (3.6 + diagonal));
-    camera.right = width / (2 * Math.max(scale, 0.1));
+    camera.right = width / (2 * scale);
     camera.left = -camera.right;
-    camera.top = height / (2 * Math.max(scale, 0.1));
+    camera.top = height / (2 * scale);
     camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    const left: Pin[] = [], right: Pin[] = [];
-    for (const { id, x, side, row } of slots) {
-      const mini = objects.get(id)!;
-      const across = x === 0 ? side * shift * (slots.some((s) => s.row === row && s.x !== 0) ? 0 : 1) : x * stride;
-      const y = ((rows - 1) / 2 - row) * rise - 0.69;
-      mini.g.position.set(across * Math.cos(home), y, -across * Math.sin(home));
-      const anchor = new T.Vector3(side * 1.39, 0.05, 0.65).add(mini.g.position).project(camera);
-      const corner = new T.Vector3(1.58, -0.27, 0.93).add(mini.g.position).project(camera);
-      const center = mini.g.position.clone().project(camera);
-      (side < 0 ? left : right).push({
-        mini, row, x: (1 + anchor.x) * width / 2, y: (1 - anchor.y) * height / 2,
-        bottom: (1 - corner.y) * height / 2, edge: (1 + center.x) * width / 2 + side * 1.9 * scale,
-      });
+
+    const azimuth = orbit.getAzimuthalAngle();
+    const tilt = orbit.getPolarAngle();
+    const boxes = new Map<string, Footprint>();
+    for (const [tier, band] of tiers) {
+      const group = shelves.filter((p) => p.tier === tier);
+      const top = group[0].row * rowHeight;
+      const depth = (group.at(-1)!.row - group[0].row + 1) * rowHeight;
+      band.style.top = top + "px";
+      band.style.height = depth + "px";
+      const left: Pin[] = [], right: Pin[] = [];
+      for (const { id, x, y, side, row } of group) {
+        const mini = objects.get(id)!;
+        const across = (x - width / 2) / scale;
+        const up = (height / 2 - y) / (scale * Math.sin(tilt)) - 0.58;
+        mini.g.position.set(across * Math.cos(azimuth), up, -across * Math.sin(azimuth));
+        const anchor = new T.Vector3(side * 1.39, 0.05, 0.65).add(mini.g.position).project(camera);
+        const corner = new T.Vector3(1.58, -0.27, 0.93).add(mini.g.position).project(camera);
+        const rim = (1 - corner.y) * height / 2;
+        (side < 0 ? left : right).push({
+          mini, row, x: (1 + anchor.x) * width / 2, y: (1 - anchor.y) * height / 2,
+          bottom: rim, edge: x + side * 1.9 * scale,
+        });
+        boxes.set(id, {
+          row, x, y, left: x - 1.55 * scale, right: x + 1.55 * scale,
+          top: y - ((mini.top - 0.58) * Math.sin(tilt) + 0.38) * scale, bottom: rim - 0.16 * scale,
+        });
+      }
+      const header = width < 550 ? 17 : 22;
+      placeLabels(left, -1, width, top + header, depth - header - 2);
+      placeLabels(right, 1, width, top + 2, depth - 4);
     }
-    placeLabels(left, -1, width, height);
-    placeLabels(right, 1, width, height);
-    for (const cable of wires.values()) cable.align();
+    connections(links, plan, boxes, rowHeight, rail, width);
     renderer.render(scene, camera);
   }
 
@@ -498,12 +636,7 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
   function render() {
     try { draw(); } catch { fail(); }
   }
-  function animate() {
-    frame = 0;
-    peel = reduced.matches || Math.abs(target - peel) < 0.003 ? target : T.MathUtils.lerp(peel, target, 0.24);
-    render();
-    if (!disposed && peel !== target) frame = requestAnimationFrame(animate);
-  }
+
 
   const resize = new ResizeObserver(render);
   resize.observe(stage);
@@ -536,7 +669,6 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
   function destroy() {
     if (disposed) return;
     disposed = true;
-    cancelAnimationFrame(frame);
     resize.disconnect();
     canvas.removeEventListener("webglcontextlost", fail);
     orbit.removeEventListener("change", render);
@@ -549,11 +681,10 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
   }
 
   return {
-    update(next: Plan, value: number) {
+    update(next: Plan) {
       if (disposed) return;
       if (plan !== next) sync(next);
-      target = T.MathUtils.clamp(value / 100, 0, 1);
-      if (!frame) animate();
+      render();
     },
     reset() { orbit.reset(); },
     destroy,

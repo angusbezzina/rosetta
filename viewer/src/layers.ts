@@ -306,7 +306,8 @@ export function graphLayers(m: Model): string[] {
 
 /** Whether a graph layer is shown: the view's choice, else the overlay's default (off). */
 export function layerOn(m: Model, st: State, layer: string): boolean {
-  return st.layers[layer] ?? (layer === "delivery" && st.layers.deployment ? true : m.bundle.view.layers[layer] ?? false);
+  const delivery = layer === "delivery" && (st.layers.deployment || st.lens === "deployment");
+  return st.layers[layer] ?? (delivery ? true : m.bundle.view.layers[layer] ?? false);
 }
 
 /** Nested parts inherit visibility. Shared services without a target

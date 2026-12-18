@@ -72,7 +72,7 @@ html[data-explorer], html[data-explorer] body {
 .explorer .outline-table tr[aria-selected=true] td { background: var(--ink); color: white }
 .back-explorer { color: var(--fg); white-space: nowrap; font-weight: 600 }
 
-.ex-bar, .ex-brand, .ex-toolbar, .ex-switch, .ex-foot, .ex-filters, .ex-legend, .ex-peel, .ex-open, .ex-owner, .ex-actions, .ex-action, .ex-choice {
+.ex-bar, .ex-brand, .ex-toolbar, .ex-switch, .ex-foot, .ex-filters, .ex-legend, .ex-open, .ex-owner, .ex-actions, .ex-action, .ex-choice {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -85,22 +85,76 @@ html[data-explorer], html[data-explorer] body {
 .ex-open { font-size: 14px; gap: 5px; text-decoration: none; white-space: nowrap; margin-left: 6px }
 .explorer main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(396px, 32vw, 520px); height: calc(100dvh - 70px); min-height: 590px }
 .ex-map { min-width: 0; display: flex; flex-direction: column; background: radial-gradient(circle, #75847940 .8px, transparent 1px) center / 19px 19px, #f6f5ef }
-.ex-toolbar { margin: 20px 2vw 0; flex-wrap: wrap; gap: 8px }
+.ex-toolbar { margin: 14px 1.5vw 0; flex-wrap: wrap; gap: 8px }
 .ex-switch, .ex-reset, .ex-filters { display: inline-flex; flex-wrap: wrap; gap: 1px; background: var(--paper); border: 1px solid #cdd4d0; border-radius: 10px; box-shadow: 0 2px 4px #1d32450a; padding: 4px }
 .ex-switch button, .ex-overview, .ex-reset, .ex-actions button { display: flex; align-items: center; gap: 7px; padding: 8px 12px; font-size: 14px; border-radius: 6px; line-height: 1.4 }
 .ex-overview { color: var(--teal) }
 .ex-switch button[aria-pressed=true], .explorer .ex-primary { background: var(--ink); color: #fff }
 .ex-filters { margin-left: auto }
 .ex-reset { padding: 10px; border-radius: 10px }
-.ex-stage { position: relative; flex: 1; margin: 12px 2vw }
+.ex-stage { position: relative; flex: 1; margin: 6px 1.5vw }
 .ex-plane { position: absolute; inset: 0 }
-.ex-foot { margin: 0 2.5vw 18px; min-height: 36px; justify-content: space-between; flex-wrap: wrap; font-size: 13px; font-weight: 500; color: var(--muted) }
+.ex-stage.tracing g[data-from][data-to] { opacity: .13 }
+.ex-stage.tracing g[data-from][data-to].traced { opacity: 1; color: var(--rust) }
+.ex-stage.tracing .sheet-part.traced .sheet-caption,
+.ex-stage.tracing .cutaway-label.traced {
+  color: var(--rust); border-color: currentColor; background: #fff3e9;
+}
+.ex-links > li:is(:hover, :focus-within) .ex-verb,
+.ex-links > li:is(:hover, :focus-within) .ex-verb svg { color: var(--rust) }
+.ex-foot { margin: 0 1.8vw 10px; min-height: 28px; justify-content: space-between; flex-wrap: wrap; font-size: 13px; font-weight: 500; color: var(--muted) }
 .ex-legend { gap: 16px; flex-wrap: wrap }
 .ex-legend span::before { content: ""; display: inline-block; vertical-align: middle; width: 24px; margin-right: 8px; border-top: 2px solid #277974 }
 .ex-legend .dashed::before { border-top-style: dashed }
-.ex-peel { font-size: 14px; color: var(--ink); gap: 8px }
-.ex-peel input { cursor: pointer; accent-color: #b63819; width: clamp(84px, 10vw, 180px); height: 32px }
-.ex-peel output { min-width: 40px; font: 13px var(--mono) }
+/* Four evenly spaced stops, with the thumb centered under its label. */
+.ex-lenses {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  position: relative;
+  align-self: center;
+  width: min(92%, 810px);
+  margin-top: 8px;
+  padding-bottom: 18px;
+  isolation: isolate;
+}
+.ex-lenses::before {
+  content: ""; position: absolute; inset: auto 12.5% 10px; height: 2px; background: #91aaa5;
+}
+.ex-lenses button {
+  display: flex; justify-content: center; align-items: center; gap: 7px;
+  position: relative; padding: 5px 0; font-size: 14px; color: var(--muted);
+}
+.ex-lenses button::after {
+  content: ""; position: absolute; bottom: -12px; width: 10px; height: 10px;
+  border: 2px solid #738f8d; border-radius: 50%; background: var(--paper); box-sizing: border-box;
+}
+.ex-lenses button[aria-pressed=true] { color: var(--teal); font-weight: 700 }
+.ex-lenses button[aria-pressed=true] .ico { stroke-width: 2.5 }
+.ex-lenses button[aria-pressed=true]::after { background: var(--teal); border-color: var(--teal) }
+#ex-lens {
+  appearance: none; position: absolute; width: calc(75% + 18px); height: 24px; margin: 0;
+  left: calc(12.5% - 9px); bottom: -1px; background: transparent; cursor: ew-resize; touch-action: pan-y;
+}
+#ex-lens::-webkit-slider-thumb {
+  appearance: none; box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--teal); border: 3px solid var(--paper); box-shadow: 0 0 0 1.5px var(--teal);
+}
+#ex-lens::-moz-range-thumb {
+  box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--teal); border: 3px solid var(--paper); box-shadow: 0 0 0 1.5px var(--teal);
+}
+#ex-lens:focus-visible { outline: none }
+#ex-lens:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--rust); outline-offset: 3px }
+#ex-lens:focus-visible::-moz-range-thumb { outline: 2px solid var(--rust); outline-offset: 3px }
+@media (forced-colors: active) {
+  #ex-lens { appearance: auto }
+  #ex-lens:focus-visible { outline: 2px solid Highlight }
+}
+.ex-legend span { position: relative }
+.ex-legend span::after {
+  content: ""; position: absolute; left: 20px; top: calc(50% - 3px);
+  border-block: 4px solid transparent; border-left: 6px solid #277974;
+}
 .ex-empty { text-align: center; margin: 20% auto; color: var(--muted) }
 .ex-side { display: flex; flex-direction: column; padding: clamp(24px, 2.7vw, 46px); border-left: 1px solid var(--line); overflow: auto; overflow-wrap: anywhere }
 .ex-side > div { margin-block: auto }
@@ -154,8 +208,11 @@ html[data-explorer], html[data-explorer] body {
   .ex-filters .btn { padding-inline: 8px }
 }
 
+@media (min-width: 1291px) and (max-width: 1599px) {
+  .ex-toolbar .ex-switch button, .ex-toolbar .ex-filters .btn, .ex-overview { padding-inline: 6px; gap: 5px }
+}
 @media (max-width: 1290px) {
-  .ex-toolbar { margin: 14px 14px 0 }
+  .ex-toolbar { margin: 12px 14px 0 }
   .ex-filters { margin-left: 0 }
   .ex-switch button, .ex-filters .btn { padding: 7px 8px }
   .ex-switch button[data-view="outline"] span { display: none }
@@ -189,15 +246,24 @@ html[data-explorer], html[data-explorer] body {
   .ex-stage { flex: none; height: clamp(370px, 49svh, 495px); margin: 6px 10px }
   .ex-foot { font-size: 12px; margin: 2px 12px 10px; min-height: 22px }
   .ex-legend { gap: 9px }
-  .ex-legend span::before { width: 15px; margin-right: 5px }
-  .ex-peel input { width: 40vw }
+  .ex-legend span::before { width: 15px; margin-right: 8px }
+  .ex-legend span::after { left: 11px }
+  .ex-lenses { width: calc(100% - 14px); margin-top: 6px }
+  .ex-lenses button { font-size: 13px }
   .ex-side { overflow: visible; padding: 20px 6vw 28px; border-left: none; border-top: 1px solid var(--line) }
   .ex-side h1 { font-size: 28px; margin-block: 9px }
   .ex-home h1 { font-size: 32px; margin-bottom: 16px }
   .ex-choice.ex-primary { padding: 12px 16px }
   .ex-action { margin-bottom: 10px }
 }
+@media (min-width: 851px) and (max-width: 1040px) {
+  .ex-lenses button .ico { display: none }
+  .ex-lenses button { font-size: 13px }
+}
 @media (max-width: 580px) {
+  .ex-lenses button .ico { display: none }
+  .ex-lenses button { font-size: clamp(10px, 3vw, 13px); letter-spacing: -.03em }
+  .ex-filters .btn { padding-inline: 5px }
   .ex-bar .search { flex-basis: calc(100% - 160px) }
   .ex-filters > .menu .btn .ico:first-child:not(:last-child) { display: none }
   .ex-bar input[type="search"] { font-size: 13px; padding: 6px 8px }
@@ -212,7 +278,7 @@ html[data-explorer], html[data-explorer] body {
 }
 @media print {
   .explorer main { display: block; height: auto }
-  .ex-toolbar, .ex-foot, .ex-bar > :not(.ex-brand, .ex-project), .ex-side button { display: none }
+  .ex-toolbar, .ex-lenses, .ex-foot, .ex-bar > :not(.ex-brand, .ex-project), .ex-side button { display: none }
   .ex-stage { height: 58vh }
   .ex-side { border: none; overflow: visible }
 }

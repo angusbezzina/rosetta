@@ -28,7 +28,8 @@ export interface Row {
 
 /** Extra columns: each active layer, then the environment when one is chosen. */
 export function extraColumns(model: Model, st: State): { title: string; value: (id: string) => string }[] {
-  const cols = activeLayers(st).map((l) => ({ title: l.label, value: (id: string) => l.text(model, id, st) }));
+  const layers = st.lens === "structure" ? st.layers : { ...st.layers, [st.lens]: true };
+  const cols = activeLayers({ ...st, layers }).map((l) => ({ title: l.label, value: (id: string) => l.text(model, id, st) }));
   const stage = stageOf(model, st);
   if (stage) cols.push({ title: `In ${stage}`, value: (id: string) => ENV_TEXT[envStatus(model, id, stage)](stage) });
   return cols;
@@ -252,7 +253,7 @@ export class OutlineView {
   }
 
   update(st: State, prev: State | null): void {
-    const changed = prev && (prev.proj !== st.proj || prev.env !== st.env || prev.platforms !== st.platforms || prev.layers !== st.layers);
+    const changed = prev && (prev.proj !== st.proj || prev.lens !== st.lens || prev.env !== st.env || prev.platforms !== st.platforms || prev.layers !== st.layers);
     if (changed) this.build(st);
     const sel = st.sel ? this.model.resolve(st.sel) : undefined;
     const route = routeFor(this.model, st);

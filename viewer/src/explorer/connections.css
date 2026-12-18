@@ -1,0 +1,32 @@
+/* Map groups expand into the directed relationships between real parts. */
+.ex-connections { margin-block: 20px; }
+.ex-links { list-style: none; padding: 0; }
+.ex-links > li { border-bottom: 1px solid var(--line); padding: 10px 0 6px; }
+.ex-directed { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.ex-directed .ex-endpoint {
+  color: var(--teal);
+  text-align: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--region-stroke);
+  text-underline-offset: 3px;
+}
+.ex-verb { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-size: 14px; }
+.ex-verb svg { flex: none; color: var(--teal); }
+.ex-links small { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+.ex-side .ex-link-source { border: 0; padding: 0; }
+.ex-side .ex-link-source summary { min-height: 32px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.ex-side .ex-link-source summary::after { font-size: 16px; }
+.ex-side .ex-link-source[open] summary { margin-bottom: 4px; }
+.ex-link-source ul { list-style: none; padding: 0; }
+.ex-link-source li { margin-block: 8px; }
+.ex-link-source :is(a, code) { font: 13px/1.5 var(--mono); overflow-wrap: anywhere; }
+.ex-link-source li > code:last-child { display: block; margin-top: 4px; }
+.ex-connections .ex-action { margin-bottom: 0; }
+.ex-side .ex-empty { margin-block: 16px; color: var(--muted); }
+@media (pointer: coarse) {
+  .ex-directed .ex-endpoint { min-height: 36px; }
+  .ex-side .ex-link-source summary { min-height: 40px; }
+}
+.ex-directed .ex-endpoint:hover, .ex-side .ex-link-source summary:hover { color: var(--rust); }

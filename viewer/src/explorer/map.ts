@@ -91,6 +91,7 @@ interface Slot {
   y: number;
   width: number;
   row: number;
+  centered?: boolean;
 }
 
 /** Balanced rows without the orphaned last item of a fixed-width grid. */
@@ -104,38 +105,87 @@ function rows(count: number, columns: number): number[] {
   return result;
 }
 
-function arrangement(plan: Plan, width: number) {
-  const numbered = plan.nodes.every((p) => p.number);
-  const columns = width < 540 ? 3 : width < 740 ? 4 : 5;
-  if (numbered) {
-    const n = plan.nodes.length;
-    // Leave room for a fork or a join in the centre of the drawing.
-    const counts = n === 5 ? [2, 1, 2] : n === 7 ? [2, 3, 2] : n === 8 ? [3, 2, 3]
-      : rows(n, n <= 9 ? 3 : Math.min(columns, 4));
-    return { nodes: plan.nodes, counts, split: 0 };
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface Zone extends Box {
+  tier: number;
+}
+
+interface Grid {
+  slots: Slot[];
+  nodes: Landmark[];
+  zones: Zone[];
+  rowHeight: number;
+}
+
+/** Preserve step order and space for a fork or join on a numbered route. */
+function journeyGrid(plan: Plan, width: number, height: number, caption: number): Grid {
+  const n = plan.nodes.length;
+  const counts = n === 5 ? [2, 1, 2] : n === 7 ? [2, 3, 2] : n === 8 ? [3, 2, 3]
+    : rows(n, n <= 9 || width < 540 ? 3 : 4);
+  const rowHeight = height / counts.length;
+  const slots = counts.flatMap((count, row) => {
+    const cell = width / count;
+    const y = rowHeight * (row + 0.5) - caption / 2;
+    return Array.from({ length: count }, (_, i) => ({ x: cell * (i + 0.5), y, width: cell, row }));
+  });
+  if (plan.edges.length) untangle(slots, width, plan.nodes, plan);
+  return { nodes: plan.nodes, slots, zones: [], rowHeight };
+}
+
+/** Architecture bands keep tiers separate even when two small tiers
+ * share a row. The source order within each tier matches the cutaway. */
+function tierGrid(plan: Plan, width: number, height: number, caption: number): Grid {
+  const limit = width < 540 ? 4 : width < 760 ? 5 : 7;
+  const tiers = [...new Set(plan.nodes.map((n) => n.tier))].sort((a, b) => a - b);
+  const bands: { groups: Landmark[][]; depth: number }[] = [];
+  for (const tier of tiers) {
+    const group = plan.nodes.filter((n) => n.tier === tier);
+    const previous = bands.at(-1);
+    const left = previous?.groups[0].length ?? 0;
+    const pair = plan.lens === "infrastructure" ? tier === 2 : tier === (plan.tiers?.length ?? 4) - 1;
+    const people = plan.lens === "flow" && tier === 1 && left === 1;
+    if (previous && previous.groups.length === 1 &&
+        (people || (pair && tiers.length > 3 && left + group.length <= limit))) {
+      previous.groups.push(group);
+      // The actor spans two rows. A third would put its outgoing
+      // connections directly through the middle row of applications.
+      previous.depth = people ? Math.min(2, Math.ceil(group.length / (limit - left))) : 1;
+    } else {
+      bands.push({ groups: [group], depth: Math.ceil(group.length / limit) });
+    }
   }
-  const apps = plan.nodes.filter((p) => p.tier === 0 && p.shape !== "person" && p.members.length === 1).slice(0, 5);
-  const project = plan.nodes.filter((p) => !apps.includes(p) && p.tier <= 1);
-  const order: Shape[] = ["person", "processor", "terminal", "files", "worker"];
-  project.sort((a, b) => order.indexOf(a.shape) - order.indexOf(b.shape));
-  const data = plan.nodes.filter((p) => p.tier >= 2);
-  // Wrap five launchers around the central processor on a phone. This
-  // keeps the links above and below it clear of the other drawings.
-  const hub = project.find((p) => p.shape === "processor");
-  if (columns === 3 && hub && apps.length === 5) {
-    const other = project.filter((p) => p !== hub);
-    const nodes = [...apps.slice(0, 4), hub, apps[4], ...data, ...other];
-    return { nodes, counts: [3, 3, ...rows(data.length, 3), ...rows(other.length, 3)], split: 0 };
+
+  const nodes: Landmark[] = [], slots: Slot[] = [], zones: Zone[] = [];
+  const rowHeight = height / bands.reduce((sum, b) => sum + b.depth, 0);
+  let row = 0;
+  for (const { groups, depth } of bands) {
+    const total = groups.reduce((sum, group) => sum + Math.ceil(group.length / depth), 0);
+    let left = 0;
+    for (const group of groups) {
+      const columns = Math.ceil(group.length / depth);
+      const span = width * columns / total;
+      zones.push({ tier: group[0].tier, x: left, y: rowHeight * row, w: span, h: rowHeight * depth });
+      let offset = 0;
+      for (const [line, count] of rows(group.length, columns).entries()) {
+        const cell = span / count;
+        const centered = depth > 1 && group.length === 1;
+        const y = rowHeight * (row + (centered ? depth / 2 : line + 0.5)) - caption / 2;
+        for (let i = 0; i < count; i++) {
+          nodes.push(group[offset++]);
+          slots.push({ row: row + line, x: left + cell * (i + 0.5), y, width: cell, centered });
+        }
+      }
+      left += span;
+    }
+    row += depth;
   }
-  if (hub) {
-    project.splice(project.indexOf(hub), 1);
-    project.splice(Math.floor(project.length / 2), 0, hub);
-  }
-  const top = rows(apps.length, columns);
-  const counts = [...top, ...rows(project.length, columns), ...rows(data.length, columns)];
-  const nodes = [...apps, ...project, ...data];
-  if (counts.length > 4) return { nodes, counts: rows(nodes.length, columns), split: 0 };
-  return { nodes, counts, split: project.length + data.length ? top.length : 0 };
+  return { nodes, slots, zones, rowHeight };
 }
 
 /** Try pairwise swaps on a fixed reference grid so resizing the viewport
@@ -183,10 +233,49 @@ function untangle(cells: Slot[], width: number, nodes: Landmark[], plan: Plan) {
   slots.forEach((s, i) => { cells[i] = s.cell; });
 }
 
-function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, caption: number, compact: boolean) {
+function overlaps(a: Box, b: Box) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+/** Find an open vertical path between two gutters, including across
+ * rows with unequal column widths. Keep clear of prior arrowheads. */
+function openLane(preferred: number, start: number, end: number, width: number, occupied: Box[]) {
+  const blockers = occupied.filter((b) => b.y < Math.max(start, end) - 5 && b.y + b.h > Math.min(start, end) + 5);
+  let best = 8;
+  for (let d = 0; d < width; d += 3) {
+    for (const x of [preferred - d, preferred + d]) {
+      if (x < 8 || x > width - 8) continue;
+      if (blockers.every((b) => x < b.x - 5 || x > b.x + b.w + 5)) return x;
+      if (blockers.every((b) => x < b.x || x > b.x + b.w)) best = x;
+    }
+  }
+  return best;
+}
+
+// Round only as far as each adjacent segment allows, including when
+// an endpoint lines up exactly with a lane between two columns.
+function elbow(points: number[][]) {
+  const towards = ([x, y]: number[], [a, b]: number[]) => {
+    const t = Math.min(.45, 13 / Math.hypot(x - a, y - b));
+    return [x + (a - x) * t, y + (b - y) * t];
+  };
+  let d = "M" + points[0];
+  for (let i = 1; i < points.length - 1; i++) {
+    const p = points[i];
+    d += "L" + towards(p, points[i - 1]) + "Q" + p + " " + towards(p, points[i + 1]);
+  }
+  return d + "L" + points.at(-1);
+}
+
+function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, caption: number,
+  compact: boolean, bounds: Box, occupied: Box[]) {
   const svg = s("svg", { class: "sheet-links", "aria-hidden": "true" });
-  const journey = plan.nodes.some((p) => p.number);
-  for (const edge of plan.edges) {
+  const journey = plan.nodes.every((p) => p.number);
+  const labels: { edge: Plan["edges"][number]; x: number; y: number; horizontal: boolean; focus: boolean; direction: number; bends: number[][] }[] = [];
+  const touches = (edge: Plan["edges"][number]) => plan.selected === edge.from || plan.selected === edge.to;
+  // Draw the selected paths last so their direction remains visible
+  // where several clients call a single service.
+  for (const edge of [...plan.edges].sort((a, b) => Number(touches(a)) - Number(touches(b)))) {
     const a = places.get(edge.from)!, b = places.get(edge.to)!;
     const dx = b.x - a.x, dy = b.y - a.y;
     const signX = Math.sign(dx), signY = Math.sign(dy);
@@ -197,6 +286,7 @@ function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, ca
     const inset = journey && dy && Math.abs(dx) > 58 ? signX * (compact ? 10 : 18) : 0;
     const x1 = a.x - signY * gap + inset, x2 = b.x - signY * gap - inset;
     const y1 = a.y + signX * gap, y2 = b.y + signX * gap;
+    const bends: number[][] = [];
     let x = (x1 + x2) / 2, y = (y1 + y2) / 2;
     let angle = Math.atan2(dy, dx);
     let d = `M${x1} ${y1}L${x2} ${y2}`;
@@ -204,36 +294,68 @@ function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, ca
     if (distance > 1) {
       // A long connection goes around intervening landmarks. Use a
       // column boundary in the intermediate row and turn in each gutter.
-      const middle = [...places.values()].filter((p) => p.row === a.row + signY);
       const first = y1 + signY * rowHeight / 2 + caption / 2;
       const last = y2 - signY * rowHeight / 2 + caption / 2;
-      const cell = middle[0].width;
-      if (middle.length > 1) x = Math.max(8, Math.min(cell * middle.length - 8, cell * Math.round(x / cell)));
-      else if (Math.abs(x - middle[0].x) < cell / 5) x = cell * (x1 < middle[0].x ? .2 : .8);
-      d = `M${x1} ${y1}V${first}H${x}V${last}H${x2}V${y2}`;
+      x = openLane(x, first, last, bounds.w, occupied);
+      d = elbow([[x1, y1], [x1, first], [x, first], [x, last], [x2, last], [x2, y2]]);
       y = (first + last) / 2;
       angle = signY * Math.PI / 2;
+      bends.push([(x1 - x) / 2, first - y], [(x2 - x) / 2, last - y]);
     } else if ((dx && dy && Math.abs(dx) > 58) || (!dy && Math.abs(dx) > a.width * 1.5)) {
       // Turn in the gutter below the upper label. Arrowheads sit on the
       // horizontal run, outside both the pictograms and the labels.
-      const bend = Math.min(18, Math.abs(x2 - x1) / 5, rowHeight / 6);
-      const turn = signY || (a.row === 0 ? 1 : -1);
-      y += caption / 2 + (dy ? 0 : turn * (rowHeight / 2 - 10));
-      if (!journey) x = x1 + signX * Math.min(34, Math.abs(dx) / 2);
+      const turn = signY || (a.row === 0 && journey ? 1 : -1);
+      y += caption / 2 + (dy ? 0 : turn * (rowHeight / 2 - (journey ? 10 : 26)));
+      if (a.centered || b.centered) y = (a.centered ? y1 : y2) + caption / 2;
+      if (!journey) {
+        // Mark the separate ends of a fork or join, not its shared stem.
+        const fork = plan.edges.some((e) => e !== edge && e.from === edge.from &&
+          Math.sign(places.get(e.to)!.x - a.x) === signX);
+        const offset = signX * Math.min(32, Math.abs(dx) / 2);
+        x = fork ? x2 - offset : x1 + offset;
+      }
       angle = dx > 0 ? 0 : Math.PI;
-      d = `M${x1} ${y1}V${y - turn * bend}Q${x1} ${y} ${x1 + signX * bend} ${y}
-        H${x2 - signX * bend}Q${x2} ${y} ${x2} ${y + (signY || -turn) * bend}V${y2}`;
+      d = elbow([[x1, y1], [x1, y], [x2, y], [x2, y2]]);
     } else if (dy) {
       y += caption / 2;
       x += dx * caption / (2 * dy);
     }
-    const size = compact ? 5 : 7;
+    const focus = touches(edge);
+    const size = (compact ? 5 : 7) + Number(focus);
     const arrow = s("path", {
       class: "sheet-arrow", d: `M-${size} -${size}L${size} 0 -${size} ${size}Z`,
       transform: `translate(${x} ${y}) rotate(${angle * 180 / Math.PI})`,
     });
-    svg.append(s("g", {}, s("title", {}, edge.label),
+    svg.append(s("g", { class: "sheet-link" + (focus ? " is-focused" : ""),
+      "data-from": edge.from, "data-to": edge.to }, s("title", {}, edge.label),
       s("path", { d, "stroke-dasharray": edge.conditional ? "6 5" : null }), arrow));
+    occupied.push({ x: x - size - 2, y: y - size - 2, w: size * 2 + 4, h: size * 2 + 4 });
+    if (edge.verb) labels.push({ edge, x, y, focus, horizontal: Math.abs(Math.cos(angle)) > .7, direction: signX, bends });
+  }
+  // Reserve every arrowhead before placing verbs. A crowded link keeps
+  // its full tooltip and accessible description even without a badge.
+  const print = compact ? 10 : 11;
+  const printed: { verb: string; x: number; y: number }[] = [];
+  for (const { edge, x, y, horizontal, focus, direction, bends } of labels.reverse()) {
+    const verb = edge.verb;
+    if (!verb || verb.length > 22 || printed.some((other) => other.verb === verb &&
+      Math.abs(other.y - y) < 32 && Math.abs(other.x - x) < (compact ? 185 : 320))) continue;
+    const w = Math.ceil(verb.length * print * .61) + 10, h = print + 5;
+    const side = w / 2 + (compact ? 10 : 13);
+    const choices = horizontal ? [[side * direction, 0], [-side * direction, 0], [0, -15], [0, 15]]
+      : [[side, 0], [-side, 0], [side, 12], [-side, 12], [side, -10], [-side, -10], ...bends];
+    for (const [dx, dy] of choices) {
+      const box = { x: x + dx - w / 2, y: y + dy - h / 2, w, h };
+      if (box.x < 1 || box.x + w > bounds.w - 1 || box.y < 1 || box.y + h > bounds.h - 1) continue;
+      if (occupied.some((b) => overlaps(box, b))) continue;
+      printed.push({ verb, x, y });
+      occupied.push({ x: box.x - 4, y: box.y - 2, w: box.w + 8, h: box.h + 4 });
+      svg.append(s("g", { class: "sheet-verb" + (focus ? " is-focused" : ""),
+        "data-from": edge.from, "data-to": edge.to },
+        s("rect", { x: box.x, y: box.y, width: w, height: h, rx: 4 }),
+        s("text", { x: x + dx, y: y + dy + print * .34, "text-anchor": "middle", "font-size": print }, verb)));
+      break;
+    }
   }
   return svg;
 }
@@ -276,38 +398,79 @@ export function drawMap(host: HTMLElement, plan: Plan, select: (id: string) => v
     return;
   }
 
+  const journey = plan.nodes.every((n) => n.number);
+  const tierName = (tier: number) => plan.tiers?.[tier] ?? ["Entry points", "Compute", "Storage", "Integrations"][tier] ?? "";
+  for (const node of plan.nodes) {
+    const links = plan.edges.filter((e) => e.from === node.id || e.to === node.id);
+    const tier = tierName(node.tier);
+    const part = buttons.get(node.id)!;
+    part.setAttribute("aria-description", [tier, ...links.map((e) => e.label)].filter(Boolean).join(". "));
+    part.title = [tier, part.title].filter(Boolean).join(" · ");
+  }
   const layout = () => {
     const width = sheet.clientWidth || 900, height = sheet.clientHeight || 640;
     const compact = width < 540;
-    const { nodes, counts, split } = arrangement(plan, width);
-    const details = nodes.some((n) => n.detail);
-    const caption = (compact ? 32 : 39) + (details ? 15 : 0);
-    const heading = split && !compact ? 18 : 0;
-    const rowHeight = (height - 2 * heading) / counts.length;
-    const slots = counts.flatMap((count, row) => {
-      const cell = width / count;
-      const y = rowHeight * (row + 0.5) - caption / 2 + heading * (row < split ? 1 : 2);
-      return Array.from({ length: count }, (_, i) => ({ x: cell * (i + 0.5), y, width: cell, row }));
-    });
-    if (plan.edges.length && nodes.every((p) => p.number)) untangle(slots, width, nodes, plan);
+    const details = plan.nodes.some((n) => n.detail);
+    const labelHeight = (compact ? 32 : 39) + (details ? 15 : 0);
+    const heading = journey ? 0 : compact ? 12 : 16;
+    const caption = labelHeight - heading;
+    const { nodes, slots, zones, rowHeight } = journey
+      ? journeyGrid(plan, width, height, caption)
+      : tierGrid(plan, width, height, caption);
     const places = new Map(nodes.map((n, i) => [n.id, slots[i]]));
+    const occupied: Box[] = [];
+    paper.replaceChildren();
+    for (const { tier, x, y, w, h: height } of zones) {
+      const label = tierName(tier);
+      const badge = h("span", { "data-index": String(tier + 1).padStart(2, "0") }, label);
+      const band = h("div", { class: "sheet-zone", "data-tier": tier }, badge);
+      Object.assign(band.style, { left: x + "px", top: y + "px", width: w + "px", height: height + "px" });
+      const cell = places.get(nodes.find((n) => n.tier === tier)!.id)!.width;
+      const text = label.length * (compact ? 6.5 : 7.4);
+      const padding = compact ? 8 : 12;
+      const margin = cell / 2 - padding - 6;
+      const narrow = w < 122 || (y > 0 && text + 20 > margin);
+      if (narrow) band.classList.add("is-narrow");
+      // Avoid putting the title under a vertical stroke through the
+      // first column. Use the space between two columns if necessary.
+      const offset = y > 0 && w > cell && text > margin ? cell - text / 2 - padding : 0;
+      if (offset) badge.style.marginLeft = offset + "px";
+      if (nodes.some((n) => n.id === plan.selected && n.tier === tier)) band.classList.add("is-focused");
+      paper.append(band);
+      occupied.push({ x: x + offset, y, w: Math.min(w, text + padding + (narrow ? 2 : 23)), h: 22 });
+    }
     const hasLinks = !!plan.edges.length;
     for (const [id, button] of buttons) {
       const slot = places.get(id)!;
-      const space = rowHeight - caption - (hasLinks ? (compact ? 18 : 30) : (compact ? 6 : 16));
-      const size = Math.min(224, slot.width * (hasLinks ? 0.78 : 0.9), Math.max(48, space * 1.25));
+      const air = journey ? (compact ? 18 : 30) : (compact ? 21 : 28);
+      const space = rowHeight - labelHeight - (hasLinks ? air : air - 6);
+      const size = Math.min(224, slot.width * (hasLinks ? .81 : .9), Math.max(40, space * 1.25));
       button.style.left = slot.x + "px";
       button.style.top = slot.y + "px";
       button.style.width = size + "px";
+      button.classList.toggle("is-packed", !compact && slot.width < 186);
       button.style.setProperty("--label-width", Math.floor(slot.width - 7) + "px");
+      const half = size * .4;
+      occupied.push({ x: slot.x - size / 2, y: slot.y - half, w: size, h: half * 2 });
     }
-    paper.replaceChildren();
-    if (heading) {
-      const line = h("div", { class: "sheet-zone" }, "Project");
-      line.style.top = split * rowHeight + heading + "px";
-      paper.append(h("div", { class: "sheet-zone" }, "Entry points"), line);
+    // Measure wrapped captions together after the placement writes.
+    for (const [id, button] of buttons) {
+      const slot = places.get(id)!;
+      const half = parseFloat(button.style.width) * .4;
+      const label = button.querySelector<HTMLElement>(".sheet-caption")!;
+      const estimated = label.textContent!.length * (compact ? 6.5 : 8) + (compact ? 13 : 22);
+      const w = label.offsetWidth || Math.min(slot.width - 6, estimated);
+      const lines = estimated > w ? 2 : 1;
+      const h = label.offsetHeight || lines * (compact ? 14 : 18) + (compact ? 8 : 12);
+      occupied.push({ x: slot.x - w / 2, y: slot.y + half - 2, w, h: h + 2 });
+      const detail = label.querySelector<HTMLElement>(".sheet-detail");
+      if (detail) {
+        const dw = detail.offsetWidth || Math.min(slot.width - 6, detail.textContent!.length * 7);
+        occupied.push({ x: slot.x - dw / 2, y: slot.y + half + h, w: dw, h: 16 });
+      }
     }
-    paper.append(connectors(plan, places, rowHeight, caption, compact));
+    const bounds = { x: 0, y: 0, w: width, h: height };
+    paper.append(connectors(plan, places, rowHeight, caption, compact, bounds, occupied));
   };
   layout();
   const observer = new ResizeObserver(() => {

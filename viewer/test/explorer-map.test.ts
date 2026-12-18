@@ -126,3 +126,59 @@ test("SVG landmarks have keyboard buttons, safe labels, unique positions and dir
   assert.match(host.textContent!, /No parts/);
   releaseMap(host);
 });
+
+for (const [width, height] of [[970, 500], [370, 475]]) {
+  test(`2D architecture tiers and directional labels fit a ${width} × ${height} stage`, (t) => {
+    installDom();
+    const host = document.getElementById("app")!;
+    t.mock.getter(Element.prototype, "clientWidth", () => width);
+    t.mock.getter(Element.prototype, "clientHeight", () => height);
+    const model = new Model(fixture("journeys"));
+    for (const lens of ["structure", "flow", "infrastructure", "deployment"] as const) {
+      const plan = project(model, { ...DEFAULTS, lens });
+      drawMap(host, plan, () => {});
+      const zones = [...host.querySelectorAll<HTMLElement>(".sheet-zone")];
+      assert.deepEqual(zones.map((z) => z.textContent), [...new Set(plan.nodes.map((n) => n.tier))].sort().map((tier) => plan.tiers![tier]));
+      for (const n of plan.nodes) {
+        const zone = zones.find((z) => Number(z.dataset.tier) === n.tier)!;
+        const part = [...host.querySelectorAll("button")].find((b) => b.dataset.id === n.id)!;
+        const x = parseFloat(part.style.left) - parseFloat(zone.style.left);
+        const y = parseFloat(part.style.top) - parseFloat(zone.style.top);
+        assert.ok(x > 0 && x < parseFloat(zone.style.width), n.label);
+        assert.ok(y > 0 && y < parseFloat(zone.style.height), n.label);
+        assert.ok(part.getAttribute("aria-description")?.includes(zone.textContent!));
+      }
+      const links = [...host.querySelectorAll<SVGGElement>(".sheet-link")];
+      assert.equal(links.length, plan.edges.length);
+      for (const edge of plan.edges) {
+        const line = links.find((g) => g.dataset.from === edge.from && g.dataset.to === edge.to)!;
+        assert.equal(line.querySelector("title")?.textContent, edge.label);
+        assert.equal(!!line.querySelector("[stroke-dasharray]"), edge.conditional);
+        assert.ok(line.querySelector(".sheet-arrow"));
+      }
+      const verbs = [...host.querySelectorAll<SVGGElement>(".sheet-verb")].map((g) => {
+        const edge = plan.edges.find((e) => e.from === g.dataset.from && e.to === g.dataset.to);
+        assert.equal(g.textContent, edge?.verb);
+        return g.textContent;
+      });
+      assert.ok(verbs.length, lens);
+      assert.ok(verbs.every((v) => plan.edges.some((e) => e.verb === v)), lens);
+      if (lens === "deployment") assert.deepEqual(verbs.sort(), ["deploys to", "ships to"]);
+      if (lens === "infrastructure") assert.ok(verbs.includes("runs on"));
+    }
+    releaseMap(host);
+  });
+}
+
+test("focused route arrows retain their conditions and never promote another connection", () => {
+  installDom();
+  const host = document.getElementById("app")!;
+  const plan = project(new Model(fixture("journeys")), { ...DEFAULTS, lens: "flow", tour: "desktop", step: 1 });
+  drawMap(host, plan, () => {});
+  const focused = [...host.querySelectorAll<SVGGElement>(".sheet-link.is-focused")];
+  assert.ok(focused.some((g) => g.querySelector("[stroke-dasharray]")));
+  assert.ok(focused.some((g) => g.dataset.from === plan.selected));
+  assert.ok(focused.some((g) => g.dataset.to === plan.selected));
+  assert.equal(focused.length, plan.edges.filter((e) => e.from === plan.selected || e.to === plan.selected).length);
+  releaseMap(host);
+});

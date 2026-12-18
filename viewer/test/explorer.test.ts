@@ -41,14 +41,14 @@ test("software opens on the illustrated map and can drill through groups without
 test("cutaway focus, evidence, layers and platform survive a slider change and context loss", async () => {
   let fail!: () => void;
   let selected: string | null = null;
-  let peel = -1;
+  let lens: string | undefined;
   let disposed = false;
   const { store } = start("#tour=desktop&step=1&platforms=desktop&layers=platforms", fixture("journeys"), {
     cutaway: async () => ({
       mountCutaway(_, select, fallback) {
         fail = fallback;
         return {
-          update(plan, value) { selected = plan.selected; peel = value; },
+          update(plan) { selected = plan.selected; lens = plan.lens; },
           destroy() { disposed = true; },
           reset() {},
         };
@@ -60,18 +60,19 @@ test("cutaway focus, evidence, layers and platform survive a slider change and c
   click("[data-view=world]");
   await settle();
   assert.equal(selected, before.sel);
-  const slider = document.querySelector<HTMLInputElement>("#ex-peel")!;
-  slider.value = "85";
+  const slider = document.querySelector<HTMLInputElement>("#ex-lens")!;
+  slider.value = "2";
   slider.dispatchEvent(new Event("input"));
-  assert.equal(peel, 85);
-  assert.deepEqual(fromHash(location.hash), { ...before, view: "world", peel: 85 });
+  assert.equal(lens, "infrastructure");
+  assert.equal(slider.getAttribute("aria-valuetext"), "Infrastructure");
+  assert.deepEqual(fromHash(location.hash), { ...before, view: "world", lens: "infrastructure" });
   fail();
   assert.equal(disposed, true);
-  assert.deepEqual(store.get(), { ...before, peel: 85 });
+  assert.deepEqual(store.get(), { ...before, lens: "infrastructure" });
   assert.ok(document.querySelector(".ex-evidence[open]"));
   assert.match(document.querySelector(".ex-hint")!.textContent!, /3D unavailable/);
-  assert.equal(fromHash("#peel=120").peel, 100);
-  assert.equal(fromHash("#peel=-10").peel, 0);
+  assert.equal(fromHash("#view=world&peel=80").lens, "structure");
+  assert.equal(fromHash("#lens=unknown").lens, "structure");
 });
 
 test("unavailable WebGL and changed source preserve focus without claiming a missing handoff", async () => {
@@ -125,4 +126,65 @@ test("non-software and detailed Atlas links retain their existing viewer", () =>
   start("?atlas=1#sel=svc:desktop");
   assert.equal(document.querySelector(".explorer"), null);
   assert.ok(document.querySelector(".back-explorer"));
+});
+
+test("the four stops work in map and outline, preserve filters and restore a deep link", () => {
+  const { store } = start("#sel=svc:api&platforms=desktop&layers=compute");
+  const slider = document.querySelector<HTMLInputElement>("#ex-lens")!;
+  assert.deepEqual([...document.querySelectorAll(".ex-lenses button")].map(b => b.textContent),
+    ["Structure", "Data flow", "Infrastructure", "Deployment"]);
+  click("button[data-lens=flow]");
+  assert.equal(slider.value, "1");
+  assert.equal(store.get().sel, "svc:api");
+  click("button[data-lens=infrastructure]");
+  assert.equal(slider.value, "2");
+  assert.match(location.hash, /lens=infrastructure/);
+  const hash = location.hash;
+  assert.deepEqual(store.get(), fromHash(hash));
+  click("[data-view=outline]");
+  assert.match(document.querySelector("thead")!.textContent!, /Infrastructure/);
+  click("button[data-lens=deployment]");
+  assert.match(document.querySelector("thead")!.textContent!, /Deployment/);
+  assert.deepEqual(store.get().platforms, ["desktop"]);
+  assert.equal(store.get().layers.compute, true);
+  history.replaceState(null, "", hash);
+  window.dispatchEvent(new Event("popstate"));
+  assert.equal(slider.value, "2");
+  assert.ok(document.querySelector('button[data-lens=infrastructure][aria-pressed=true]'));
+  assert.ok(document.querySelector('.sheet-part[data-id="svc:api"][aria-pressed=true]'));
+  click(".ex-overview");
+  assert.equal(store.get().lens, "structure");
+  assert.equal(slider.value, "0");
+});
+
+test("a sidebar row traces the same directed arrow and both endpoints without changing selection", () => {
+  const { store } = start("#lens=deployment");
+  const row = document.querySelector<HTMLElement>('[data-relation="svc:clip ships_to channel:browser"]')!;
+  const hash = location.hash;
+  const traced = () => [...document.querySelectorAll<HTMLElement>(".sheet-part.traced")].map(b => b.dataset.id).sort();
+  row.dispatchEvent(new Event("pointerover", { bubbles: true }));
+  assert.deepEqual(traced(), [row.dataset.from, row.dataset.to].sort());
+  assert.equal(document.querySelectorAll(".sheet-link.traced").length, 1);
+  row.dispatchEvent(new Event("pointerout", { bubbles: true }));
+  assert.deepEqual(traced(), []);
+  row.querySelector("button")!.focus();
+  assert.equal(document.querySelector(".sheet-link.traced")?.getAttribute("data-to"), row.dataset.to);
+  assert.equal(store.get().sel, null);
+  assert.equal(location.hash, hash);
+  document.querySelector<HTMLInputElement>("#ex-lens")!.focus();
+  assert.deepEqual(traced(), []);
+});
+
+test("empty evidence cannot silently become a runtime, host or release claim", () => {
+  const b = fixture("journeys");
+  for (const e of b.graph.edges) e.provenance = [];
+  start("", b);
+  for (const lens of ["flow", "infrastructure", "deployment"]) {
+    click("button[data-lens=" + lens + "]");
+    assert.equal(document.querySelector(".sheet-link"), null);
+    assert.equal(document.querySelector(".ex-directed"), null);
+    assert.match(document.querySelector(".ex-stage .ex-empty")!.textContent!, /Overview/);
+  }
+  click(".ex-overview");
+  assert.ok(document.querySelector(".sheet-part"));
 });

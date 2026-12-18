@@ -11,6 +11,12 @@ The inventory counts graph parts. One app targeting three browsers
 contributes one entry.
 
 Try the [synthetic Fieldbook example](../fixtures/journeys/README.md).
+In the [software explorer](viewer.md#software-explorer), slide between
+**Structure**, **Data flow**, **Infrastructure** and **Deployment**.
+The slider changes the connections shown. **More layers** adds details
+to the current view. Infrastructure initially shows all stages, including
+hosts without a stage. Use **Environment** to choose a particular stage.
+
 Choose **Capabilities → Send to a group**, then compare **Desktop** and
 **iOS (iPhone)** in **Platforms**. The two starts share an editor and have
 different device hosts. Add **Data flow** and **Records & storage** to
@@ -34,7 +40,7 @@ the same information in columns.
 - In the detailed Atlas, **Fit selection** centres the selected card or Outline row. Narrow
   screens zoom into a selected card automatically. The compass fits the
   whole Map without dropping the selection.
-- **Layers** adds descriptions without moving cards. **Only** isolates
+- **More layers** (**Layers** in the detailed Atlas) adds descriptions. **Only** isolates
   one information layer while keeping explicit graph visibility choices.
   **Reset layers** restores the overlay defaults. **Group by**, in
   **Display** on phones, changes the actual layout.

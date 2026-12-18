@@ -6,9 +6,9 @@ import { reference } from "../evidence";
 import type { Evidence, Provenance, StepInfo, TourInfo } from "../generated/bundle";
 import { iconSvg } from "../ink";
 import { activeLayers, hiddenReason, partShown, revealPart } from "../layers";
-import { fileRank, type Model } from "../model";
+import { fileRank, type Edge, type Model } from "../model";
 import { supported } from "../movement";
-import { describeEdge, facts, hasEvidence, isMovement, platformName, type Part } from "../repository";
+import { basis, describeEdge, facts, hasEvidence, platformName, relationId, type Part } from "../repository";
 import { tourEdge } from "../route";
 import type { State, Store } from "../state";
 import { button } from "../ui";
@@ -91,6 +91,7 @@ function layerFacts(m: Model, st: State, ids: string[]) {
 
 function home(m: Model, store: Store, plan: Plan) {
   const st = store.get();
+  const lens = plan.lens ?? st.lens;
   const el = h("div", { class: "ex-home" });
   const entries = entryPoints(m, st);
   const starts = st.capability ? m.repository.capabilities.get(st.capability) ?? [] : entries;
@@ -102,8 +103,16 @@ function home(m: Model, store: Store, plan: Plan) {
   });
   const count = [...m.nodes.keys()].filter(id => partShown(m, st, id)).length;
   if (st.capability) el.append(action("All capabilities", () => store.set({ capability: null })));
-  el.append(eyebrow(st.capability ? "Compare entry points" : m.bundle.product.name + " · Atlas"),
-    heading(st.capability || "What do you want to understand?"));
+  if (lens === "structure") {
+    el.append(eyebrow(st.capability ? "Compare entry points" : m.bundle.product.name + " · Atlas"),
+      heading(st.capability || "What do you want to understand?"));
+  } else {
+    const titles = { flow: "Data flow", infrastructure: "Infrastructure", deployment: "Deployment" };
+    el.append(eyebrow(st.capability ?? m.bundle.product.name), heading(titles[lens]));
+    if (plan.relations?.length && lens === "infrastructure") el.append(explain("Hosts may be configured or inferred. Live status is unverified."));
+    if (plan.relations?.length && lens === "deployment") el.append(explain("These are release destinations. A successful deployment needs separate evidence."));
+    el.append(connections(m, store, plan));
+  }
   if (st.capability) {
     if (visible.length) el.append(partList(visible, store));
     else el.append(gap("No matching entry point in this scope."));
@@ -123,17 +132,18 @@ function home(m: Model, store: Store, plan: Plan) {
       const sub = (t.suggested ? "Suggested · " : "") + n + (n === 1 ? " step" : " steps");
       list.append(choice(t.title, sub, () => goTo(m, store, t, 0), i === 0));
     }
-    el.append(list);
+    el.append(lens === "structure" ? list : detail("Journeys · " + tours.length, list));
   } else if (!st.capability) {
-    el.append(explain(m.bundle.tours.length ? "No journey starts in this scope. Change platforms or explore a part." :
-      visible.length ? "Choose an entry point to see its connections and supporting evidence." :
-      "Choose a group on the map or search for a part."));
-    el.append(partList(visible, store));
+    if (lens === "structure") {
+      el.append(explain(m.bundle.tours.length ? "No journey starts in this scope. Change platforms or explore a part." :
+        visible.length ? "Choose an entry point to see its connections and supporting evidence." :
+        "Choose a group on the map or search for a part."), partList(visible, store));
+    } else if (visible.length) el.append(detail("Entry points · " + visible.length, partList(visible, store)));
   }
   if (st.platforms.length) el.append(action("Show all platforms", () => store.set({ platforms: [] })));
   const summary = layerFacts(m, st, plan.nodes.flatMap(n => n.members));
   if (summary) el.append(summary);
-  el.append(h("p", { class: "ex-count" }, count + " of " + m.nodes.size + " parts · " + m.bundle.graph.edges.length + " total connections"));
+  if (lens === "structure") el.append(h("p", { class: "ex-count" }, count + " of " + m.nodes.size + " parts · " + m.bundle.graph.edges.length + " total connections"));
   return el;
 }
 
@@ -142,10 +152,15 @@ type Citation = { ev: Evidence; origin: Pick<Provenance, "source" | "by"> };
 function inspect(m: Model, refs: Citation[], relationship?: string) {
   const body = detail("Inspect evidence");
   body.className = "ex-evidence";
+  fillEvidence(body, m, refs, relationship);
+  return body;
+}
+
+function fillEvidence(body: HTMLDetailsElement, m: Model, refs: Citation[], relationship?: string) {
   if (relationship) body.append(explain(relationship));
   if (m.bundle.redacted || !refs.length) {
     body.append(explain(m.bundle.redacted ? "Source details were withheld from this export." : "No source reference is available."));
-    return body;
+    return;
   }
   const unique = [...new Map(refs.map(c => [JSON.stringify([c.ev, c.origin.source, c.origin.by]), c])).values()];
   const groups = [
@@ -164,11 +179,75 @@ function inspect(m: Model, refs: Citation[], relationship?: string) {
   }
   body.append(list);
   show(groups[0]);
-  return body;
 }
 
 function citations(ps: Provenance[] = []): Citation[] {
   return ps.flatMap(origin => (origin.evidence ?? []).map(ev => ({ ev, origin })));
+}
+
+// A map arrow can stand for many relationships. Keep the original endpoints
+// and direction here, including relationships inside a single group.
+function connections(m: Model, store: Store, plan: Plan, ids?: string[]) {
+  if (m.bundle.redacted) return h("p", { class: "ex-empty" }, "Connection evidence was withheld from this export.");
+  const focus = ids && new Set(ids);
+  const targets = new Map(plan.nodes.flatMap(n => (n.targets ?? []).map(id => [id, n] as const)));
+  const landmarks = new Map(plan.nodes.flatMap(n => (n.targets ?? n.members).map(id => [id, n.id] as const)));
+  const scoped = (plan.relations ?? []).filter(e =>
+    (!focus || focus.has(e.from) || focus.has(e.to)) &&
+    !m.hidden.has(e.from) && !m.hidden.has(e.to));
+  if (!scoped.length) return h("p", { class: "ex-empty" }, "No matching connections in this view.");
+
+  // A large group can contain dozens of similar calls. Lead with one
+  // example of each direction, or each verb in the overview.
+  const first = new Map<string, Edge>();
+  for (const e of scoped) {
+    const key = focus ? (focus.has(e.from) ? focus.has(e.to) ? "within" : "out" : "in") : e.kind;
+    const prev = first.get(key);
+    if (!prev || m.node(prev.from)?.kind === "actor" && m.node(e.from)?.kind !== "actor") first.set(key, e);
+  }
+  const edges = [...new Set([...first.values(), ...scoped])];
+
+  const name = (id: string) => m.node(id)?.name ?? m.envs.get(id)?.name ?? id;
+  const endpoint = (id: string) => {
+    const target = targets.get(id);
+    if (target?.id === store.get().group || id === plan.selected) return h("strong", {}, name(id));
+    const pick = () => store.set(target ? { group: target.id, sel: null } : { sel: id, group: null });
+    return button(name(id), pick, { class: "ex-endpoint", "data-id": id, title: id });
+  };
+  const row = (e: Edge) => {
+    const verb = e.kind.replace(/_/g, " ");
+    const info = [...new Set([e.label, ...facts(e, "protocol", "status", "condition")].filter(Boolean))];
+    const label = "Evidence · " + basis(m, e);
+    const source = detail(label);
+    source.className = "ex-link-source";
+    source.querySelector("summary")!.setAttribute("aria-label", label + " for " + name(e.from) + " " + verb + " " + name(e.to));
+    source.addEventListener("toggle", () => {
+      if (source.open && source.childElementCount === 1) fillEvidence(source, m, citations(e.provenance), describeEdge(m, e));
+    });
+    return h("li", { "data-relation": relationId(e), "data-from": landmarks.get(e.from), "data-to": landmarks.get(e.to) },
+      h("div", { class: "ex-directed" }, endpoint(e.from), " ",
+        h("span", { class: "ex-verb" }, verb, iconSvg(ArrowRight, 15)), " ", endpoint(e.to)),
+      info.length ? h("small", {}, info.join(" · ")) : null, source);
+  };
+  const list = h("ul", { class: "ex-links" });
+  const section = h("section", { class: "ex-connections", "aria-label": "Connections" },
+    h("h2", { class: "ex-overline" }, "Connections · " + edges.length), list);
+  let offset = 0;
+  const more = () => {
+    const batch = edges.slice(offset, offset + (offset ? 12 : 4)).map(row);
+    list.append(...batch);
+    if (offset) batch[0]?.querySelector<HTMLElement>("button, summary")?.focus();
+    offset += batch.length;
+    if (offset < edges.length) {
+      const next = button("More connections · " + (edges.length - offset) + " left", () => {
+        next.remove();
+        more();
+      }, { class: "ex-action" });
+      section.append(next);
+    }
+  };
+  more();
+  return section;
 }
 
 function reveal(m: Model, store: Store, id: string) {
@@ -180,20 +259,12 @@ function reveal(m: Model, store: Store, id: string) {
     button("Reveal", () => store.set(patch), { class: "ex-action" }));
 }
 
-function describe(m: Model, store: Store, part: Part) {
+function describe(m: Model, store: Store, part: Part, plan: Plan) {
   const n = part.node;
   const el = h("div", {}, eyebrow(part.group), heading(n.name), explain(describePart(part)), reveal(m, store, n.id),
     layerFacts(m, store.get(), [n.id]));
   for (const t of part.starts) el.append(choice(t.title, t.suggested ? "Suggested journey" : "Start journey", () => goTo(m, store, t, 0)));
-  const movements = [...m.flows(n.id, "down"), ...m.flows(n.id, "up")].filter(e => isMovement(m, e));
-  const links = detail("Connections · " + movements.length);
-  for (const e of movements) {
-    const to = e.from === n.id ? e.to : e.from;
-    if (m.hidden.has(to)) continue;
-    links.append(choice(m.node(to)?.name ?? to, describeEdge(m, e), () => store.set({ sel: to })));
-  }
-  if (links.childElementCount === 1) links.append(explain("No supported runtime connections in this scope."));
-  el.append(inspect(m, citations(n.provenance)), links);
+  el.append(inspect(m, citations(n.provenance)), connections(m, store, plan, [n.id]));
   for (const note of m.notesFor(n.id)) el.append(detail(note.title || "Why", explain(note.text), eyebrow(note.status)));
   return el;
 }
@@ -234,7 +305,7 @@ export function sidebar(m: Model, store: Store, plan: Plan, group?: Landmark) {
   const st = store.get();
   const t = m.bundle.tours.find(t => t.id === st.tour);
   const step = t?.steps[st.step];
-  const id = m.resolve(st.sel ?? "");
+  const id = m.resolve(st.sel ?? step?.target ?? "");
   const part = id && !m.hidden.has(id) ? m.repository.parts.get(id) : undefined;
   const leave = () => store.set({ sel: null, group: null, tour: null, step: 0 });
   const back = action(st.capability ? "Back to comparison" : "Overview", leave);
@@ -256,16 +327,31 @@ export function sidebar(m: Model, store: Store, plan: Plan, group?: Landmark) {
       eyebrow((t.suggested ? "Suggested · " : "") + t.title), numbers,
       eyebrow("Step " + pad(st.step + 1) + " / " + pad(t.steps.length)),
       stepBody(m, store, t, step),
+      id && st.lens !== "structure" && !m.hidden.has(id) && connections(m, store, plan, [id]),
       h("div", { class: "ex-actions" },
         button([iconSvg(ArrowLeft, 15), "Previous"], () => pick(st.step - 1), { disabled: !st.step }),
         button([end ? "Finish" : "Next step", iconSvg(ArrowRight, 15)], () => end ? leave() : pick(st.step + 1), { class: "ex-primary" })));
   }
   if (group) {
     const members = group.members.map(k => m.repository.parts.get(k)).filter((p): p is Part => !!p);
-    return h("div", {}, nav, eyebrow("Repository group"), heading(group.label), layerFacts(m, st, group.members), partList(members, store));
+    const targets = (group.targets ?? []).flatMap(id => m.envs.get(id) ?? []);
+    const destination = targets[0]?.axis === "channel" ? "Release channel" : "Hosting environment";
+    const kind = targets.length ? destination + (targets.length > 1 ? "s" : "") : "Repository group";
+    const panel = h("div", {}, nav, eyebrow(kind), heading(group.label));
+    if (targets.length === 1) {
+      const { provider, stage, region, variant } = targets[0];
+      const attributes = [provider, stage, region].filter(x => x && x.toLowerCase() !== group.label.toLowerCase());
+      if (attributes.length) panel.append(explain(attributes.join(" · ")));
+      panel.append(inspect(m, citations(variant.provenance)));
+    }
+    panel.append(connections(m, store, plan, [...group.members, ...(group.targets ?? [])]));
+    if (members.length) panel.append(h("h2", { class: "ex-overline" }, "Parts · " + members.length), partList(members, store));
+    const facts = layerFacts(m, st, group.members);
+    if (facts && members.length) panel.append(facts);
+    return panel;
   }
   if (st.sel) {
-    return h("div", {}, nav, part ? describe(m, store, part) : heading("Part unavailable"),
+    return h("div", {}, nav, part ? describe(m, store, part, plan) : heading("Part unavailable"),
       !part && gap("This selection is hidden, missing or ambiguous in this revision."));
   }
   return home(m, store, plan);

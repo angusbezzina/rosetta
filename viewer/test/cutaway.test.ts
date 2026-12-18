@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cutawayRows, labelCenters } from "../src/explorer/cutaway";
-import { project, type Landmark } from "../src/explorer/plan";
+import { cutawayGrid, cutawayRoutes, cutawayRows, labelCenters } from "../src/explorer/cutaway";
+import { project, type Landmark, type PathLink } from "../src/explorer/plan";
 import { Model } from "../src/model";
 import { DEFAULTS } from "../src/state";
 import { fixture } from "./helpers";
@@ -55,4 +55,42 @@ test("labels remain on screen and separated even when projected anchors coincide
     assert.ok(end < 320);
   }
   assert.deepEqual(labelCenters([44, 122, 224], [32, 32, 32], 320), [44, 122, 224]);
+});
+
+test("each lens fits its tiers between the label rails at desktop and mobile sizes", () => {
+  for (const counts of [[7, 2, 1, 1], [1, 6, 1, 1, 1], [1, 2, 1, 6], [2, 3, 1]]) {
+    const nodes = counts.flatMap((count, tier) => landmarks(count, 1).map((n) => ({
+      ...n, id: tier + "." + n.id, tier,
+    })));
+    for (const [width, height] of [[970, 500], [370, 400]]) {
+      const { shelves, scale, rail, rowHeight } = cutawayGrid(nodes, width, height);
+      assert.deepEqual(shelves.map((p) => p.id), nodes.map((n) => n.id));
+      for (const p of shelves) {
+        assert.ok(p.x - 1.85 * scale > rail && p.x + 1.85 * scale < width - rail);
+        assert.ok(p.y - 1.5 * scale > p.row * rowHeight);
+        assert.ok(p.y + 1.5 * scale < (p.row + 1) * rowHeight);
+      }
+    }
+  }
+});
+
+test("the cutaway routes only witnessed links, separating replies and clearing intervening models", () => {
+  const part = (row: number) => {
+    const y = 50 + row * 100;
+    return { x: 150, y, row, top: y - 27, bottom: y + 29, left: 100, right: 200 };
+  };
+  const blocks = new Map([["a", part(0)], ["b", part(1)], ["c", part(2)]]);
+  const link = (from: string, to: string, conditional = false): PathLink =>
+    ({ from, to, label: from + " to " + to, conditional, verb: "calls" });
+  assert.deepEqual(cutawayRoutes([], blocks, 100), []);
+  const edges = [link("a", "c"), link("c", "a", true), link("a", "a"), link("b", "missing")];
+  const routes = cutawayRoutes(edges, blocks, 100);
+  assert.deepEqual(routes.map((r) => r.edge), edges.slice(0, 2));
+  assert.equal(routes[0].angle, Math.PI / 2);
+  assert.equal(routes[1].angle, -Math.PI / 2);
+  assert.notEqual(routes[0].points[0].x, routes[1].points.at(-1)!.x);
+  for (const { points } of routes) {
+    const crossing = points.find((p, i) => i && (points[i - 1].y - 150) * (p.y - 150) < 0);
+    assert.ok(crossing && (crossing.x < 100 || crossing.x > 200));
+  }
 });

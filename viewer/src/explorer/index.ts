@@ -1,5 +1,5 @@
 // Default software viewer. The server and the offline file use this same entry.
-import { ArrowUpRight, Box, ListTree, Map as MapIcon, RotateCcw, SlidersHorizontal } from "lucide";
+import { ArrowUpRight, Box, ListTree, Map as MapIcon, Network, PackageOpen, RotateCcw, Server, SlidersHorizontal, Workflow } from "lucide";
 import { mount as mountAtlas, type App, type AppOptions } from "../app";
 import { capabilitiesMenu, envChoice, glossaryMenu, layersMenu, platformsMenu } from "../controls";
 import { h, s } from "../dom";
@@ -9,7 +9,7 @@ import { Model, type Bundle } from "../model";
 import { OutlineView } from "../outline";
 import { Queue } from "../queue";
 import { Search } from "../search";
-import { DEFAULTS, fromHash, Store, toHash, type State } from "../state";
+import { DEFAULTS, fromHash, LENSES, Store, toHash, type Lens, type State } from "../state";
 import { studyPlan } from "../study";
 import { button, popover } from "../ui";
 import { drawMap, releaseMap } from "./map";
@@ -19,6 +19,43 @@ import { goTo, sidebar } from "./sidebar";
 type Cutaway = typeof import("./cutaway");
 type Options = AppOptions & { cutaway?: () => Promise<Pick<Cutaway, "mountCutaway">> };
 let page: AbortController | undefined;
+
+/** Match sidebar rows to aggregate arrows. A connection inside one
+ * collapsed group highlights its label without inventing a self-loop. */
+function traceConnections(main: HTMLElement, stage: HTMLElement) {
+  const match = ".sheet-part, .cutaway-label, [data-relation], .sheet-link";
+  let active: Element | null = null;
+  const show = (target: Element | null) => {
+    const item = target?.closest<HTMLElement | SVGElement>(match) ?? null;
+    if (active === item) return;
+    active = item;
+    stage.classList.toggle("tracing", !!item);
+    const ids = new Set([item?.dataset.from, item?.dataset.to, item?.dataset.id]);
+    for (const g of stage.querySelectorAll<SVGElement>("g[data-from][data-to]")) {
+      const { from, to } = g.dataset;
+      const traced = item?.dataset.id ? item.dataset.id === from || item.dataset.id === to
+        : item && item.dataset.from === from && item.dataset.to === to;
+      g.classList.toggle("traced", !!traced);
+      if (traced) {
+        ids.add(from);
+        ids.add(to);
+      }
+    }
+    for (const b of stage.querySelectorAll<HTMLElement>("button[data-id]")) {
+      b.classList.toggle("traced", ids.has(b.dataset.id));
+    }
+  };
+  for (const event of ["pointerover", "focusin"]) {
+    main.addEventListener(event, e => show(e.target as Element));
+  }
+  for (const event of ["pointerout", "focusout"]) {
+    main.addEventListener(event, e => {
+      const next = (e as PointerEvent | FocusEvent).relatedTarget;
+      show(next instanceof Element ? next : null);
+    });
+  }
+  return () => show(null);
+}
 
 function wordmark() {
   const mark = s("svg", { width: 32, height: 34, viewBox: "0 0 32 34", "aria-hidden": "true" },
@@ -55,7 +92,7 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
   const store = new Store(read());
   const search = new Search(model, store);
   const platforms = platformsMenu(() => model, store);
-  const layers = layersMenu(() => model, store);
+  const layers = layersMenu(() => model, store, true);
   const glossary = glossaryMenu(() => model, store);
   const capabilities = capabilitiesMenu(() => model, store);
   const environment = envChoice(() => model, store);
@@ -79,10 +116,35 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
   const stage = h("div", { class: "ex-stage" }, drawing, solid, table);
   const hint = h("span", { role: "status", class: "ex-hint" });
   const legend = h("div", { class: "ex-legend" });
-  const output = h("output", { for: "ex-peel" });
-  const peel = h("input", { id: "ex-peel", type: "range", min: 0, max: 100, step: 1 });
-  peel.addEventListener("input", () => store.set({ peel: peel.valueAsNumber }));
-  const spacing = h("label", { class: "ex-peel", hidden: true }, "Peel layers", peel, output);
+  const options = {
+    structure: ["Structure", Network],
+    flow: ["Data flow", Workflow],
+    infrastructure: ["Infrastructure", Server],
+    deployment: ["Deployment", PackageOpen],
+  } as const;
+  const choose = (lens: Lens) => {
+    const { group, lens: current } = store.get();
+    if (current === lens) return;
+    store.set({ lens, group: group?.startsWith(":group:target:") ? null : group });
+  };
+  // The track and the named stops share one keyboard focus. Native range
+  // input supports touch, dragging, Home/End and arrow keys.
+  const slider = h("input", {
+    id: "ex-lens", type: "range", min: 0, max: LENSES.length - 1, step: 1,
+    "aria-label": "Architecture layer",
+  });
+  let sliding = false;
+  slider.addEventListener("input", () => {
+    choose(LENSES[slider.valueAsNumber]);
+    sliding = true;
+  });
+  slider.addEventListener("change", () => { sliding = false; });
+  const stops = LENSES.map(lens => {
+    const [label, icon] = options[lens];
+    return button([iconSvg(icon, 16), label], () => choose(lens),
+      { "data-lens": lens, tabindex: "-1" });
+  });
+  const lenses = h("div", { class: "ex-lenses" }, ...stops, slider);
   const side = h("aside", { class: "ex-side", "aria-label": "Explore repository", tabindex: -1 });
   let cutaway: ReturnType<Cutaway["mountCutaway"]> | undefined;
   let outline: OutlineView | undefined;
@@ -92,7 +154,6 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
   const reset = button([iconSvg(RotateCcw, 17)], () => {
     cutaway?.reset();
     outline?.fitOverview();
-    store.set({ peel: DEFAULTS.peel });
   }, { class: "ex-reset", "aria-label": "Reset view", title: "Reset view" });
   const overview = button("Overview", () => {
     failure = false;
@@ -103,9 +164,11 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
   const filters = h("nav", { class: "ex-filters", "aria-label": "Map options" },
     overview, platforms.el, capabilities.el, layers.el, stageMenu.el);
   const toolbar = h("div", { class: "ex-toolbar" }, views, reset, filters);
-  const surface = h("section", { class: "ex-map", "aria-label": "Repository map" }, toolbar, stage,
-    h("div", { class: "ex-foot" }, hint, spacing, legend));
-  root.replaceChildren(h("div", { class: "explorer" }, header, h("main", {}, surface, side), queue?.dialog));
+  const surface = h("section", { class: "ex-map", "aria-label": "Repository map" }, toolbar, lenses, stage,
+    h("div", { class: "ex-foot" }, hint, legend));
+  const main = h("main", {}, surface, side);
+  const clearTrace = traceConnections(main, stage);
+  root.replaceChildren(h("div", { class: "explorer" }, header, main, queue?.dialog));
 
   function pick(id: string) {
     const st = store.get();
@@ -142,7 +205,7 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
       if (signal.aborted || store.get().view !== "world") return;
       solid.replaceChildren();
       cutaway = mod.mountCutaway(solid, pick, fallback);
-      cutaway.update(plan, store.get().peel);
+      cutaway.update(plan);
     } catch {
       if (store.get().view === "world") fallback();
     } finally {
@@ -155,7 +218,6 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
     drawing.hidden = st.view !== "map";
     table.hidden = st.view !== "outline";
     solid.hidden = !is3D;
-    spacing.hidden = !is3D;
     reset.hidden = st.view === "map";
     for (const b of views.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.view === st.view));
     if (prev?.view === "world" && !is3D) {
@@ -169,10 +231,10 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
     }
     if (st.view === "map") {
       drawMap(drawing, plan, pick);
-      if (!plan.nodes.length) drawing.replaceChildren(h("p", { class: "ex-empty" }, "No visible parts in this scope. Select Overview to return."));
+      if (!plan.nodes.length) drawing.replaceChildren(h("p", { class: "ex-empty", role: "status" }, plan.empty));
     } else if (is3D) {
       failure = false;
-      if (cutaway) cutaway.update(plan, st.peel);
+      if (cutaway) cutaway.update(plan);
       else void startCutaway();
     } else {
       if (!outline) {
@@ -182,13 +244,16 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
       else outline.update(st, prev);
     }
     const route = st.tour ? model.repository.routes.get(st.tour) : undefined;
+    const canTrace = st.lens !== "structure" && plan.edges.length && window.matchMedia?.("(hover: hover)").matches;
     hint.textContent = failure ? "3D unavailable. Your selection is on the 2D map." :
+      canTrace && st.view !== "outline" ? (is3D ? "Drag to orbit · " : "") + "Hover a connection to trace it" :
       is3D ? "Drag or use arrows to orbit · Home resets" : st.view === "outline" ? "Use the arrow keys to explore" :
-      route && !route.edges.size ? "Only numbered parts are on this path. Handoffs are unverified." :
+      route && !route.edges.size && (st.lens === "flow" || st.lens === "structure") ? "Only numbered parts are on this path. Handoffs are unverified." :
       st.tour ? "Select a stop to inspect it" : "Select a part or group to explore";
     legend.replaceChildren();
     if (st.view !== "outline") {
-      if (plan.edges.some(e => !e.conditional)) legend.append(h("span", {}, "Supported connection"));
+      const key = { structure: "Connection", flow: "Data flow", infrastructure: "Runs on", deployment: "Release path" };
+      if (plan.edges.some(e => !e.conditional)) legend.append(h("span", {}, key[st.lens]));
       if (plan.edges.some(e => e.conditional)) legend.append(h("span", { class: "dashed" }, "Conditional"));
     }
   }
@@ -196,31 +261,30 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
   let restoring = false;
   const render = (st: State, prev: State | null) => {
     const hash = toHash(st, base, true);
-    const continuous = prev && (prev.q !== st.q || prev.peel !== st.peel);
+    const continuous = prev && (prev.q !== st.q || (sliding && prev.lens !== st.lens));
     if (hash !== location.hash && !restoring) {
       if (!prev || continuous) history.replaceState(null, "", hash);
       else history.pushState(null, "", hash);
     }
     open.href = "?atlas=1" + toHash(st, DEFAULTS, true);
-    peel.value = String(st.peel);
-    output.value = st.peel + "%";
-    if (prev && continuous && toHash({ ...prev, peel: st.peel, q: st.q }) === toHash(st)) {
-      if (st.peel !== prev.peel) cutaway?.update(plan, st.peel);
-      return;
-    }
+    if (prev && prev.q !== st.q && toHash({ ...prev, q: st.q }) === toHash(st)) return;
+    slider.value = String(LENSES.indexOf(st.lens));
+    slider.setAttribute("aria-valuetext", options[st.lens][0]);
+    for (const b of lenses.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.lens === st.lens));
+    clearTrace();
     plan = project(model, st);
     const group = plan.nodes.find(n => n.id === st.group);
     stageMenu.el.hidden = !stages(model).length;
-    overview.hidden = !(st.sel || st.tour || st.group || st.platforms.length || st.capability || st.env || Object.keys(st.layers).length);
+    stageMenu.label(st.env ? "Env · " + st.env : "Environment");
     const focused = document.activeElement;
     const wasInside = side.contains(focused);
     const mapFocus = focused instanceof HTMLElement && drawing.contains(focused) ? focused.dataset.id : null;
     display(st, prev);
     if (mapFocus) drawing.querySelector<HTMLElement>('[data-id="' + CSS.escape(st.sel ?? st.group ?? mapFocus) + '"]')?.focus({ preventScroll: true });
-    if (prev && toHash({ ...prev, view: st.view, peel: st.peel }) === toHash(st)) return;
+    if (prev && toHash({ ...prev, view: st.view }) === toHash(st)) return;
     const inspect = side.querySelector("details.ex-evidence[open]");
     side.replaceChildren(sidebar(model, store, plan, group));
-    if (inspect && st.tour && prev?.tour === st.tour) side.querySelector("details.ex-evidence")?.setAttribute("open", "");
+    if (inspect && prev && ((st.tour && prev.tour === st.tour) || (st.sel && prev.sel === st.sel))) side.querySelector("details.ex-evidence")?.setAttribute("open", "");
     side.scrollTop = 0;
     if (wasInside) side.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
   };

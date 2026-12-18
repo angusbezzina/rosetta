@@ -1,7 +1,7 @@
 import type { Edge, Model } from "../model";
-import type { State } from "../state";
-import { activeLayers, partShown, routeFor } from "../layers";
-import { describeEdge, facts, GROUPS, isMovement, type Group, type Part } from "../repository";
+import { stageOf, type Lens, type State } from "../state";
+import { activeLayers, layerOn, partShown, routeFor } from "../layers";
+import { describeEdge, facts, GROUPS, hasEvidence, isMovement, type Group, type Part } from "../repository";
 import { tourEdge } from "../route";
 
 export type Shape = "desktop" | "phone" | "browser" | "extension" | "terminal" | "processor" | "gateway" | "database" | "radio" | "cloud" | "worker" | "files" | "person";
@@ -13,6 +13,8 @@ export interface Landmark {
   shape: Shape;
   tier: number;
   members: string[];
+  /** Environment or channel IDs. These destinations are not graph parts. */
+  targets?: string[];
   number?: number;
   detail?: string;
 }
@@ -30,9 +32,16 @@ export interface PathLink {
   to: string;
   conditional: boolean;
   label: string;
+  verb?: string;
+  relations?: Edge[];
 }
 
 export interface Plan {
+  empty?: string;
+  lens?: Lens;
+  tiers?: string[];
+  /** Includes connections inside a collapsed group. */
+  relations?: Edge[];
   nodes: Landmark[];
   edges: PathLink[];
   selected: string | null;
@@ -110,8 +119,7 @@ function featured(parts: Part[]): Set<Part> {
 
 /** Each part belongs to exactly one visible landmark. The sidebar can
  * expand a group via its real member IDs, including parts without evidence. */
-function overview(parts: Part[], selected: string | null, single: (p: Part) => Landmark): Landmark[] {
-  const shown = featured(parts);
+function overview(parts: Part[], selected: string | null, single: (p: Part) => Landmark, shown = featured(parts)): Landmark[] {
   const nodes = Array.from(shown, single);
   for (const group of GROUPS) {
     const rest: Part[] = [];
@@ -139,6 +147,67 @@ function windowAround(parts: Part[], selected: string | null): Part[] {
   const index = parts.findIndex((p) => p.node.id === selected);
   const offset = Math.max(0, Math.min(index - limit / 2, parts.length - limit));
   return parts.slice(offset, offset + limit);
+}
+
+const tierNames: Record<Lens, string[]> = {
+  structure: ["Entry points", "Compute", "Storage", "Integrations"],
+  flow: ["People", "Entry points", "Compute", "Storage", "Integrations"],
+  infrastructure: ["Applications", "Compute", "Storage", "Hosting"],
+  deployment: ["Delivery tools", "Components", "Release channels"],
+};
+
+// A hosting environment or release channel is a destination in its own
+// right. It must never be resolved as a part with a similar name.
+function destinations(m: Model, lens: Lens, edges: Edge[], room: number): Landmark[] {
+  const ids = [...new Set(edges.map(e => e.to).filter(id => m.envs.has(id)))].sort();
+  const limit = Math.max(2, Math.min(room, 6));
+  const hosting = lens === "infrastructure";
+  // On large inventories show each provider before splitting by stage.
+  // Keep every variant ID so a provider can expand to its exact destinations.
+  const batches = new Map<string, string[]>();
+  for (const id of ids) {
+    const env = m.envs.get(id)!;
+    const key = hosting && ids.length > limit && env.provider ? "provider:" + env.provider : id;
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key)!.push(id);
+  }
+  const groups = [...batches];
+  if (groups.length > limit) {
+    const rest = groups.splice(limit - 1);
+    groups.push(["more", rest.flatMap(([, targets]) => targets)]);
+  }
+  return groups.map(([key, targets]) => {
+    const env = m.envs.get(targets[0])!;
+    const provider = env.provider;
+    let label = env.name;
+    let detail: string | undefined;
+    if (key === "more") label = targets.length + (hosting ? " more hosts" : " more channels");
+    else if (targets.length > 1 && provider) {
+      label = provider.charAt(0).toUpperCase() + provider.slice(1);
+      detail = targets.length + " environments";
+    } else if (provider && !label.toLowerCase().includes(provider.toLowerCase())) detail = provider;
+    return {
+      id: ":group:target:" + key, label, detail, members: [], targets,
+      tier: hosting ? 3 : 2, shape: hosting ? "cloud" : "files",
+    };
+  });
+}
+
+function declarations(m: Model, st: State, visible: Set<string>, route: boolean): Edge[] {
+  const stage = stageOf(m, st);
+  return [...m.repository.relations.values()].filter(e => {
+    if (m.hidden.has(e.to) || !hasEvidence(e, m) || (e.layer && !layerOn(m, st, e.layer))) return false;
+    // A delivery tool can deploy a stop without itself being a stop.
+    if (st.lens === "deployment" && e.kind === "deploys_to") {
+      return visible.has(e.to) && (visible.has(e.from) || (route && partShown(m, st, e.from)));
+    }
+    if (!visible.has(e.from)) return false;
+    const target = m.envs.get(e.to);
+    if (st.lens === "infrastructure") {
+      return e.kind === "runs_on" && target?.axis === "stage" && (!stage || target.stage === stage);
+    }
+    return e.kind === "ships_to" && target?.axis === "channel";
+  });
 }
 
 export function project(m: Model, st: State): Plan {
@@ -178,28 +247,80 @@ export function project(m: Model, st: State): Plan {
   // The overview also keeps a detour picked through search in view.
   const focusedRoute = route && !(tour?.suggested && route.nodes.size === 1)
     && !(selected && !route.nodes.has(selected)) && !st.group;
+  const { lens } = st;
+  const runtime = lens === "structure" || lens === "flow";
   const visible = [...(focusedRoute ? route.nodes : parts.keys())].flatMap((id) => {
     const p = parts.get(id);
     return p && partShown(m, st, id) ? [p] : [];
   });
-  const nodes = focusedRoute ? windowAround(visible, selected).map(single) : overview(visible, selected, single);
+  const scope = focusedRoute ? windowAround(visible, selected) : visible;
+  const ids = new Set(scope.map(p => p.node.id));
+  const candidates = runtime
+    ? [...(route?.edges ?? m.repository.relations.values())].filter(e => ids.has(e.from) && ids.has(e.to) && isMovement(m, e))
+    : declarations(m, st, ids, !!focusedRoute);
+  const tools = new Set(candidates.filter(e => e.kind === "deploys_to").map(e => e.from));
+  let nodes: Landmark[];
+  if (focusedRoute) {
+    nodes = scope.map(single);
+    const extra = [...tools].filter(id => !ids.has(id)).map(id => parts.get(id)!);
+    nodes.push(...overview(extra, null, single));
+  } else if (lens === "structure") {
+    nodes = overview(scope, selected, single);
+  } else {
+    // Show only participants. Keep an unconnected selection on screen
+    // rather than replacing it with the first unrelated result.
+    const connected = new Set(candidates.flatMap(e => [e.from, e.to]));
+    const participants = scope.filter(p => connected.has(p.node.id) || p.node.id === selected);
+    const shown = featured(participants);
+    if (lens === "deployment" && tools.size <= 4) {
+      for (const p of participants) if (tools.has(p.node.id)) shown.add(p);
+    }
+    // Surface applications with service traffic even if another launcher
+    // for the same platform already has the featured slot.
+    if (lens === "flow" && shown.size < 6) {
+      const traffic = new Set(candidates.filter(e => m.node(e.from)?.kind !== "actor").flatMap(e => [e.from, e.to]));
+      for (const p of participants) {
+        if (shown.size >= 6) break;
+        if (p.group === "Products & entry points" && traffic.has(p.node.id)) shown.add(p);
+      }
+    }
+    nodes = overview(participants, selected, single, shown);
+    if (st.group && !st.group.startsWith(":group:target:") && !nodes.some(n => n.id === st.group)) {
+      // Switching layers can leave just one participating member. Keep the
+      // group available until the reader chooses a specific member.
+      const keep = overview(scope, null, single).find(n => n.id === st.group);
+      if (keep) {
+        const members = new Set(keep.members);
+        nodes = nodes.filter(n => !members.has(n.id));
+        nodes.push(keep);
+      }
+    }
+  }
+  for (const n of nodes) {
+    const group = parts.get(n.members[0])!.group;
+    if (lens === "flow") n.tier = group === "People" ? 0 : n.tier + 1;
+    if (lens === "infrastructure" && n.tier === 3) n.tier = 1;
+    if (lens === "deployment") n.tier = n.members.some(id => tools.has(id)) ? 0 : 1;
+  }
+  if (!runtime) nodes.push(...destinations(m, lens, candidates, 13 - nodes.length));
   for (const n of nodes) {
     if (n.sourceName && nodes.some((other) => n !== other && n.label === other.label)) {
       n.label = n.sourceName;
       n.sourceName = undefined;
     }
   }
-  const groups = new Map(nodes.flatMap((n) => n.members.map((id) => [id, n.id] as const)));
+  const groups = new Map(nodes.flatMap((n) => (n.targets ?? n.members).map((id) => [id, n.id] as const)));
   const links = new Map<string, PathLink>();
   const focus = nodes.find((n) => n.id === (selected ?? st.group))?.id ?? null;
-  const overviewOnly = !route && st.edges === "selection" && !st.layers.flow;
-  if (st.edges !== "none") for (const edge of route?.edges ?? m.repository.relations.values()) {
+  const overviewOnly = !route && lens === "structure" && st.edges === "selection" && !st.layers.flow;
+  const isolate = focus && !focusedRoute && st.edges === "selection" && (overviewOnly || lens !== "structure");
+  const relations: Edge[] = [];
+  for (const edge of candidates) {
     const from = groups.get(edge.from), to = groups.get(edge.to);
-    if (!from || !to || from === to || !isMovement(m, edge)) continue;
-    if (overviewOnly) {
-      const actor = [edge.from, edge.to].some((id) => m.node(id)?.kind === "actor");
-      if (focus ? focus !== from && focus !== to : actor) continue;
-    }
+    if (!from || !to || (isolate && focus !== from && focus !== to)) continue;
+    relations.push(edge);
+    if (st.edges === "none" || from === to) continue;
+    if (overviewOnly && !focus && [edge.from, edge.to].some(id => m.node(id)?.kind === "actor")) continue;
     const rules = conditions.get(edge);
     const conditional = !!facts(edge, "condition").length || !!rules && !rules.has("");
     const label = [describeEdge(m, edge), ...(rules ?? [])].filter(Boolean).join(" · ");
@@ -210,7 +331,8 @@ export function project(m: Model, st: State): Plan {
     if (link) {
       link.label += "\n" + label;
       link.conditional &&= conditional;
-    } else links.set(key, { from, to, conditional, label });
+      link.relations!.push(edge);
+    } else links.set(key, { from, to, conditional, label, relations: [edge] });
   }
   let edges = [...links.values()];
   if (overviewOnly && !focus && edges.length > 6) {
@@ -222,5 +344,17 @@ export function project(m: Model, st: State): Plan {
       (tier.get(e.from) === 1 || tier.get(e.to) === 1));
     edges = throughCompute.length ? throughCompute : edges.slice(0, 6);
   }
-  return { nodes, edges, selected: focus };
+  for (const link of edges) {
+    const verbs = [...new Set(link.relations!.map(e => e.kind.replace(/_/g, " ")))];
+    link.verb = verbs.join(" + ");
+  }
+  const missing = {
+    structure: "No visible parts in this scope.",
+    flow: "No supported data flow in this scope.",
+    infrastructure: "No hosting declarations in this scope.",
+    deployment: "No deployment or release declarations in this scope.",
+  };
+  const empty = m.bundle.redacted && lens !== "structure" ? "This export omits connection evidence. Choose Structure to browse parts."
+    : missing[lens] + " Select Overview to return.";
+  return { lens, tiers: tierNames[lens], nodes, edges, relations, selected: focus, empty };
 }

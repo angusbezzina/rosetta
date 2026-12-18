@@ -4,6 +4,8 @@
 import type { Projection } from "./model";
 
 export type View = "map" | "world" | "outline" | "model";
+export const LENSES = ["structure", "flow", "infrastructure", "deployment"] as const;
+export type Lens = (typeof LENSES)[number];
 export type EdgeMode = "selection" | "all" | "none";
 export type Theme = "auto" | "light" | "dark";
 export type Blast = "both" | "up" | "down";
@@ -30,8 +32,8 @@ export interface State {
   step: number;
   /** An overview group is distinct from a graph part. */
   group: string | null;
-  /** Percentage of vertical separation between architectural tiers. */
-  peel: number;
+  /** The relationships to explore, independent of how the map is drawn. */
+  lens: Lens;
 }
 
 export const DEFAULTS: State = {
@@ -50,7 +52,7 @@ export const DEFAULTS: State = {
   tour: null,
   step: 0,
   group: null,
-  peel: 65,
+  lens: "structure",
 };
 
 const VIEWS: readonly View[] = ["map", "world", "outline", "model"];
@@ -71,7 +73,6 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
     else layers[l] = true;
   }
   const step = Number.parseInt(p.get("step") ?? "", 10);
-  const peel = Number(p.get("peel") ?? base.peel);
   return {
     // Links made when the World was called the City still open it.
     view: oneOf(p.get("view") === "city" ? "world" : p.get("view"), VIEWS, base.view),
@@ -89,7 +90,7 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
     tour: p.get("tour") ?? null,
     step: Number.isFinite(step) && step >= 0 ? step : 0,
     group: p.has("sel") ? null : p.get("group"),
-    peel: Number.isFinite(peel) ? Math.min(100, Math.max(0, Math.round(peel))) : base.peel,
+    lens: oneOf(p.get("lens"), LENSES, base.lens),
   };
 }
 
@@ -99,7 +100,7 @@ export function toHash(s: State, base: State = DEFAULTS, includeView = false): s
   if (includeView || s.view !== base.view) p.set("view", s.view);
   if (s.sel) p.set("sel", s.sel);
   else if (s.group) p.set("group", s.group);
-  if (s.peel !== base.peel) p.set("peel", String(s.peel));
+  if (s.lens !== base.lens) p.set("lens", s.lens);
   if (s.q) p.set("q", s.q);
   if (s.proj !== base.proj) p.set("proj", s.proj);
   if (s.edges !== base.edges) p.set("edges", s.edges);
@@ -155,9 +156,9 @@ function sameState(a: State, b: State): boolean {
   return toHash(a) === toHash(b) && a.q === b.q;
 }
 
-/** The stage the view shows: the chosen one, production by default, or none for all. */
+/** Infrastructure includes unstaged targets and every provider until scoped. */
 export function stageOf(m: import("./model").Model, st: State): string | null {
-  if (st.env === "all") return null;
+  if (st.env === "all" || (!st.env && st.lens === "infrastructure")) return null;
   if (st.env) return st.env;
   return defaultStageOf(m);
 }

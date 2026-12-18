@@ -15,21 +15,42 @@
 }
 .explorer .sheet-links {
   fill: none;
-  stroke: #277974;
+  stroke: var(--teal);
   stroke-width: 2.4;
 }
-.explorer .sheet-links g { pointer-events: stroke }
-.explorer .sheet-arrow { fill: #277974; stroke: none }
+.explorer .sheet-link { pointer-events: stroke; color: var(--teal); stroke: currentColor }
+.explorer .sheet-link.is-focused { color: var(--rust); stroke-width: 3.2 }
+.explorer .sheet-arrow { fill: currentColor; stroke: none }
+.explorer .sheet-verb { color: var(--teal); pointer-events: none }
+.explorer .sheet-verb.is-focused { color: var(--rust) }
+.explorer .sheet-verb rect { fill: var(--paper); stroke: currentColor; stroke-width: 1; stroke-opacity: .28 }
+.explorer .sheet-verb text { font-family: var(--mono); fill: currentColor; stroke: none }
 .explorer .sheet-zone {
   position: absolute;
-  left: 0;
-  right: 0;
-  font: 11px/1.3 var(--mono);
+  padding: 5px 10px;
+  background: #daeae346;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  font: 11px/1.2 var(--mono);
   text-transform: uppercase;
-  letter-spacing: .09em;
+  letter-spacing: .07em;
+  color: var(--teal);
+}
+.explorer .sheet-zone:nth-child(even) { background-color: #e0e3eb5c }
+.explorer .sheet-zone span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.explorer .sheet-zone span::before {
+  content: attr(data-index);
+  display: inline-block;
+  margin-right: 7px;
+  font-size: .94em;
   color: var(--muted);
 }
-.explorer .sheet-zone + .sheet-zone { padding-top: 6px; border-top: 1px dashed #b9c4bc }
+.explorer .sheet-zone.is-narrow span::before { display: none }
+.explorer .sheet-zone.is-focused {
+  color: var(--rust);
+  background-color: #fae1d338;
+}
 .explorer .sheet-empty { position: absolute; inset: 42% 10% auto; text-align: center; color: var(--muted) }
 .explorer .sheet-part {
   transform: translate(-50%, -50%);
@@ -111,9 +132,13 @@
   background: #fff5ef;
 }
 .explorer .sheet-part[aria-pressed=true] .sheet-step { color: var(--rust) }
+.explorer .sheet-part.is-packed .sheet-caption { font-size: 14px; padding: 4px 6px }
 @container (max-width: 539px) {
   .explorer .sheet-links { stroke-width: 1.9 }
+  .explorer .sheet-link.is-focused { stroke-width: 2.5 }
+  .explorer .sheet-zone { font-size: 10px; padding: 3px 5px; border-radius: 10px; letter-spacing: .04em }
   .explorer .sheet-caption { gap: 4px; padding: 3px 5px; font-size: 12px }
+  .explorer .sheet-detail { font-size: 10px }
   .explorer .sheet-step, .explorer .sheet-count { font-size: 11px }
   .explorer .sheet-count { min-width: 18px; top: 0; right: 0; padding: 2px 4px }
 }

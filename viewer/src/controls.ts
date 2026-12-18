@@ -15,8 +15,9 @@ export interface Menu {
 
 /** Scope and layer controls keep their elements mounted on toggle. Removing
  * an active checkbox would lose keyboard focus and close its popover. */
-export function layersMenu(model: () => Model, store: Store): Menu {
-  const pop = popover("Layers", Layers, "layer-choices");
+export function layersMenu(model: () => Model, store: Store, explorer = false): Menu {
+  const name = explorer ? "More layers" : "Layers";
+  const pop = popover(name, Layers, "layer-choices");
   const body = pop.body;
   const boxes = new Map<string, HTMLElement>();
   const legends = new Map<string, HTMLElement>();
@@ -31,7 +32,7 @@ export function layersMenu(model: () => Model, store: Store): Menu {
       if (control.checked !== on) control.checked = on;
       if (legend) legend.hidden = !on;
     }
-    pop.label(active.size ? `Layers (${active.size})` : "Layers");
+    pop.label(active.size ? `${name} (${active.size})` : name);
   };
   const render = () => {
     clear(body);
@@ -43,6 +44,8 @@ export function layersMenu(model: () => Model, store: Store): Menu {
       boxes.set(name, box);
       return box;
     };
+    if (explorer) body.append(h("p", { class: "muted small" },
+      "Add facts to labels and details. Use the slider above the map to switch connections."));
     body.append(h("div", { class: "layer-row" }, h("h3", {}, "Information"), link("Reset layers", () => store.set({ layers: {} }))));
     for (const l of INFO_LAYERS) {
       if (l.channel === "detail" && !m.repository.software) continue;
@@ -70,7 +73,7 @@ export function layersMenu(model: () => Model, store: Store): Menu {
     sync();
   };
   store.subscribe((s, p) => {
-    if (s.layers !== p.layers) sync();
+    if (s.layers !== p.layers || s.lens !== p.lens) sync();
   });
   render();
   return { el: pop.el, refresh: render };
@@ -159,9 +162,10 @@ export function capabilitiesMenu(model: () => Model, store: Store): Menu {
 
 /** The environment switcher: production by default, others as differences. */
 export function envChoice(model: () => Model, store: Store): Menu {
-  const current = () => store.get().env ?? defaultStage(model()) ?? "all";
+  const initial = () => store.get().lens === "infrastructure" ? "all" : defaultStage(model());
+  const current = () => store.get().env ?? initial() ?? "all";
   const c = radios<string>("Environment", [], current(), (v) => {
-    store.set({ env: v === defaultStage(model()) ? null : v });
+    store.set({ env: v === initial() ? null : v });
   });
   const refresh = () => {
     const ss = stages(model());
@@ -170,7 +174,7 @@ export function envChoice(model: () => Model, store: Store): Menu {
     c.set(current());
   };
   store.subscribe((s, prev) => {
-    if (s.env !== prev.env) {
+    if (s.env !== prev.env || s.lens !== prev.lens) {
       c.el.hidden = !stages(model()).length && !s.env;
       c.set(current());
     }

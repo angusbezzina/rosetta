@@ -14,10 +14,10 @@ cargo run --quiet -p rosetta-cli -- overlay fixtures/journeys/.rosetta --graph f
 ```
 
 Start on the **2D map**. Select desktop and iPhone in **Platforms**.
-Choose **Send from desktop**, then enable **Data flow** and **Records &
-storage** in **Layers**. Use **Next step** and **Inspect evidence**.
-Switch to **3D cutaway** during the journey, move **Peel layers** and
-compare the same part in **Outline**. Select a neighbouring service and
+Choose **Send from desktop**, slide to **Data flow** and enable **Records &
+storage** in **More layers**. Use **Next step** and **Inspect evidence**.
+Switch to **3D cutaway** during the journey, slide to **Infrastructure**
+and compare the same part in **Outline**. Select a neighbouring service and
 use **Return to step**. Choose **Overview** to try **Send from iPhone**.
 
 | Tour | Follow | Check the alternative |

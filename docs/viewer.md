@@ -24,8 +24,23 @@ you pull the branch.
 The opening map shows product launchers and collapses large groups into
 counted illustrations. Select a group to browse its members or use `/` to
 search. Use **Platforms** to narrow the products, **Capabilities** to
-compare starts and **Layers** to inspect additional facts. Dense overviews
-show a subset of supported connections. Select a part for its own links.
+compare starts and **More layers** to inspect additional facts.
+
+Click a label above the map or drag the slider between the four layers.
+With the slider focused, the arrow keys move one stop at a time.
+
+| Layer | What to look for |
+| --- | --- |
+| Structure | Find entry points, compute, storage and integrations. Dense overviews show a subset of connections. |
+| Data flow | Follow calls, reads, writes and messages. Arrows point from the caller to its target, including readers to stores. |
+| Infrastructure | See where components run. Choose **Environment** to narrow the view to one stage. A provider can represent several environments. |
+| Deployment | Trace delivery tools to components and releases to their distribution channels. Configuration alone cannot confirm a successful deployment. |
+
+Hover a connection in the sidebar or focus one of its controls to highlight
+the arrow and endpoints. Expand **Evidence** for the source. Multiple
+relationships can share one arrow. A connection within a single collapsed
+group highlights that group. Select a part to isolate its connections.
+Dashed arrows indicate conditions. Missing evidence leaves a gap.
 
 Choose a journey beside the map. **Previous**, **Next step** and the left
 and right arrow keys move through the numbered steps. **Inspect evidence**
@@ -37,11 +52,11 @@ parts around the current step. Choose **Overview** to reset the scope.
 
 Switch among **2D map** (`m`), **3D cutaway** (`w`) and **Outline** (`o`).
 Each uses the same selection, platform choices, layers and step. Drag
-the cutaway or focus it and use the arrow keys to orbit, press Home to
-reset, and adjust **Peel layers** to separate the tiers. Select a model
-or tab to its label. When WebGL is unavailable the map keeps your place.
-Reload a link such as `#view=world&tour=desktop&step=1&peel=80` to return
-to the same step and spacing.
+the cutaway or focus it and use the arrow keys to orbit. Press Home to
+reset the camera. Select a model or tab to its label. When WebGL is
+unavailable the map keeps your place. Reload a link such as
+`#view=world&tour=desktop&step=1&lens=flow` to return to the same step
+and layer.
 
 **Open Atlas** opens the detailed viewer in another tab with the current
 selection. Use it for domain and deployment layouts, proposals and tour

@@ -131,8 +131,9 @@ git diff --exit-code -- schema viewer/src/generated viewer/test viewer/dist
 ```
 
 The synthetic replay checks 57 stops across the map, cutaway input and
-Outline. Test the WebGL renderer separately in a browser, including
-compact and expanded spacing and fallback to the map. HTML supports
+Outline. Test the WebGL renderer separately in a browser. Drag across
+all four layers, trace a sidebar connection, rotate the cutaway and
+check that fallback to the map preserves the selection. HTML supports
 offline playback. SVG and PNG show static projections. ATLAS.md and
 Mermaid retain captions and explicit handoffs. Local source resolution
 and proposals require a server.
