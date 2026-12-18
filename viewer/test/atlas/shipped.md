@@ -61,4 +61,3 @@ flowchart LR
 | Part | Kind | Runs on | Why |
 |---|---|---|---|
 | burnish_metrics (`svc:burnish-metrics`) | worker |  |  |
-

@@ -112,3 +112,74 @@ layer = "delivery"
     assert_eq!(s.edge_recall.total, 0);
     assert_eq!(s.node_recall.values().map(|r| r.total).sum::<usize>(), 1);
 }
+
+#[test]
+fn a_shared_binary_needs_role_evidence_and_a_phone_needs_the_right_target() {
+    use rosetta_ir::{Edge, EdgeKind, Graph, Id, Kind, Node};
+    let src = r#"
+[meta]
+repo = "sample"
+[[node]]
+id = "worker"
+path = "service"
+kind = "worker"
+runtime_role = "worker"
+[[node]]
+id = "api"
+path = "service"
+kind = "service"
+runtime_role = "api"
+[[node]]
+id = "phone"
+kind = "frontend"
+aliases = ["handheld"]
+platforms = ["ios"]
+[[edge]]
+from = "phone"
+kind = "calls"
+to = "api"
+[[edge]]
+from = "worker"
+kind = "calls"
+to = "api"
+"#;
+    let mut t = rosetta_overlay::parse_str::<truth::Truth>(Path::new("t.toml"), src.into())
+        .unwrap()
+        .value;
+    let id = |s: &str| Id::parse(s).unwrap();
+    let mut g = Graph::default();
+    let mut svc = Node::new(id("svc:server"), Kind::Service, "server");
+    svc.path = Some("service".into());
+    let mut phone = Node::new(id("svc:handheld"), Kind::Frontend, "handheld");
+    phone.attrs.insert("platforms".into(), "desktop");
+    g.nodes.extend([svc, phone]);
+    g.edges.push(Edge::new(
+        id("svc:server"),
+        EdgeKind::Calls,
+        id("svc:handheld"),
+    ));
+    let score = eval::score(&g, &t, None);
+    assert_eq!(score.identities["svc:server"], "ambiguous");
+    assert_eq!(score.identities["svc:handheld"], "phone by alias");
+    assert_eq!(score.platform_recall["ios"].hit, 0);
+    assert!(
+        score
+            .disputes
+            .contains("phone unexpected platforms=desktop")
+    );
+    assert_eq!(score.missing_endpoints.len(), 2);
+    t.nodes.reverse();
+    g.nodes[0].attrs.insert("runtime_role".into(), "api");
+    g.nodes[1].attrs.insert("platforms".into(), "ios");
+    let score = eval::score(&g, &t, None);
+    assert_eq!(score.role_recall["worker"].hit, 0);
+    assert_eq!(score.role_recall["api"].hit, 1);
+    assert_eq!(score.platform_recall["ios"].hit, 1);
+    assert_eq!(score.missing_endpoints.len(), 1);
+    assert!(score.reversed_edges.contains("api -calls-> phone"));
+    assert_eq!(score.edge_precision.hit, 0);
+    let curated = truth::to_graph(&t, None);
+    let score = eval::score(&curated, &t, None);
+    assert!(score.disputes.is_empty());
+    assert_eq!(score.edge_recall.hit, 2);
+}

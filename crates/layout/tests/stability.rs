@@ -395,3 +395,46 @@ fn docks_group_by_category_in_a_fixed_order() {
     assert_eq!(l.part(&id("ext:alpha")).unwrap().region, "docks:payments");
     assert_eq!(l.part(&id("ext:gamma")).unwrap().region, "docks:other");
 }
+
+#[test]
+fn product_districts_preserve_authored_domains_and_lock_after_an_edit() {
+    let mut g = Graph::default();
+    for (name, target) in [("desktop", "desktop"), ("phone", "ios"), ("guest", "web")] {
+        let mut n = Node::new(id(&format!("svc:{name}")), Kind::Frontend, name);
+        n.attrs.insert("platforms".into(), target);
+        if name == "guest" {
+            n.domain = Some("authored".into());
+        }
+        g.nodes.push(n);
+    }
+    let mut daemon = Node::new(id("svc:daemon"), Kind::Service, "daemon");
+    daemon.attrs.insert("scope".into(), "local");
+    g.nodes.push(daemon);
+    g.nodes
+        .push(Node::new(id("store:db"), Kind::Datastore, "db"));
+    g.nodes.push(Node::new(id("pkg:ui"), Kind::Package, "ui"));
+    let opts = Options::default();
+    let layout = logical(&g, &opts, None);
+    assert_valid(&layout, true, "software districts");
+    for (name, district) in [
+        ("svc:desktop", "~products"),
+        ("svc:phone", "~products"),
+        ("svc:guest", "authored"),
+        ("svc:daemon", "~device"),
+        ("store:db", "~records"),
+        ("pkg:ui", "~support"),
+    ] {
+        assert_eq!(
+            layout.part(&id(name)).unwrap().region,
+            format!("domain:{district}")
+        );
+    }
+    g.nodes.reverse();
+    assert_eq!(layout, logical(&g, &opts, None));
+    let lock = LayoutLock::parse(&LayoutLock::of(&layout).to_toml()).unwrap();
+    g.nodes.retain(|n| n.id != id("svc:phone"));
+    let edited = logical(&g, &opts, Some(&lock));
+    for n in &g.nodes {
+        assert_eq!(edited.part(&n.id), layout.part(&n.id));
+    }
+}

@@ -127,6 +127,7 @@ export type DecisionState = "active" | "superseded";
  * a human-approved PR makes it `accepted`.
  */
 export type Status = "proposed" | "accepted";
+export type Resolution = "located" | "moved" | "range_only" | "multiple" | "missing" | "stale" | "withheld";
 
 export interface Bundle {
   /**
@@ -153,6 +154,10 @@ export interface Bundle {
    * connection kinds and legend. The views draw from this.
    */
   profiles: Profile[];
+  /**
+   * True when an export deliberately omits evidence and deployment details.
+   */
+  redacted?: boolean;
   /**
    * Always 1.
    */
@@ -703,9 +708,29 @@ export interface SourceInfo {
    */
   editor: string;
   /**
+   * Local evidence resolved in this snapshot. Never embedded in exports.
+   */
+  locations?: Location[];
+  /**
    * Absolute path of the repo root.
    */
   root: string;
+}
+export interface Location {
+  actual?: number | null;
+  declaration?: string | null;
+  end_line?: number | null;
+  /**
+   * The original reference. Different claims can share a location.
+   */
+  file: string;
+  line?: number | null;
+  /**
+   * Short SHA-256 of this file, including whitespace.
+   */
+  revision?: string | null;
+  status: Resolution;
+  symbol?: string | null;
 }
 export interface TermInfo {
   aliases?: string[];
@@ -722,9 +747,20 @@ export interface TourInfo {
   title: string;
 }
 export interface StepInfo {
+  condition?: string | null;
+  gap?: string | null;
+  outcome?: string | null;
   target: string;
   text: string;
   title?: string | null;
+  via?: Via | null;
+}
+/**
+ * The target of the step supplies the third part of the IR edge key.
+ */
+export interface Via {
+  from: string;
+  kind: EdgeKind;
 }
 export interface ViewInfo {
   /**

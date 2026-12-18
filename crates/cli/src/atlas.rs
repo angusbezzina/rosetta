@@ -65,15 +65,11 @@ fn outputs(root: &Path, overlay: Option<&Overlay>, g: &Graph) -> Vec<Generated> 
         && let Some(dir) = o.atlas.value.outputs.tours.as_deref()
     {
         for t in &o.tours {
-            let steps: Vec<rosetta_render::tours::Step> = t
+            let steps: Vec<_> = t
                 .value
                 .steps
                 .iter()
-                .map(|s| rosetta_render::tours::Step {
-                    target: s.target.get_ref(),
-                    title: s.title.as_deref(),
-                    text: &s.text,
-                })
+                .map(rosetta_serve::bundle::StepInfo::from)
                 .collect();
             out.push(Generated {
                 path: root.join(dir).join(format!("{}.md", t.value.id.get_ref())),

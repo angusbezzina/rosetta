@@ -3,11 +3,13 @@
 // links (infrastructure-as-code first). Stale and proposed reasons are
 // marked plainly.
 import { X } from "lucide";
+import { locationFor } from "./evidence";
 import { clear, h } from "./dom";
 import { iconSvg } from "./ink";
 import { iconFor } from "./palette";
-import { postEdit } from "./live";
-import type { Anchor } from "./generated/bundle";
+import { postEdit, revision } from "./live";
+import type { Anchor, Evidence, Provenance, Resolution } from "./generated/bundle";
+import { inventory, layerDetails } from "./inventory";
 import { type Edge, type Model, type Note, editorLink } from "./model";
 import type { State, Store } from "./state";
 import { iconButton, link, section } from "./ui";
@@ -37,6 +39,11 @@ export class Panel {
 
   setModel(m: Model): void {
     this.model = m;
+    if (this.body.contains(document.activeElement) && document.activeElement?.closest("form.edit")) {
+      // Preserve the draft, but do not leave old evidence attached to the new model.
+      for (const child of [...this.body.children]) if (!child.classList.contains("edits")) child.remove();
+      this.body.prepend(h("p", { role: "status" }, "Atlas changed while editing. Review the updated reference before retrying."));
+    }
   }
 
   update(st: State): void {
@@ -48,10 +55,10 @@ export class Panel {
     if (!id || !n) {
       this.body.append(
         ...compact(
-        h("h2", {}, this.model.bundle.product.name),
+        h("h2", {}, this.model.repository.software ? "Repository overview" : this.model.bundle.product.name),
         this.model.bundle.product.description ? h("p", {}, this.model.bundle.product.description) : null,
-        h("p", { class: "muted" }, "Select a part on the map, in the outline or by search to see what it is, why it exists and what it touches."),
-        this.summary(),
+        !this.model.repository.software && h("p", { class: "muted" }, "Select a part on the map, in the outline or by search to see what it is, why it exists and what it touches."),
+        inventory(this.model, this.store) ?? this.summary(),
         ),
       );
       return;
@@ -82,6 +89,7 @@ export class Panel {
         ["Repo", n.repo ?? null],
         ["Drawn as", bone ? `a bar between its joints, not its true outline${bone.mesh ? `: its shape is a mesh (${bone.mesh}), which Rosetta does not open` : ": the source gives it no shape"}` : null],
       ]),
+      layerDetails(this.model, st, id),
       ),
     );
     this.body.append(this.notes(id));
@@ -106,11 +114,12 @@ export class Panel {
 
   /** Forms that write to the overlay as proposals (E8.4). */
   private edits(id: string, domain: string | null): HTMLElement {
+    const rev = revision(this.model.bundle);
     const status = h("p", { class: "muted small", role: "status" }, this.message);
     const send = async (edit: Record<string, unknown>, form: HTMLFormElement) => {
       status.textContent = "Writing…";
       try {
-        const r = await postEdit(edit);
+        const r = await postEdit(edit, rev);
         this.message = `Proposed in ${r.files.join(", ")}. Review it in a pull request (rosetta atlas propose).`;
         form.reset();
         (document.activeElement as HTMLElement | null)?.blur();
@@ -246,34 +255,70 @@ export class Panel {
           ...(dir === "down" ? [`${verb} `, name] : [name, ` ${verb}`]),
           detail(e) ? h("span", { class: "muted small" }, ` (${detail(e)})`) : null,
           inferred ? h("span", { class: "badge inferred" }, conf ? `inferred ~${conf}%` : "inferred") : null,
+          this.edgeEvidence(e),
         ),
       );
     }
     return section(dir, title, [ul], { cls: "links", count: edges.length });
   }
 
+  private reference(e: Evidence, p: Pick<Provenance, "by"> & { source: string }): HTMLElement {
+    const b = this.model.bundle;
+    const loc = locationFor(b, e);
+    const line = loc?.actual ?? e.line;
+    const end = e.end_line && line === e.line && e.end_line !== line ? `–${e.end_line}` : "";
+    const where = `${e.repo ? `${e.repo}/` : ""}${e.file}${line ? `:${line}${end}` : ""}`;
+    const valid = loc ? ["located", "moved", "range_only"].includes(loc.status) : !b.source?.locations;
+    const unsafePath = /(^[\\/]|(^|[\\/])\.\.([\\/]|$)|:)/.test(e.file);
+    const href = unsafePath || !valid || e.repo || b.redacted ? null : editorLink(b, e.file, line);
+    const status = b.redacted ? "Source details redacted" : loc ? RESOLUTION[loc.status] : "Recorded reference";
+    const preview = b.redacted ? null : loc ? loc.declaration : b.source?.locations ? null : e.excerpt;
+    return h("li", {},
+      href ? h("a", { href }, where) : h("code", {}, where),
+      e.anchor && !b.redacted ? h("span", { class: "muted small" }, ` ${anchorText(e.anchor)}`) : null,
+      h("div", { class: "muted small" }, basis(p), " · ", status,
+        loc?.status === "moved" ? ` from line ${e.line}` : "",
+        loc?.revision ? ` · file ${loc.revision}` : ""),
+      preview ? h("code", {}, preview) : null,
+    );
+  }
+
+  private edgeEvidence(edge: Edge): HTMLElement {
+    const refs = (edge.provenance ?? []).flatMap((p) => (p.evidence ?? []).map((e) => ({ e, p })));
+    const claims = (edge.provenance ?? []).map(basis);
+    if (!refs.length) return h("div", { class: "muted small" }, ...[...new Set(claims)].map((v) => v + " · "), "No supporting reference");
+    const body = h("ul", { hidden: true });
+    const toggle = link("Show sources", () => {
+      if (!body.childElementCount) for (const { e, p } of refs) body.append(this.reference(e, p));
+      body.hidden = !body.hidden;
+      const button = toggle.querySelector("button")!;
+      button.textContent = body.hidden ? "Show sources" : "Hide sources";
+      button.setAttribute("aria-expanded", String(!body.hidden));
+    }, { "aria-expanded": "false" });
+    return h("div", { class: "small edge-evidence" }, toggle, body);
+  }
+
   private evidence(id: string): HTMLElement {
     const ev = this.model.evidence(id);
-    const n = this.model.node(id);
-    const sources = [...new Set((n?.provenance ?? []).map((p) => `${p.source}${p.by ? ` (${p.by})` : ""}`))];
-    const from = sources.length ? h("p", { class: "muted small" }, `From ${sources.join(", ")}`) : null;
+    const b = this.model.bundle;
+    const sources = [...new Set((this.model.node(id)?.provenance ?? []).map(basis))];
+    const rev = revision(b);
+    const from = h("p", { class: "muted small" }, sources.join(", ") || "Unknown source",
+      rev !== undefined ? ` · Live revision ${rev}` : b.redacted ? " · Redacted" : " · Snapshot");
     const ul = h("ul", {});
-    for (const e of ev.slice(0, 30)) {
-      const where = `${e.repo ? `${e.repo}/` : ""}${e.file}${e.line ? `:${e.line}` : ""}`;
-      const link = e.repo ? null : editorLink(this.model.bundle, e.file, e.line);
-      ul.append(
-        h(
-          "li",
-          {},
-          link ? h("a", { href: link }, where) : h("code", {}, where),
-          e.anchor ? h("span", { class: "muted small" }, ` ${anchorText(e.anchor)}`) : null,
-          e.excerpt ? h("span", { class: "muted small" }, ` ${e.excerpt}`) : null,
-        ),
-      );
-    }
-    const more = ev.length > 30 ? h("p", { class: "muted small" }, `and ${ev.length - 30} more`) : null;
-    return section("evidence", "Evidence", [from, ev.length ? ul : null, more], { open: false, cls: "evidence", count: ev.length });
+    for (const e of ev) ul.append(this.reference(e, e));
+    return section("evidence", "Evidence", [from, ev.length ? ul : h("p", { class: "muted" }, "No supporting reference.")], { open: false, cls: "evidence", count: ev.length });
   }
+}
+
+const RESOLUTION: Record<Resolution, string> = {
+  located: "Declaration located", moved: "Declaration moved", range_only: "Location only · symbol unverified",
+  multiple: "Multiple declarations · review required", missing: "File missing", stale: "Stale reference", withheld: "Source withheld",
+};
+
+function basis(p: { source: string; by?: string | null }): string {
+  const source = p.source === "agent" ? "Agent proposal" : p.source === "observed" ? "Observed at runtime" : p.source;
+  return p.by ? `${source} (${p.by})` : source;
 }
 
 function dl(rows: [string, string | null][]): HTMLElement {

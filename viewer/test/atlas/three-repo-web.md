@@ -36,4 +36,3 @@ flowchart LR
 | Part | Kind | Runs on | Why |
 |---|---|---|---|
 | inkwell-web (`svc:inkwell-web`) | frontend | Vercel, iad1 |  |
-

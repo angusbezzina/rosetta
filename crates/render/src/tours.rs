@@ -5,12 +5,7 @@ use rosetta_ir::Graph;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-/// One step of a tour.
-pub struct Step<'a> {
-    pub target: &'a str,
-    pub title: Option<&'a str>,
-    pub text: &'a str,
-}
+pub use rosetta_serve::bundle::StepInfo as Step;
 
 fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -32,21 +27,36 @@ pub fn steps_markdown(steps: &[Step], graph: &Graph) -> String {
     for (i, st) in steps.iter().enumerate() {
         let name = st
             .title
-            .unwrap_or_else(|| names.get(st.target).copied().unwrap_or(st.target));
+            .as_deref()
+            .unwrap_or_else(|| names.get(st.target.as_str()).copied().unwrap_or(&st.target));
+        if st.via.is_some() && st.edge(graph).is_none() {
+            let _ = writeln!(s, "{}. **Unverified connection** (`{}`)", i + 1, st.target);
+            continue;
+        }
+        let mut details = one_line(&st.text);
+        if let Some(c) = &st.condition {
+            details = format!("**{}** · {details}", one_line(c));
+        }
+        if let Some(o) = &st.outcome {
+            let _ = write!(details, " **{}**", one_line(o));
+        }
+        if let Some(g) = &st.gap {
+            let _ = write!(details, " Evidence gap · {}", one_line(g));
+        }
         let _ = writeln!(
             s,
             "{}. **{}** (`{}`): {}",
             i + 1,
             one_line(name),
             st.target,
-            one_line(st.text)
+            details
         );
     }
     s
 }
 
-/// A Mermaid sequence diagram walking the steps: each hop is labelled with
-/// the connection between the two parts when there is one.
+/// Only a sourced, directed relation warrants a message. Suggested order,
+/// including legacy tours and repeated visits, uses notes instead.
 pub fn sequence(steps: &[Step], graph: &Graph) -> String {
     let names: BTreeMap<&str, &str> = graph
         .nodes
@@ -55,8 +65,8 @@ pub fn sequence(steps: &[Step], graph: &Graph) -> String {
         .collect();
     let mut alias: Vec<&str> = Vec::new();
     for st in steps {
-        if !alias.contains(&st.target) {
-            alias.push(st.target);
+        if !alias.contains(&st.target.as_str()) {
+            alias.push(&st.target);
         }
     }
     let p = |id: &str| format!("P{}", alias.iter().position(|a| *a == id).unwrap_or(0) + 1);
@@ -69,41 +79,47 @@ pub fn sequence(steps: &[Step], graph: &Graph) -> String {
             mermaid_text(names.get(id).copied().unwrap_or(id))
         );
     }
-    let edge = |a: &str, b: &str| {
-        let mut kinds: Vec<&str> = graph
-            .edges
-            .iter()
-            .filter(|e| e.from.as_str() == a && e.to.as_str() == b)
-            .map(|e| e.kind.as_str())
-            .collect();
-        kinds.sort();
-        kinds.dedup();
-        (!kinds.is_empty()).then(|| kinds.join(", "))
-    };
     for (i, st) in steps.iter().enumerate() {
-        if i > 0 {
-            let prev = steps[i - 1].target;
-            if prev != st.target {
-                match (edge(prev, st.target), edge(st.target, prev)) {
-                    (Some(k), _) => {
-                        let _ = writeln!(s, "  {}->>{}: {k}", p(prev), p(st.target));
-                    }
-                    (None, Some(k)) => {
-                        let _ = writeln!(s, "  {}-->>{}: {k} (reply)", p(prev), p(st.target));
-                    }
-                    (None, None) => {
-                        let _ = writeln!(s, "  {}-->>{}: then", p(prev), p(st.target));
-                    }
-                }
-            }
+        let target = p(&st.target);
+        let condition = st
+            .condition
+            .as_deref()
+            .map(|c| format!("{} · ", mermaid_text(c)))
+            .unwrap_or_default();
+        if let Some(edge) = st.edge(graph) {
+            let inferred = if edge.is_inferred() {
+                " (inferred)"
+            } else {
+                ""
+            };
+            let _ = writeln!(
+                s,
+                "  {}->>{target}: {condition}{}{inferred}",
+                p(edge.from.as_str()),
+                edge.kind
+            );
+        } else if st.via.is_some() {
+            let _ = writeln!(s, "  Note over {target}: {}. Unverified connection", i + 1);
+            continue;
         }
+        let label = if st.via.is_none() {
+            "Suggested · "
+        } else {
+            ""
+        };
         let _ = writeln!(
             s,
-            "  Note over {}: {}. {}",
-            p(st.target),
+            "  Note over {target}: {}. {label}{}",
             i + 1,
-            mermaid_text(st.title.unwrap_or(st.text))
+            mermaid_text(st.title.as_deref().unwrap_or(&st.text))
         );
+        if let Some(gap) = &st.gap {
+            let _ = writeln!(
+                s,
+                "  Note over {target}: Evidence gap · {}",
+                mermaid_text(gap)
+            );
+        }
     }
     s
 }
@@ -141,28 +157,29 @@ mod tests {
             .push(Edge::new(id("actor:user"), EdgeKind::Calls, id("svc:app")));
         g.edges
             .push(Edge::new(id("ext:stripe"), EdgeKind::Calls, id("svc:app")));
+        let stop = |target: &str, title: Option<&str>, text: &str| Step {
+            target: target.into(),
+            title: title.map(str::to_owned),
+            text: text.into(),
+            via: None,
+            condition: None,
+            outcome: None,
+            gap: None,
+        };
         let steps = [
-            Step {
-                target: "actor:user",
-                title: None,
-                text: "Picks a plan.",
-            },
-            Step {
-                target: "svc:app",
-                title: Some("Checkout"),
-                text: "Starts a session;\\n  then waits.",
-            },
-            Step {
-                target: "ext:stripe",
-                title: None,
-                text: "Takes the card.",
-            },
+            stop("actor:user", None, "Picks a plan."),
+            stop(
+                "svc:app",
+                Some("Checkout"),
+                "Starts a session;\n  then waits.",
+            ),
+            stop("ext:stripe", None, "Takes the card."),
         ];
         let md = markdown("Checkout", Some("How money comes in."), &steps, &g);
         assert!(md.contains("1. **User** (`actor:user`): Picks a plan."));
         assert!(md.contains("2. **Checkout** (`svc:app`)"));
-        assert!(md.contains("P1->>P2: calls"));
-        assert!(md.contains("P2-->>P3: calls (reply)"));
+        assert!(md.contains("Suggested · Checkout"));
+        assert!(!md.contains("->>"), "no implied replies or transfers");
         assert!(md.contains("participant P3 as Stripe"));
         assert_eq!(
             md,

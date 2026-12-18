@@ -60,6 +60,19 @@ make a part grow and push its neighbours around.
 
 ### Districts as an ordered strip treemap (E5.1)
 
+On a fresh software map, two or more frontends with explicit platform
+metadata and fallback domains enable grouping by architectural role.
+Products, on-device work, hosted compute, other compute, records,
+supporting code and distribution get separate districts where present.
+Authored domains, gates and docks keep their usual placement. A layout
+lock retains the grouping choice even if a product disappears. Use
+`atlas layout --fresh` to inspect a new grouping before updating a lock.
+
+The interactive Map routes focused connections around occupied lots
+on a half-lot grid. A grid above 40,000 cells, a projection with physical
+units or an unreachable route uses the ordinary arc. Filtering and
+highlighting reuse the same layout.
+
 Inside a district, parts are ordered by archetype and then by ID. They are
 packed in reading order by first fit into a square-ish block that keeps at
 least **12.5% of its lots vacant**.

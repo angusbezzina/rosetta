@@ -17,9 +17,9 @@ it is a part when it has an entry point:
 | `action` | `action.yml` beside the manifest | entry |
 | `binary` | a Rust or Go binary with no argument parser | service |
 | `app` | a UI framework with a page to serve (`index.html`, Next, Vite, Astro…) | frontend |
-| `desktop` | Electron or Tauri | frontend |
-| `mobile` | Expo or React Native | frontend |
-| `extension` | a browser `manifest.json` | frontend |
+| `desktop` | Electron or a Tauri desktop target | frontend |
+| `mobile` | Expo, React Native or a Tauri mobile target | frontend |
+| `extension` | a browser manifest (version 2 or 3) or a WXT project | frontend |
 | `library` | a library a CI workflow publishes to its registry | package |
 | `pipeline` | a dbt project; a Python unit depending on Airflow, Dagster, Prefect, Luigi or Kedro | worker |
 | `notebooks` | Jupyter notebooks and no other entry point | function |
@@ -31,6 +31,45 @@ the libraries are the product, and each becomes a package.
 
 A UI component library (React as a dependency, but no page to serve) is not
 an app.
+
+## Clients and launch roles
+
+One package can have several targets. The comma-separated `platforms`
+attribute records them on the part. For example, a Tauri app with
+`tauri build` and `tauri ios build` has `platforms = desktop,ios`
+and `ships_as = desktop,mobile`. The nested Rust host is linked through
+`native_host` and its distinct ID survives as an alias. Rosetta reads
+bundle settings, package commands and directly referenced shell scripts
+as text. With no target hints it assumes desktop for Tauri.
+
+A WXT dependency needs a config and an entry point, or one of those
+alongside a `wxt build` or `wxt zip` command. Recognised browser flags
+provide targets. A build with no flag defaults to Chrome. A Rust CLI's
+`Mcp` dispatch arm adds `mcp` to that CLI's targets.
+
+One Rust executable can run several services. Rosetta checks a Dockerfile's
+JSON `ENTRYPOINT` and default `CMD` against the Cargo package name and Rust
+subcommand dispatch. A Pulumi TypeScript container argument can select an
+alternate role by literal or finite string union. The default role keeps
+the package ID. Each inferred worker carries the same `executable`, its
+own `runtime_role` and `scope = proposed`. A matching `src/<role>/mod.rs`
+lets the linker attribute operations in that module to the worker. Shared
+code alone cannot establish which process executed it. Partial and
+multiple matches go to triage. Arbitrary computed arguments may be missed.
+
+## Scope and evidence
+
+The linker uses `scope = release` for a matching non-container release
+channel, `local` for unhosted installable clients and tools, and `unknown`
+for other unhosted products without a stronger signal. Directories such
+as `labs/` and `tests/` suggest `lab` and `test`. A container build alone
+can suggest `build-only`. These last three classifications invite review
+with a [scope question](../triage.md). Accepting it sets `scope = product`.
+Release and deploy configuration cannot show whether a job succeeded.
+
+Run `rosetta extract fixtures/multiplatform/repo` to inspect a sample,
+or `cargo test --locked -p rosetta-extract --test discovery` to check
+evidence, negative cases and identity stability.
 
 ## Release channels
 

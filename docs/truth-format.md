@@ -34,6 +34,8 @@ It records **system-level parts only**:
 | `layer` | string | A layer from `meta.layers`; absent means the default layer. |
 | `host` | string | Where it runs, for example `gcp:cloud-run`, `vercel`, `device`. |
 | `path` | string | Main source directory, if it has one. |
+| `platforms` | string[] | Expected explicit targets of this part, such as `["chrome", "firefox", "safari"]`. |
+| `runtime_role` | string | Expected launch role for this part. Use separate IDs for roles sharing a binary. |
 | `members` | string[] | Grouped resources folded into this part. |
 | `aliases` | string[] | Other names an extractor may reasonably use for it. |
 | `stub` | bool | Referenced here but defined in another repo of the workspace. |
@@ -85,3 +87,38 @@ expected merged graph, which contains no stubs.
 
 Kind spellings with `-` (such as `object-storage`) are accepted as aliases for
 the `_` form.
+
+## Compare extraction and curation
+
+Pin the repository and key independently. Keep the original key when
+adding new expectations. A new revision, grouping or alias can change the
+score even with identical code. Run each version on the same inputs.
+
+```sh
+rosetta eval --repo fixtures/multiplatform/repo --truth fixtures/multiplatform/truth.toml --json
+rosetta eval --repo "$ROOT" --truth "$KEY" --curated "$REVIEWED_IR" --aggregate --json
+```
+
+`--repo` honours the key's ignore list. To replay saved IR, replace
+`--repo "$ROOT"` with `--graph "$RAW_IR"`. Keep ignore rules identical
+when building that file. Repeat with `--all-layers` for delivery and other
+optional layers. The default excludes those layers. Both scores use the
+same expected parts and connections. Record the two edge precision
+denominators separately because a correction can add a claim.
+
+Matching stays within a family and prefers the exact slug, then a key
+alias, then the path. A unique explicit role can resolve a shared path.
+The detailed report lists matches, unmatched IDs, disputes, missing
+nodes, absent endpoints, reversed edges and extras. Each expected target
+and role needs one unambiguous part. Unexpected values count as disputes
+when that field has expectations. An omitted field is unscored.
+
+Edge recall counts distinct expected directed triples. Precision counts
+every scored graph edge, including ones with unknown endpoints. Variant
+membership and ownership are excluded. A reversed edge counts as both
+missing in the expected direction and extra in the observed direction.
+An absent category has no denominator. Report it as unavailable.
+
+Keep detailed reports with the private snapshot. `--aggregate --json`
+emits fixed categories and counts. Inspect any logs separately before
+sharing. See [the fixture checks](evaluation/repository-map.md).

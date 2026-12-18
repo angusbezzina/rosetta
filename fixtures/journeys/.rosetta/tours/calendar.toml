@@ -1,0 +1,62 @@
+id = "calendar"
+title = "Connect a calendar"
+
+[[step]]
+target = "svc:portal"
+title = "Choose a connection"
+text = "The portal supports an OAuth grant or separate CalDAV configuration."
+outcome = "Setup"
+
+[[step]]
+target = "store:account"
+title = "Record authorization"
+text = "The control store holds connection metadata."
+via = { from = "svc:portal", kind = "writes" }
+outcome = "Connected"
+
+[[step]]
+target = "svc:api"
+title = "Request synchronization"
+text = "The portal asks for background work."
+via = { from = "svc:portal", kind = "calls" }
+outcome = "Requested"
+
+[[step]]
+target = "svc:worker"
+title = "Wake the sync worker"
+text = "The authority schedules a worker independently of setup."
+via = { from = "svc:api", kind = "publishes" }
+outcome = "Scheduled"
+
+[[step]]
+target = "store:account"
+title = "Recheck the grant"
+text = "A revoked grant stops this branch."
+via = { from = "svc:worker", kind = "reads" }
+condition = "Revoked"
+outcome = "Stopped"
+
+[[step]]
+target = "ext:calendar"
+title = "Fetch calendar changes"
+text = "The worker contacts the provider. An outage leaves previous meetings stale."
+via = { from = "svc:worker", kind = "calls" }
+condition = "Authorized"
+outcome = "Read attempted"
+
+[[step]]
+target = "ext:calendar"
+title = "Keep the previous projection"
+text = "If a read fails, the last successful projection ages until a later sync succeeds."
+via = { from = "svc:worker", kind = "calls" }
+condition = "Provider unavailable"
+outcome = "Stale projection"
+
+[[step]]
+target = "store:records"
+title = "Refresh meeting records"
+text = "Only a successful fetch can refresh the projection."
+via = { from = "svc:worker", kind = "writes" }
+condition = "Provider available"
+outcome = "Updated"
+gap = "Other devices need their own sync and display evidence."

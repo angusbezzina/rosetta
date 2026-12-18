@@ -19,6 +19,9 @@ export interface State {
   theme: Theme;
   /** Layers switched away from their default. */
   layers: Record<string, boolean>;
+  /** Any supported target may match. Empty means all platforms. */
+  platforms: string[];
+  capability: string | null;
   /** Stage shown (`prod`, `staging`…); null for the default (production), `all` for every stage. */
   env: string | null;
   /** The named pose a body is drawn in (a variant ID); null for the file as written. */
@@ -36,6 +39,8 @@ export const DEFAULTS: State = {
   blast: "both",
   theme: "auto",
   layers: {},
+  platforms: [],
+  capability: null,
   env: null,
   pose: null,
   tour: null,
@@ -70,6 +75,8 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
     blast: oneOf(p.get("blast"), BLASTS, base.blast),
     theme: oneOf(p.get("theme"), THEMES, base.theme),
     layers,
+    platforms: [...new Set((p.get("platforms") ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean))].sort(),
+    capability: p.get("capability") || null,
     env: p.get("env") ?? null,
     pose: p.get("pose") ?? null,
     tour: p.get("tour") ?? null,
@@ -78,9 +85,9 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
 }
 
 /** The hash for a state; defaults are left out to keep links short. */
-export function toHash(s: State, base: State = DEFAULTS): string {
+export function toHash(s: State, base: State = DEFAULTS, includeView = false): string {
   const p = new URLSearchParams();
-  if (s.view !== base.view) p.set("view", s.view);
+  if (includeView || s.view !== base.view) p.set("view", s.view);
   if (s.sel) p.set("sel", s.sel);
   if (s.q) p.set("q", s.q);
   if (s.proj !== base.proj) p.set("proj", s.proj);
@@ -91,6 +98,8 @@ export function toHash(s: State, base: State = DEFAULTS): string {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => (v ? k : `-${k}`));
   if (layers.length) p.set("layers", layers.join(","));
+  if (s.platforms.length) p.set("platforms", [...s.platforms].sort().join(","));
+  if (s.capability) p.set("capability", s.capability);
   if (s.env) p.set("env", s.env);
   if (s.pose) p.set("pose", s.pose);
   if (s.tour) {

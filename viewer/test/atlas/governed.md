@@ -43,4 +43,3 @@ flowchart LR
 |---|---|---|---|
 | db (`store:db`) | datastore | docker compose |  |
 | shop-api (`svc:shop-api`) | service | Fly.io, iad |  |
-

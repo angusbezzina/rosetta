@@ -19,8 +19,9 @@
 //! Also:
 //! - `calls` with technology `function`: `functions.invoke("name")`.
 //! - `calls` with technology `supabase-auth`: `supabase.auth.*`.
-//! - `calls` with technology `http`: an HTTP client in a file that reads an
-//!   env var such as `API_URL` or `NEXT_PUBLIC_API_URL` (`via` is the var).
+//! - HTTP requests that use an endpoint variable directly or through a
+//!   local name, and WebSocket constructors with a direct URL variable.
+//!   The variable name becomes `via`.
 //! - `receives` with a vendor as technology: webhook signature checks
 //!   (`stripe.webhooks.constructEvent`, Twilio's `RequestValidator`), so
 //!   the linker can draw the vendor calling in rather than being called.
@@ -29,6 +30,23 @@
 //!
 //! Test, mock and fixture files, dead code (see the manifest scanner) and
 //! `scripts/`, `seeds/` and `migrations/` directories are skipped.
+//!
+//! Loopback HTTP clients and listeners are paired by literal port. Local
+//! gRPC clients and registered Rust services are paired by service name.
+//! A Tauri invocation with a matching native command marks an in-process
+//! adapter. The linker retains both locations and asks for review when
+//! the handler is missing or ambiguous. Dynamic endpoints may be missed.
+//!
+//! An explicit SQLite open and SQL in the same file identify device state
+//! per owner. References to a recognised full-text table address a separate
+//! derived index. SQL mentioning a pending or outbox table can label the
+//! operation. A Cloud Tasks create call can support `publishes` to a queue.
+//! These matches cannot verify commit, delivery, consumption or display.
+//!
+//! A request to a recognised provider host has `basis = request`. A signature
+//! check has `basis = webhook` and points from provider to handler. A Deno
+//! import alone has `basis = import`. The provider's category supplies
+//! `purpose` where available. Literal request paths and queries are discarded.
 
 use crate::extractors::env::CODE_READ;
 use crate::extractors::manifests::UnitSources;
@@ -40,6 +58,8 @@ use rosetta_ir::{EdgeKind, Id, Kind, Source};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
+mod transport;
+
 pub struct Access;
 
 const SKIP_SEGMENTS: &[&str] = &["scripts", "seeds", "seed", "migrations"];
@@ -48,6 +68,16 @@ fn re(s: &str) -> Regex {
     Regex::new(s).expect("valid regex")
 }
 
+static SQLITE_OPEN: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r"\b(?:sqlite3\.connect|rusqlite::Connection::open|Sqlite(?:Connection|Pool)::connect|DatabaseSync)\(",
+    )
+});
+static SQLITE_FTS: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r"(?i)\bcreate\s+virtual\s+table\s+(?:if\s+not\s+exists\s+)?([a-z_]\w*)\s+using\s+fts[345]\b",
+    )
+});
 static SQL_READ: LazyLock<Regex> = LazyLock::new(|| {
     re(r#"(?is)["'`]\s*(?:with\s+\w+\s+as\s*\(\s*)?select\s[^"'`;]{0,400}?\bfrom\s+[a-z_"]"#)
 });
@@ -265,13 +295,21 @@ struct Hit {
     via: Option<String>,
 }
 
+fn prefix(s: &str, bytes: usize) -> &str {
+    let mut end = s.len().min(bytes);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
 fn arg_var(src: &str, from: usize) -> Option<String> {
-    let window = &src[from..(from + 300).min(src.len())];
+    let window = prefix(&src[from..], 300);
     let end = window
         .find(['\n', ')'])
         .map(|e| e.max(1))
         .unwrap_or(window.len());
-    let window = &window[..window.len().min(end + 120)];
+    let window = prefix(window, end + 120);
     TARGET_ARG.captures(window).and_then(|c| {
         c.iter()
             .skip(1)
@@ -283,8 +321,37 @@ fn arg_var(src: &str, from: usize) -> Option<String> {
 
 fn subject_after(src: &str, end: usize) -> Option<String> {
     SUBJECT_ARG
-        .captures(&src[end..(end + 120).min(src.len())])
+        .captures(prefix(&src[end..], 120))
         .map(|c| c[1].to_string())
+}
+
+/// A URL read has to feed a request, directly or as a named base.
+/// A form, socket and request can live side by side in one module.
+fn http_argument(src: &str, offset: usize) -> bool {
+    let before = src[..offset].rsplit([';', '\n']).next().unwrap_or_default();
+    if before.trim_start().starts_with(['#', '*']) || before.contains("//") {
+        return false;
+    }
+    if HTTP_CLIENT.is_match(before) {
+        return true;
+    }
+    let Some((lhs, _)) = before.rsplit_once('=') else {
+        return false;
+    };
+    let Some(name) = lhs.split_whitespace().next_back() else {
+        return false;
+    };
+    if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return false;
+    }
+    HTTP_CLIENT.find_iter(src).any(|call| {
+        let args = src[call.end()..]
+            .split([';', ',', ')'])
+            .next()
+            .unwrap_or_default();
+        args.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .any(|s| s == name)
+    })
 }
 
 /// Scan one file. `redis` holds the unit's Redis client names.
@@ -302,11 +369,49 @@ fn scan(src: &str, redis: &[String]) -> Vec<(Hit, usize)> {
     };
     let lower = src.to_ascii_lowercase();
 
-    for m in SQL_READ.find_iter(src) {
-        hit("reads", "sql", None, m.start());
+    // Bind SQL to a device only with executable open evidence. Do not
+    // attribute its reads/writes to a remote SQL store on uniqueness alone.
+    let sqlite =
+        SQLITE_OPEN.is_match(src) && !lower.contains("postgres") && !lower.contains("pgpool");
+    let index = sqlite.then(|| SQLITE_FTS.captures(src)).flatten();
+    for (pattern, verb) in [(&SQL_READ, "reads"), (&SQL_WRITE, "writes")] {
+        for m in pattern.find_iter(src) {
+            let statement = src[m.start()..]
+                .trim_start_matches(['"', '\'', '`'])
+                .split(['"', '\'', '`', ';'])
+                .next()
+                .unwrap_or_default();
+            let tech = if !sqlite {
+                "sql"
+            } else if index.as_ref().is_some_and(|c| {
+                statement
+                    .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                    .any(|word| word.eq_ignore_ascii_case(&c[1]))
+            }) {
+                "sqlite-index"
+            } else {
+                "sqlite"
+            };
+            let via = statement
+                .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .find_map(|word| {
+                    if word.eq_ignore_ascii_case("outbox") || word.ends_with("_outbox") {
+                        Some("outbox".to_owned())
+                    } else if word.starts_with("pending_") {
+                        Some("pending".to_owned())
+                    } else {
+                        None
+                    }
+                });
+            hit(verb, tech, via, m.start());
+        }
     }
-    for m in SQL_WRITE.find_iter(src) {
-        hit("writes", "sql", None, m.start());
+    if lower.contains("cloudtasks") || lower.contains("cloud_tasks") {
+        static TASK: LazyLock<Regex> =
+            LazyLock::new(|| re(r"\.(?:createTask|create_task|CreateTask)\("));
+        for m in TASK.find_iter(src) {
+            hit("publishes", "cloud-tasks", None, m.start());
+        }
     }
     for c in PRISMA.captures_iter(src) {
         let op = &c[1];
@@ -321,7 +426,11 @@ fn scan(src: &str, redis: &[String]) -> Vec<(Hit, usize)> {
     if lower.contains("supabase") {
         for c in SB_TABLE.captures_iter(src) {
             let start = c.get(0).expect("match").start();
-            let before = &src[start.saturating_sub(40)..start];
+            let mut begin = start.saturating_sub(40);
+            while !src.is_char_boundary(begin) {
+                begin += 1;
+            }
+            let before = &src[begin..start];
             if before.contains("storage") {
                 continue;
             }
@@ -435,6 +544,7 @@ fn scan(src: &str, redis: &[String]) -> Vec<(Hit, usize)> {
             if URL_VAR.is_match(var)
                 && !NOT_A_CALLEE.iter().any(|n| var.contains(n))
                 && reg.for_env(var).is_none()
+                && http_argument(src, m.start())
             {
                 hit("calls", "http", Some(var.to_string()), m.start());
             }
@@ -508,6 +618,9 @@ impl Extractor for Access {
             redis.dedup();
 
             for (rel, src) in &live {
+                if let Some(id) = part {
+                    transport::scan(&mut f, id, rel, src);
+                }
                 let mut seen: BTreeMap<Hit, usize> = BTreeMap::new();
                 for (h, pos) in scan(src, &redis) {
                     seen.entry(h).or_insert(pos);
@@ -536,7 +649,9 @@ impl Extractor for Access {
                     f.node(ext.clone(), kind, &s.name, Source::Inferred, &at)
                         .attrs
                         .insert("category".into(), s.category.clone());
-                    f.edge(&unit.id, EdgeKind::Calls, &ext, Source::Inferred, &at);
+                    let edge = f.edge(&unit.id, EdgeKind::Calls, &ext, Source::Inferred, &at);
+                    edge.attrs.insert("basis".into(), "import");
+                    edge.attrs.insert("purpose".into(), s.category.clone());
                 }
             }
         }

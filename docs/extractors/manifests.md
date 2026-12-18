@@ -21,4 +21,8 @@ imports of the package:
 Unknown packages whose names look like vendor SDKs (`*-sdk`, `*-client`)
 are `first_seen` warnings; other unknown packages are ordinary libraries.
 
+Vendor edges record the category in `purpose` and carry `basis = import`
+or `basis = dependency`. Either can help locate integration code. A
+request or callback needs separate source evidence.
+
 Source: [`crates/extract/src/extractors/manifests.rs`](../../crates/extract/src/extractors/manifests.rs)

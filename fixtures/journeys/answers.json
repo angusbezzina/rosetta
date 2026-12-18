@@ -1,0 +1,76 @@
+{
+  "revision": "0c70cef8661a53bc42ca0bda2d014402ae5405dc2ba4dc94da9e2db29f9d0560",
+  "paths": {
+    "desktop": [
+      ["svc:desktop", "", "Draft", "spec.md:7"],
+      ["svc:desktop calls svc:daemon", "", "Queued locally", "spec.md:39"],
+      ["svc:daemon writes store:desk", "Offline", "Pending", "spec.md:41"],
+      ["svc:daemon calls svc:api", "Online or retrying", "Awaiting decision", "spec.md:42"],
+      ["svc:api calls svc:daemon", "Policy refuses", "Refused", "spec.md:43"],
+      ["svc:api writes store:records", "Policy allows", "Committed", "spec.md:47"],
+      ["svc:api publishes store:outbox", "On commit", "Publication pending", "spec.md:49"],
+      ["svc:api publishes svc:relay", "Fast path", "Attempted", "spec.md:50"],
+      ["svc:api calls svc:daemon", "Commit succeeds", "Acknowledged", "spec.md:43"],
+      ["svc:worker", "Publication still pending", "Retry scheduled", "spec.md:18"],
+      ["svc:worker consumes store:outbox", "Retry due", "Claimed", "spec.md:51"],
+      ["svc:worker publishes svc:relay", "Fast path failed", "Retried", "spec.md:52"],
+      ["svc:relay publishes svc:phone", "Receiver subscribed and connected", "Delivery attempted", "spec.md:53", "No display receipt or proof of a human read."]
+    ],
+    "phone": [
+      ["svc:phone", "", "Draft", "spec.md:8"],
+      ["svc:phone calls svc:mobile", "", "Queued locally", "spec.md:40"],
+      ["svc:mobile writes store:phone", "Offline", "Pending", "spec.md:44"],
+      ["svc:mobile calls svc:api", "Online or retrying", "Awaiting decision", "spec.md:45"],
+      ["svc:api calls svc:mobile", "Policy refuses", "Refused", "spec.md:46"],
+      ["svc:api writes store:records", "Policy allows", "Committed", "spec.md:47"],
+      ["svc:api publishes store:outbox", "On commit", "Publication pending", "spec.md:49"],
+      ["svc:api publishes svc:relay", "Fast path", "Attempted", "spec.md:50"],
+      ["svc:api calls svc:mobile", "Commit succeeds", "Acknowledged", "spec.md:46"],
+      ["svc:worker", "Publication still pending", "Retry scheduled", "spec.md:18"],
+      ["svc:worker consumes store:outbox", "Retry due", "Claimed", "spec.md:51"],
+      ["svc:worker publishes svc:relay", "Fast path failed", "Retried", "spec.md:52"],
+      ["svc:relay publishes svc:phone", "Receiver subscribed and connected", "Delivery attempted", "spec.md:53", "No display receipt or proof of a human read."]
+    ],
+    "clip": [
+      ["svc:clip", "", "Local selection", "spec.md:9"],
+      ["svc:clip", "No pairing or daemon offline", "Blocked", "spec.md:9"],
+      ["svc:clip calls svc:daemon", "Paired and running", "Validated", "spec.md:54"],
+      ["svc:daemon writes store:notes", "", "Saved", "spec.md:55"],
+      ["svc:daemon calls svc:indexer", "", "Index pending", "spec.md:56"],
+      ["svc:indexer writes store:index", "Index job succeeds", "Indexed", "spec.md:58"]
+    ],
+    "search": [
+      ["svc:cli", "", "Query", "spec.md:10"],
+      ["svc:cli calls svc:daemon", "", "Scoped", "spec.md:59"],
+      ["svc:daemon calls svc:indexer", "", "Searching", "spec.md:56"],
+      ["svc:indexer reads store:index", "Not yet indexed", "No match", "spec.md:60"],
+      ["svc:indexer", "Outside scope", "Excluded", "spec.md:16"],
+      ["svc:indexer reads store:notes", "Indexed and authorized", "Cited", "spec.md:57"]
+    ],
+    "guest": [
+      ["svc:guest", "", "Invitation opened", "spec.md:11"],
+      ["svc:guest calls svc:portal", "Invitation expired", "Denied", "spec.md:61"],
+      ["svc:guest calls svc:portal", "Valid invitation", "Scoped", "spec.md:61"],
+      ["svc:guest calls svc:api", "Wrong channel", "Denied", "spec.md:62"],
+      ["svc:guest calls svc:api", "Correct channel", "Read access", "spec.md:62"],
+      ["svc:guest calls svc:relay", "Authorized", "Subscribed", "spec.md:63"],
+      ["svc:guest", "", "", "spec.md:11", "Sending has no verified implementation."]
+    ],
+    "push": [
+      ["svc:delivery", "", "Candidate", "spec.md:20"],
+      ["svc:delivery reads store:account", "Opted out or revoked", "Skipped", "spec.md:64"],
+      ["svc:delivery calls ext:push", "Eligible and provider accepts", "Accepted by provider", "spec.md:65", "Receipt and display require separate evidence."],
+      ["svc:phone", "If tapped", "", "spec.md:8", "No evidence of opening or reading."]
+    ],
+    "calendar": [
+      ["svc:portal", "", "Setup", "spec.md:12"],
+      ["svc:portal writes store:account", "", "Connected", "spec.md:66"],
+      ["svc:portal calls svc:api", "", "Requested", "spec.md:67"],
+      ["svc:api publishes svc:worker", "", "Scheduled", "spec.md:68"],
+      ["svc:worker reads store:account", "Revoked", "Stopped", "spec.md:69"],
+      ["svc:worker calls ext:calendar", "Authorized", "Read attempted", "spec.md:70"],
+      ["svc:worker calls ext:calendar", "Provider unavailable", "Stale projection", "spec.md:70"],
+      ["svc:worker writes store:records", "Provider available", "Updated", "spec.md:71", "Other devices need their own sync and display evidence."]
+    ]
+  }
+}

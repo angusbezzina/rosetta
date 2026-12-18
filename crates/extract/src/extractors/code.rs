@@ -20,6 +20,8 @@
 //!   - Go `net/http` (`HandleFunc("/x"`, Go 1.22 `"GET /x"` patterns), chi,
 //!     gin, echo and fiber.
 //!   - gRPC service registrations (Go, Python, Node).
+//!   - Electron `create*Window` functions in a file constructing a
+//!     `BrowserWindow`. These are entry points of one app.
 //!   - Queue consumers: NATS subscriptions, SQS receive loops, Celery tasks.
 //!   - Code-level schedulers: NestJS `@Cron`, `node-cron`, robfig `cron`,
 //!     Python `schedule.every`, APScheduler. (Platform crons such as
@@ -620,6 +622,21 @@ impl Extractor for Code {
                 "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs" => {
                     let mut e = next_entries(in_unit, src);
                     e.extend(js_entries(src));
+                    if src.contains("new BrowserWindow(") && src.contains("electron") {
+                        static WINDOW: LazyLock<Regex> = LazyLock::new(|| {
+                            re(
+                                r"(?m)^\s*(?:export\s+)?(?:async\s+)?function\s+(create\w*Window)\s*\(",
+                            )
+                        });
+                        for c in WINDOW.captures_iter(src) {
+                            let m = c.get(1).unwrap();
+                            e.push(Entry {
+                                name: m.as_str().into(),
+                                detail: "Electron window",
+                                line: line_at(src, m.start()),
+                            });
+                        }
+                    }
                     e
                 }
                 _ => Vec::new(),

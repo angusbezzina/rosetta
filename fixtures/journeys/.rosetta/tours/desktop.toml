@@ -1,0 +1,103 @@
+id = "desktop"
+title = "Send from desktop"
+
+[[step]]
+target = "svc:desktop"
+title = "Write a message"
+text = "The desktop window opens the shared conversation editor."
+outcome = "Draft"
+
+[[step]]
+target = "svc:daemon"
+title = "Hand off to device sync"
+text = "Electron contacts the local daemon over a socket."
+via = { from = "svc:desktop", kind = "calls" }
+outcome = "Queued locally"
+
+[[step]]
+target = "store:desk"
+title = "Keep the pending edit"
+text = "The local queue can retry when connectivity returns."
+via = { from = "svc:daemon", kind = "writes" }
+condition = "Offline"
+outcome = "Pending"
+
+[[step]]
+target = "svc:api"
+title = "Submit the operation"
+text = "The group authority checks permission on each attempt."
+via = { from = "svc:daemon", kind = "calls" }
+condition = "Online or retrying"
+outcome = "Awaiting decision"
+
+[[step]]
+target = "svc:daemon"
+title = "Handle a refusal"
+text = "The device can show the reason. No shared write follows this branch."
+via = { from = "svc:api", kind = "calls" }
+condition = "Policy refuses"
+outcome = "Refused"
+
+[[step]]
+target = "store:records"
+title = "Commit the message"
+text = "The transaction writes message metadata. Attachment bytes have separate storage."
+via = { from = "svc:api", kind = "writes" }
+condition = "Policy allows"
+outcome = "Committed"
+
+[[step]]
+target = "store:outbox"
+title = "Retain a durable event"
+text = "The same transaction enqueues an event with a stable ID."
+via = { from = "svc:api", kind = "publishes" }
+condition = "On commit"
+outcome = "Publication pending"
+
+[[step]]
+target = "svc:relay"
+title = "Try immediate publication"
+text = "The API attempts to publish after commit."
+via = { from = "svc:api", kind = "publishes" }
+condition = "Fast path"
+outcome = "Attempted"
+
+[[step]]
+target = "svc:daemon"
+title = "Return the commit result"
+text = "The sender can reconcile the edit even if the receiver is offline."
+via = { from = "svc:api", kind = "calls" }
+condition = "Commit succeeds"
+outcome = "Acknowledged"
+
+[[step]]
+target = "svc:worker"
+title = "Inspect the retry worker"
+text = "The worker polls for pending events."
+condition = "Publication still pending"
+outcome = "Retry scheduled"
+
+[[step]]
+target = "store:outbox"
+title = "Claim the event"
+text = "The worker consumes the original event ID."
+via = { from = "svc:worker", kind = "consumes" }
+condition = "Retry due"
+outcome = "Claimed"
+
+[[step]]
+target = "svc:relay"
+title = "Publish again"
+text = "Fast publication failure is one reason to retry the same event. The worker checks every pending event."
+via = { from = "svc:worker", kind = "publishes" }
+condition = "Fast path failed"
+outcome = "Retried"
+
+[[step]]
+target = "svc:phone"
+title = "Check the receiving device"
+text = "A socket attempt can miss an offline receiver. A client display receipt would establish visibility."
+via = { from = "svc:relay", kind = "publishes" }
+condition = "Receiver subscribed and connected"
+outcome = "Delivery attempted"
+gap = "No display receipt or proof of a human read."

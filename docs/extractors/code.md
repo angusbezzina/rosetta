@@ -22,6 +22,8 @@ records to the part the unit's ID names.
   - Go `net/http` (`HandleFunc("/x"`, Go 1.22 `"GET /x"` patterns), chi,
     gin, echo and fiber.
   - gRPC service registrations (Go, Python, Node).
+  - Electron `create*Window` functions in a file constructing a
+    `BrowserWindow`. These are entry points of one app.
   - Queue consumers: NATS subscriptions, SQS receive loops, Celery tasks.
   - Code-level schedulers: NestJS `@Cron`, `node-cron`, robfig `cron`,
     Python `schedule.every`, APScheduler. (Platform crons such as

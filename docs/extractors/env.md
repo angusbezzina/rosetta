@@ -22,4 +22,7 @@ Kubernetes `env:` names are recorded by the Kubernetes extractor, which
 knows the workload. Records never hold a value; the regexes capture
 names only.
 
+The inferred vendor edge has `basis = configuration` and the registry
+category as `purpose`. An optional setting can exist with no request.
+
 Source: [`crates/extract/src/extractors/env.rs`](../../crates/extract/src/extractors/env.rs)

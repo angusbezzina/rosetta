@@ -1,7 +1,6 @@
 // Layers (E9.1, E9.2): switchable information on the same structure. A
-// layer never moves a box; it only paints through one visual channel, and
-// each channel has one owner at a time, so two layers never fight over the
-// same ink. Every layer has a legend and an Outline column, and the same
+// layer never moves a box; it combines descriptions and keeps
+// exclusive channels such as tint with a single owner. Every layer has a legend and an Outline column, and the same
 // layers paint the Map and the World.
 //
 // Graph layers are different: parts the extractors put on a layer (such
@@ -9,10 +8,11 @@
 // reserved, so hiding them moves nothing either.
 import type { Edge } from "./generated/bundle";
 import type { Model } from "./model";
-import type { State } from "./state";
+import { stageOf, type State } from "./state";
+import { basis, describeEdge, facts, hasEvidence, isMovement, platformName, type Part } from "./repository";
 
 /** The visual channels a layer can own. */
-export type Channel = "tint" | "badge" | "outline" | "label" | "lines";
+export type Channel = "tint" | "badge" | "outline" | "label" | "lines" | "detail";
 
 /** What a layer paints on one part. */
 export interface Mark {
@@ -36,9 +36,9 @@ export interface InfoLayer {
   channel: Channel;
   legend(m: Model): LegendEntry[];
   /** The part's mark, or null when the layer says nothing about it. */
-  mark(m: Model, id: string): Mark | null;
+  mark(m: Model, id: string, st?: State): Mark | null;
   /** The part's value as text, for the Outline column. */
-  text(m: Model, id: string): string;
+  text(m: Model, id: string, st?: State): string;
   /** Extra lines to draw, for the `lines` channel. */
   lines?(m: Model): Edge[];
 }
@@ -53,11 +53,11 @@ export function categoryColour(value: string, values: string[]): string {
 }
 
 function providers(m: Model): string[] {
-  return [...new Set(m.environments.map((e) => e.provider ?? e.id))].sort();
+  return [...new Set(m.environments.filter((e) => e.axis === "stage").map((e) => e.provider ?? e.id))].sort();
 }
 
 function providerOf(m: Model, id: string): string | null {
-  return m.hosts(id).map((e) => e.provider ?? e.id)[0] ?? null;
+  return m.hosts(id).filter((e) => e.axis === "stage").map((e) => e.provider ?? e.id)[0] ?? null;
 }
 
 function ownersOf(m: Model, id: string): string[] {
@@ -85,7 +85,116 @@ const COVERAGE: Record<Coverage, { symbol: string; text: string }> = {
   none: { symbol: "∅", text: "no reason recorded" },
 };
 
+// Several facts can be read together. Cards carry short labels, while the
+// Outline, accessible name and details panel keep the complete descriptions.
+type Fact = (m: Model, p: Part, st?: State) => string;
+
+function detail(id: string, label: string, description: string, fact: Fact): InfoLayer {
+  const text = (m: Model, key: string, st?: State) => {
+    const p = m.repository.parts.get(key);
+    return p && m.repository.software ? fact(m, p, st) : "";
+  };
+  return {
+    id, label, channel: "detail", text,
+    legend: () => [{ text: description }],
+    mark(m, key, st) {
+      const value = text(m, key, st);
+      return value ? { label: value.split(" · ")[0], title: `${label}: ${value}` } : null;
+    },
+  };
+}
+
+function linked(m: Model, id: string): Edge[] {
+  return [...(m.out.get(id) ?? []), ...(m.in.get(id) ?? [])];
+}
+
+function movements(m: Model, id: string): Edge[] {
+  return linked(m, id).filter((e) => isMovement(m, e));
+}
+
+export function platformText(p: Part): string {
+  const n = p.node;
+  const targets = p.platforms.map(platformName).join(", ");
+  const factsHere = ["surface", "host", "adapter", "shared"].flatMap((k) => facts(n, k).map((v) => `${v} (${k})`));
+  return [targets || (p.group === "Products & entry points" ? "Target unknown" : ""), ...factsHere].filter(Boolean).join(" · ");
+}
+
+export function capabilityText(m: Model, p: Part): string {
+  const n = p.node;
+  const explicit = facts(n, "capability");
+  const state = facts(n, "availability")[0];
+  const status = state === "available" && !hasEvidence(n, m) ? "unknown · evidence missing" : state;
+  const claims = explicit.map((name) => [name, status ?? "unknown", ...facts(n, "reason")].join(" · "));
+  for (const tour of p.starts) {
+    const partial = m.repository.routes.get(tour.id)?.partial;
+    claims.push(`${tour.title} · ${partial ? "partial tour" : "guided tour"}`);
+  }
+  if (!claims.length && p.group === "Products & entry points") {
+    claims.push([status ?? "No capability recorded", ...facts(n, "reason")].join(" · "));
+  }
+  return claims.join(" / ");
+}
+
+function providersFor(m: Model, p: Part, st?: State): string {
+  const stage = st && stageOf(m, st);
+  const lines = (m.out.get(p.node.id) ?? []).flatMap((edge) => {
+    const host = m.envs.get(edge.to);
+    if (!host || host.axis !== "stage" || edge.kind !== "runs_on") return [];
+    if (stage && stage !== host.stage) return [];
+    return [[host.provider ?? host.name, host.stage, host.region,
+      ...facts(p.node, "scope"), ...facts(edge, "condition", "status"), basis(m, edge)].filter(Boolean).join(" · ")];
+  });
+  if (!lines.length && p.group === "Compute") return stage ? `Unresolved in ${stage}` : "Hosting unresolved";
+  return lines.sort().join(" / ");
+}
+
+function distribution(m: Model, p: Part): string {
+  const n = p.node;
+  const edges = linked(m, n.id).filter((e) => e.kind === "ships_to" || e.kind === "deploys_to" || e.layer === "delivery");
+  return [
+    ...(n.layer === "delivery" ? ["Delivery tooling"] : []),
+    ...facts(n, "build", "packaging", "generated_client"),
+    ...edges.map((e) => describeEdge(m, e)),
+  ].join(" · ");
+}
+
+const QUESTIONS: readonly InfoLayer[] = [
+  detail("platforms", "Platforms", "Declared targets and hosts. An unknown target has no platform declaration.", (_, p) => platformText(p)),
+  detail("capabilities", "Capabilities", "Entry points with recorded actions or tours. A partial tour has gaps.", capabilityText),
+  {
+    id: "flow",
+    label: "Data flow",
+    channel: "lines",
+    legend: () => [
+      { symbol: "→", text: "Caller to target, including readers to stores. Dots mean inferred." },
+      { symbol: "⇢", text: "Dashes show publish and consume. Missing evidence leaves a gap." },
+    ],
+    mark: () => null,
+    lines: (m) => [...m.repository.relations.values()].filter((e) => isMovement(m, e)),
+    text: (m, id) => movements(m, id).map((e) => describeEdge(m, e)).sort().join(" / "),
+  },
+  detail("compute", "Compute", "Service roles, worker processes and their implementation.", (_, p) => {
+    if (p.group !== "Compute" && !p.roles.length) return "";
+    return [p.roles.join(", ") || p.node.kind, ...facts(p.node, "runtime", "executable", "technologies", "scope")].join(" · ");
+  }),
+  detail("records", "Records & storage", "Storage roles, backing and evidenced access. A write alone does not establish a commit.", (m, p) => {
+    if (p.group !== "Records & storage") return "";
+    const n = p.node;
+    const access = movements(m, n.id).map((e) => describeEdge(m, e)).sort();
+    return [facts(n, "storage")[0] ?? n.kind.replace(/_/g, " "), ...facts(n, "backing", "purpose", "persistence"), ...access].join(" · ");
+  }),
+  detail("integrations", "Integrated services", "Provider purpose and direction. A dependency or configuration alone cannot prove use.", (m, p) => {
+    if (p.group !== "Integrated services") return "";
+    const n = p.node;
+    const use = movements(m, n.id).map((e) => describeEdge(m, e)).sort();
+    return [facts(n, "purpose", "category")[0] ?? "Purpose unknown", basis(m, n), ...(use.length ? use : ["No supported calls"])].join(" · ");
+  }),
+  detail("infrastructure", "Infrastructure", "Hosting declarations for the selected environment. Activity needs observation.", providersFor),
+  detail("deployment", "Deployment", "Build and release channels. Delivery parts follow this layer unless separately overridden.", distribution),
+];
+
 export const INFO_LAYERS: readonly InfoLayer[] = [
+  ...QUESTIONS,
   {
     id: "hosting",
     label: "Hosting",
@@ -93,9 +202,9 @@ export const INFO_LAYERS: readonly InfoLayer[] = [
     legend: (m) => [...providers(m).map((p) => ({ colour: categoryColour(p, providers(m)), text: p })), { text: "Untinted: no hosting found" }],
     mark: (m, id) => {
       const p = providerOf(m, id);
-      return p ? { tint: categoryColour(p, providers(m)), title: `runs on or released through ${p}` } : null;
+      return p ? { tint: categoryColour(p, providers(m)), title: `hosting on ${p}` } : null;
     },
-    text: (m, id) => m.hosts(id).map((e) => [e.provider, e.stage, e.region].filter(Boolean).join(" ")).join(", "),
+    text: (m, id) => m.hosts(id).filter((e) => e.axis === "stage").map((e) => [e.provider, e.stage, e.region].filter(Boolean).join(" ")).join(", "),
   },
   {
     id: "owners",
@@ -159,19 +268,6 @@ export const INFO_LAYERS: readonly InfoLayer[] = [
         .map((t) => t.term)
         .join(", "),
   },
-  {
-    id: "flow",
-    label: "Data flow",
-    channel: "lines",
-    legend: () => [{ symbol: "→", text: "reads, writes, publishes and consumes between parts" }],
-    mark: () => null,
-    lines: (m) => m.bundle.graph.edges.filter((e) => ["reads", "writes", "publishes", "consumes"].includes(e.kind)),
-    text: (m, id) => {
-      const out = (m.out.get(id) ?? []).filter((e) => ["writes", "publishes"].includes(e.kind)).length;
-      const inn = (m.out.get(id) ?? []).filter((e) => ["reads", "consumes"].includes(e.kind)).length;
-      return out || inn ? `${inn} in, ${out} out` : "";
-    },
-  },
 ];
 
 export function infoLayer(id: string): InfoLayer | undefined {
@@ -183,7 +279,7 @@ export function activeLayers(st: State): InfoLayer[] {
   const seen = new Set<Channel>();
   const out: InfoLayer[] = [];
   for (const l of INFO_LAYERS) {
-    if (!st.layers[l.id] || seen.has(l.channel)) continue;
+    if (!st.layers[l.id] || (l.channel !== "detail" && seen.has(l.channel))) continue;
     seen.add(l.channel);
     out.push(l);
   }
@@ -194,7 +290,7 @@ export function activeLayers(st: State): InfoLayer[] {
 export function toggle(st: State, id: string, on: boolean): Record<string, boolean> {
   const next = { ...st.layers };
   const l = infoLayer(id);
-  if (on && l) {
+  if (on && l && l.channel !== "detail") {
     for (const o of INFO_LAYERS) if (o.channel === l.channel && o.id !== id) delete next[o.id];
   }
   if (on) next[id] = true;
@@ -210,22 +306,77 @@ export function graphLayers(m: Model): string[] {
 
 /** Whether a graph layer is shown: the view's choice, else the overlay's default (off). */
 export function layerOn(m: Model, st: State, layer: string): boolean {
-  return st.layers[layer] ?? m.bundle.view.layers[layer] ?? false;
+  return st.layers[layer] ?? (layer === "delivery" && st.layers.deployment ? true : m.bundle.view.layers[layer] ?? false);
 }
 
-/** Whether a part is shown, given its graph layer. */
+/** Nested parts inherit visibility. Shared services without a target
+ * remain in context when comparing product platforms. */
+export function hiddenReason(m: Model, st: State, id: string): string | null {
+  for (let depth = 0; depth < 40; depth++) {
+    const part = m.repository.parts.get(id);
+    if (!part) return "Missing from this revision";
+    if (m.hidden.has(id)) return "Hidden by the repository settings";
+    const n = part.node;
+    if (n.layer && !layerOn(m, st, n.layer)) return `Hidden on the ${n.layer} layer`;
+    if (st.platforms.length && part.platforms.length && !part.platforms.some((p) => st.platforms.includes(p))) {
+      return "Outside the selected platforms";
+    }
+    if (!n.parent) return null;
+    id = n.parent;
+  }
+  return "Unresolved parent";
+}
+
 export function partShown(m: Model, st: State, id: string): boolean {
-  const layer = m.node(id)?.layer;
-  return !layer || layerOn(m, st, layer);
+  return !hiddenReason(m, st, id);
+}
+
+export function revealPart(m: Model, st: State, id: string): Partial<State> {
+  const layers = { ...st.layers };
+  let platforms = st.platforms;
+  for (let depth = 0; depth < 40; depth++) {
+    const part = m.repository.parts.get(id);
+    if (!part) break;
+    const n = part.node;
+    if (n.layer) layers[n.layer] = true;
+    if (part.platforms.length && !part.platforms.some((p) => platforms.includes(p))) platforms = [];
+    if (!n.parent) break;
+    id = n.parent;
+  }
+  return { platforms, layers };
+}
+
+/** Compare all matching starts without synthesizing a hop between them.
+ * A guided tour temporarily takes precedence over a comparison. */
+export function routeFor(m: Model, st: State) {
+  if (st.tour) return m.repository.routes.get(st.tour);
+  if (!st.capability || !m.repository.software) return;
+  const nodes = new Set<string>();
+  const edges = new Set<Edge>();
+  let partial = false;
+  for (const p of m.repository.capabilities.get(st.capability) ?? []) {
+    if (!partShown(m, st, p.node.id)) continue;
+    nodes.add(p.node.id);
+    // A part with several tours does not tell us which action starts each.
+    const tours = p.starts.filter((t) => t.title === st.capability || p.starts.length === 1);
+    if (!tours.length) partial = true;
+    for (const t of tours) {
+      const route = m.repository.routes.get(t.id)!;
+      partial ||= route.partial;
+      for (const id of route.nodes) nodes.add(id);
+      for (const e of route.edges) edges.add(e);
+    }
+  }
+  return { nodes, edges, partial };
 }
 
 /** Every mark on a part from the active layers, merged (one per channel). */
 export function marks(m: Model, st: State, id: string): Mark | null {
   const all = activeLayers(st)
-    .map((l) => l.mark(m, id))
+    .map((l) => l.mark(m, id, st))
     .filter((x): x is Mark => x !== null);
   if (!all.length) return null;
-  return all.reduce((a, b) => ({ ...a, ...b, title: [a.title, b.title].filter(Boolean).join("; ") }));
+  return all.reduce((a, b) => ({ ...a, ...b, label: [a.label, b.label].filter(Boolean).join(" · "), title: [a.title, b.title].filter(Boolean).join("; ") }));
 }
 
 // ── environments (E9.3) ─────────────────────────────────────────────────────
@@ -234,7 +385,7 @@ const PROD = ["prod", "production", "live"];
 
 /** Stages present, production first. */
 export function stages(m: Model): string[] {
-  const all = [...new Set(m.environments.map((e) => e.stage).filter((s): s is string => !!s))];
+  const all = [...new Set(m.environments.filter((e) => e.axis === "stage").map((e) => e.stage).filter((s): s is string => !!s))];
   return all.sort((a, b) => Number(PROD.includes(b)) - Number(PROD.includes(a)) || a.localeCompare(b));
 }
 
@@ -252,7 +403,7 @@ export type EnvStatus = "in" | "absent" | "only" | "neutral";
  */
 export function envStatus(m: Model, id: string, stage: string | null): EnvStatus {
   if (!stage) return "neutral";
-  const st = new Set(m.hosts(id).map((e) => e.stage).filter((s): s is string => !!s));
+  const st = new Set(m.hosts(id).filter((e) => e.axis === "stage").map((e) => e.stage).filter((s): s is string => !!s));
   if (!st.size) return "neutral";
   if (!st.has(stage)) return "absent";
   const prod = defaultStage(m);
@@ -261,7 +412,7 @@ export function envStatus(m: Model, id: string, stage: string | null): EnvStatus
 }
 
 export const ENV_TEXT: Record<EnvStatus, (s: string) => string> = {
-  in: (s) => `runs in ${s}`,
+  in: (s) => `configured in ${s}`,
   absent: (s) => `not in ${s}`,
   only: (s) => `only in ${s}`,
   neutral: () => "",

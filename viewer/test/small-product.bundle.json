@@ -572,6 +572,7 @@
     "attrs": {
      "domain_from": "overlay",
      "framework": "nextjs",
+     "platforms": "web",
      "regions": "iad1",
      "ships_as": "app"
     }
@@ -691,6 +692,10 @@
     "to": "svc:mealplot",
     "kind": "calls",
     "label": "webhook",
+    "attrs": {
+     "basis": "webhook",
+     "purpose": "payments"
+    },
     "provenance": [
      {
       "source": "inferred",
@@ -727,6 +732,9 @@
     "from": "store:supabase-db",
     "to": "env:supabase",
     "kind": "runs_on",
+    "attrs": {
+     "status": "configured"
+    },
     "provenance": [
      {
       "source": "declared",
@@ -744,6 +752,9 @@
     "from": "store:supabase-storage",
     "to": "env:supabase",
     "kind": "runs_on",
+    "attrs": {
+     "status": "configured"
+    },
     "provenance": [
      {
       "source": "declared",
@@ -761,6 +772,10 @@
     "from": "svc:mealplot",
     "to": "ext:resend",
     "kind": "calls",
+    "attrs": {
+     "basis": "import",
+     "purpose": "email"
+    },
     "provenance": [
      {
       "source": "inferred",
@@ -788,6 +803,10 @@
     "from": "svc:mealplot",
     "to": "ext:sentry",
     "kind": "calls",
+    "attrs": {
+     "basis": "import",
+     "purpose": "observability"
+    },
     "provenance": [
      {
       "source": "inferred",
@@ -805,6 +824,10 @@
     "from": "svc:mealplot",
     "to": "ext:stripe",
     "kind": "calls",
+    "attrs": {
+     "basis": "import",
+     "purpose": "payments"
+    },
     "provenance": [
      {
       "source": "inferred",
@@ -852,6 +875,10 @@
     "from": "svc:mealplot",
     "to": "ext:supabase-auth",
     "kind": "calls",
+    "attrs": {
+     "basis": "request",
+     "purpose": "auth"
+    },
     "provenance": [
      {
       "source": "inferred",
@@ -1000,6 +1027,9 @@
     "from": "svc:mealplot",
     "to": "env:vercel",
     "kind": "runs_on",
+    "attrs": {
+     "status": "configured"
+    },
     "provenance": [
      {
       "source": "declared",
@@ -1035,6 +1065,9 @@
     "from": "svc:vercel-cron",
     "to": "env:vercel",
     "kind": "runs_on",
+    "attrs": {
+     "status": "configured"
+    },
     "provenance": [
      {
       "source": "declared",
@@ -1052,6 +1085,10 @@
     "from": "svc:weekly-digest",
     "to": "ext:resend",
     "kind": "calls",
+    "attrs": {
+     "basis": "import",
+     "purpose": "email"
+    },
     "provenance": [
      {
       "source": "inferred",
@@ -1079,6 +1116,10 @@
     "from": "svc:weekly-digest",
     "to": "ext:supabase-auth",
     "kind": "calls",
+    "attrs": {
+     "basis": "request",
+     "purpose": "auth"
+    },
     "provenance": [
      {
       "source": "inferred",
@@ -1153,6 +1194,9 @@
     "from": "svc:weekly-digest",
     "to": "env:supabase",
     "kind": "runs_on",
+    "attrs": {
+     "status": "configured"
+    },
     "provenance": [
      {
       "source": "declared",

@@ -15,17 +15,17 @@ rosetta atlas diff BASE.. --images DIR          # before/after PNGs for a PR
 
 ## The shell (E6.1)
 
-The header is one row. From the left: the product's name, the views
-(**Outline**, **Map**, then **3D Model** and **World** where they
-exist), search, and *Group by* (domain, where it runs, or real shape).
-On the right are four menus and two buttons:
+Open the [Fieldbook walkthrough](../fixtures/journeys/README.md) to
+try the repository overview. The header contains the view switcher,
+search, grouping and display controls. On phones, **Group by** moves
+into **Display**. Open **Details** without a selection to see the
+inventory. Select a part to inspect its facts and references.
 
-- **Display:** *Connections* (of the selection, all, none), *Reach* (both
-  ways, downstream, upstream), *Pose* and *Environment* where the
-  product has them, the *Sheet* (as the system, day, night), and a
-  switch for the single-key shortcuts.
-- **Layers**, **Tours** and **Glossary**.
-- **Print**, and **Details**, which shows or hides the details panel.
+The exploration bar groups **Overview**, **Platforms**, **Capabilities**,
+**Layers** and **Tours**. The trail identifies the current scope,
+selection and missing coverage. **Overview** clears filters and tour
+position and fits the repository in the current view and grouping.
+See [layers](layers.md) for target comparisons, link syntax and recovery.
 
 The controls are ui-sdk web components (`viewer/src/ui.ts`): tabs,
 popovers, segmented choices, radios, checkboxes, a toggle, tooltips and
@@ -33,8 +33,8 @@ collapsible sections. ui-sdk supplies the keyboard, focus and ARIA;
 `styles.css` supplies the look. On a narrow window the menus wrap to a
 second row and keep their names.
 
-Every view shares one state: selection, search, projection, layers,
-environment and tour position. The URL hash mirrors it
+Views share selection, search, projection, layers, platforms, capability,
+environment and tour position. The URL hash mirrors them
 (`#view=outline&sel=svc:api&proj=deployment`), so any view can be linked
 and a reload lands in the same place. The Map opens first (D5), and the
 last view chosen is remembered.
@@ -52,7 +52,7 @@ same body from the side.
 
 The 3D World ([world.md](world.md)) is a separate chunk that loads only when
 the World opens. The Map needs no WebGL. The initial load (`dist/app.js` and `dist/app.css`) is
-about 216 KB gzipped against a 250 KB budget, which CI enforces with
+about 227 KB gzipped against a 250 KB budget, which CI enforces with
 `npm run size`. Just over half is the lettering face, which travels
 inside the stylesheet so that an export stays one file; about 70 KB is
 ui-sdk.
@@ -129,7 +129,8 @@ button in the header and the `i` key hide it, and the Map takes the
 room; a tab on the Map's right edge, named for the selected part, brings
 it back. The choice is remembered.
 
-The panel shows, in this order:
+With a part selected, the panel includes layer values and the following sections.
+
 - the part's kind, domain, owners (from CODEOWNERS for the domain file),
   where it runs and its repo;
 - **Why:** every why, decision and hosting reason about it, with author,
@@ -147,6 +148,8 @@ Reasons that may no longer hold carry *may be stale* and say why: not
 reviewed within `stale_after_days`, or the part's kind or hosting has
 changed since review (the same rules as `rosetta check`).
 
+Use **Show sources** on a relationship to see its own evidence and
+[inspect drift](serve.md#check-a-source-and-handle-changes).
 Open-in-editor links appear only when a local server provides the source
 root (`ROSETTA_EDITOR`, default `vscode://file/{path}:{line}`). Exports
 never carry local paths.
@@ -159,7 +162,9 @@ opens offline in any browser: nothing is fetched, and there is no World.
 `--format svg|png` draws the Map in Rust with no browser, in the viewer's
 colours; a test keeps the two palettes equal. These images still draw
 plain cards with the earlier glyphs; the hand-inked drawing is the
-viewer's only, for now.
+viewer's only, for now. Static images preserve the chosen projection
+and optional connections. Use the HTML for filters, source inspection
+and tour playback, or ATLAS.md for captions and Mermaid diagrams.
 
 `rosetta atlas diff BASE.. --images DIR` writes `before` and `after`
 images (SVG and PNG). Removed, added and changed parts are outlined in
@@ -173,7 +178,10 @@ needs `contents: write`) and links them from the comment.
 
 ### Redaction (E4.10)
 
-`--redact` makes a map safe to show outside the team:
+`--redact` removes common infrastructure identifiers. Review names,
+repository-relative references and authored prose before sharing.
+The viewer marks the export as redacted and withholds supported paths
+when it cannot verify the evidence.
 
 - Environment accounts and regions become `account-1` and `region-1`.
 - Environment IDs and names are rebuilt from provider and stage.

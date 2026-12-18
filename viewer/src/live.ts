@@ -3,6 +3,15 @@
 // one, we ask for the whole bundle again. Reconnects with backoff.
 import type { Bundle } from "./model";
 
+// Keep live revisions out of serialized bundles and offline exports.
+const revisions = new WeakMap<Bundle, number>();
+export function rememberRevision(bundle: Bundle, rev: number): void {
+  revisions.set(bundle, rev);
+}
+export function revision(bundle: Bundle): number | undefined {
+  return revisions.get(bundle);
+}
+
 export type Op =
   | { op: "set"; path: string[]; value: unknown }
   | { op: "upsert"; path: string[]; key: string[]; items: Record<string, unknown>[] }
@@ -92,6 +101,7 @@ export function connect(o: LiveOptions): () => void {
           applyOps(next, m.ops);
           bundle = next;
           rev = m.rev;
+          rememberRevision(bundle, rev);
           o.onChange(bundle, rev);
         } else if (m.rev > rev) {
           ws?.send(JSON.stringify({ type: "resync" }));
@@ -99,6 +109,7 @@ export function connect(o: LiveOptions): () => void {
       } else if (m.type === "bundle" && m.bundle) {
         bundle = m.bundle;
         rev = m.rev;
+        rememberRevision(bundle, rev);
         o.onChange(bundle, rev);
       }
     };
@@ -115,10 +126,10 @@ export function connect(o: LiveOptions): () => void {
 }
 
 /** Send an edit to the server; resolves to the files written. */
-export async function postEdit(edit: Record<string, unknown>): Promise<{ files: string[]; rev: number }> {
+export async function postEdit(edit: Record<string, unknown>, rev?: number): Promise<{ files: string[]; rev: number }> {
   const r = await fetch("api/edit", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(rev === undefined ? {} : { "x-rosetta-rev": String(rev) }) },
     body: JSON.stringify(edit),
   });
   const body = (await r.json()) as { files?: string[]; rev?: number; error?: string };

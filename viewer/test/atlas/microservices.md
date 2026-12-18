@@ -79,4 +79,3 @@ flowchart LR
 | frontend (`svc:frontend`) | frontend | kubernetes larder |  |
 | fulfillment (`svc:fulfillment`) | worker | kubernetes larder |  |
 | payment (`svc:payment`) | service | kubernetes larder |  |
-

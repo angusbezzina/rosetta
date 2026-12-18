@@ -43,6 +43,18 @@
 //! they are read too: one part per URN the program text did not name. Only
 //! URNs and types are parsed; inputs, outputs and state, which hold
 //! secrets, are discarded as the file is read.
+//!
+//! Cloud SQL instances and logical databases have separate store IDs. A
+//! unique instance variable referenced by a database supplies `backing`
+//! and an inferred `backing_basis`. When names are computed, file-derived
+//! IDs can distinguish the instance and database in a dedicated module.
+//! With several logical stores, an instance alone cannot identify which
+//! one a runtime reads. Computed Google forwarding rules with no literal
+//! name remain unresolved config so they cannot claim a co-located app.
+//!
+//! A `runs_on` edge from a preview has `status = proposed`. Other Pulumi
+//! declarations use `configured`. Project-wide stack membership is a static
+//! approximation and does not evaluate conditional code.
 
 use crate::files::{join, parent};
 use crate::registry::Registry;
@@ -365,8 +377,38 @@ fn logical_name(arg: &str, var: Option<&str>, rel: &str) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Comments can contain quotes, brackets and examples of resource creation.
+/// Preserve newlines and byte offsets for evidence. Quoted strings stay intact.
+fn without_comments(src: &str, python: bool) -> String {
+    static JS: OnceLock<Regex> = OnceLock::new();
+    static PY: OnceLock<Regex> = OnceLock::new();
+    let strings = r#"(?s)"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`"#;
+    let regex = if python {
+        PY.get_or_init(|| Regex::new(&format!(r"{strings}|#[^\n]*")).unwrap())
+    } else {
+        JS.get_or_init(|| Regex::new(&format!(r"{strings}|//[^\n]*|/\*.*?\*/")).unwrap())
+    };
+    let mut masked = src.as_bytes().to_vec();
+    for m in regex
+        .find_iter(src)
+        .filter(|m| m.as_str().starts_with(['#', '/']))
+    {
+        for byte in &mut masked[m.range()] {
+            if *byte != b'\n' {
+                *byte = b' ';
+            }
+        }
+    }
+    String::from_utf8(masked).expect("complete comments replaced with ASCII")
+}
+
 /// Constructor calls in a TS/JS or Python program file.
 fn program_decls(rel: &str, src: &str, python: bool) -> Vec<Decl> {
+    if !src.contains("pulumi") {
+        return Vec::new();
+    }
+    let masked = without_comments(src, python);
+    let src = masked.as_str();
     let (ts, py, ts_imp, py_imp, _, _) = res();
     let mut alias: BTreeMap<String, String> = BTreeMap::new();
     if python {
@@ -397,7 +439,41 @@ fn program_decls(rel: &str, src: &str, python: bool) -> Vec<Decl> {
         };
         let open = c.get(0).expect("match").start() + c[0].find('(').unwrap_or(0);
         let var = c.get(1).map(|m| m.as_str().to_string());
-        let Some(logical) = logical_name(&c[3], var.as_deref(), rel) else {
+        let arg = c[3].trim();
+        let computed = !arg.starts_with(['"', '\'', '`']) || arg.contains("${");
+        let stem = rel
+            .rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .split('.')
+            .next()
+            .unwrap_or_default();
+        let logical = logical_name(arg, var.as_deref(), rel);
+        let logical =
+            if computed && pkg == "gcp" && module == ["sql"] && !matches!(stem, "index" | "main") {
+                match *class {
+                    "DatabaseInstance" => Some(format!("{stem}-instance")),
+                    "Database"
+                        if logical
+                            .as_deref()
+                            .is_none_or(|name| name == stem || name == "db") =>
+                    {
+                        Some(format!("{stem}-db"))
+                    }
+                    _ => logical,
+                }
+            } else if computed
+                && *class == "Job"
+                && let Some((name, _)) = arg.split_once('(')
+                && let Some(base) = name
+                    .strip_suffix("JobName")
+                    .filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_alphanumeric()))
+            {
+                Some(snake(base).replace('_', "-"))
+            } else {
+                logical
+            };
+        let Some(logical) = logical else {
             continue;
         };
         out.push(Decl {
@@ -572,7 +648,8 @@ fn refers(args: &str, var: &str) -> bool {
         let ident =
             |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '$');
         // `${var}` in YAML and `var.` / `var,` / `var)` in code.
-        if !ident(before) && !ident(after) {
+        if !ident(before) && !ident(after) && !args[at + var.len()..].trim_start().starts_with(':')
+        {
             return true;
         }
         from = at + var.len();
@@ -588,6 +665,11 @@ impl Extractor for Pulumi {
     fn extract(&self, cx: &Context) -> Result<Fragment, ExtractError> {
         let mut f = cx.fragment(self.name());
         let registry = Registry::get();
+        static BINDING: OnceLock<Regex> = OnceLock::new();
+        let binding = BINDING.get_or_init(|| {
+            Regex::new(r"\binstance\s*[:=]\s*(?:\w+\.)*(\w+)\.(?:name|id)\b").unwrap()
+        });
+
         let (_, _, _, _, name_re, ctx_re) = res();
         let projects: Vec<String> = cx
             .files
@@ -687,7 +769,7 @@ impl Extractor for Pulumi {
                 let tf = tf_type(&d.pkg, &module, &d.class)
                     .into_iter()
                     .find(|t| registry.resource(t).is_some());
-                let kind = tf
+                let mut kind = tf
                     .as_deref()
                     .and_then(|t| registry.resource(t))
                     .and_then(|r| r.part_kind());
@@ -711,7 +793,34 @@ impl Extractor for Pulumi {
                 if tf.is_some() {
                     providers.insert(provider_of(&d.pkg).to_string());
                 }
-                let name = top_level_name(name_re, &d.args).unwrap_or_else(|| d.logical.clone());
+                let explicit = top_level_name(name_re, &d.args);
+                if matches!(
+                    tf.as_deref(),
+                    Some(
+                        "google_compute_global_forwarding_rule" | "google_compute_forwarding_rule"
+                    )
+                ) && !d.args.is_empty()
+                    && explicit.is_none()
+                    && !d
+                        .args
+                        .trim_start_matches('(')
+                        .trim_start()
+                        .starts_with(['"', '\'', '`'])
+                {
+                    // A computed proxy rule can share its file with application code
+                    // or a migration job. A filename cannot identify that endpoint.
+                    kind = None;
+                    f.record(
+                        crate::RecordKind::Config,
+                        None,
+                        "forwarding rule",
+                        Some("Load balancer target unresolved".into()),
+                        Vec::new(),
+                        Source::Declared,
+                        &At::new(&d.file, d.line),
+                    );
+                }
+                let name = explicit.unwrap_or_else(|| d.logical.clone());
                 all.push(Res { d, tf, kind, name });
             }
             let provider = providers
@@ -816,11 +925,15 @@ impl Extractor for Pulumi {
             }
 
             // Parts, with plumbing folded into what it references.
-            let part_vars: BTreeMap<String, Id> = all
+            let part_vars: Vec<_> = all
                 .iter()
                 .filter_map(|r| {
                     let k = r.kind?;
-                    Some((r.d.var.clone()?, Id::from_name(k.family(), &r.name)?))
+                    Some((
+                        &r.d.file,
+                        r.d.var.clone()?,
+                        Id::from_name(k.family(), &r.name)?,
+                    ))
                 })
                 .collect();
             let tool = Id::from_name(Family::Ext, "pulumi").expect("non-empty");
@@ -836,12 +949,14 @@ impl Extractor for Pulumi {
                     .map(|(_, c)| c.clone());
                 let wired: BTreeSet<String> = part_vars
                     .iter()
-                    .filter(|(v, pid)| **pid != id && refers(&r.d.args, v))
-                    .map(|(_, pid)| pid.to_string())
+                    .filter(|(file, v, pid)| {
+                        *file == &r.d.file && *pid != id && refers(&r.d.args, v)
+                    })
+                    .map(|(_, _, pid)| pid.to_string())
                     .collect();
                 let members: Vec<String> = all
                     .iter()
-                    .filter(|o| o.kind.is_none() && o.tf.is_some())
+                    .filter(|o| o.d.file == r.d.file && o.kind.is_none() && o.tf.is_some())
                     .filter(|o| r.d.var.as_ref().is_some_and(|v| refers(&o.d.args, v)))
                     .map(|o| format!("{}.{}", o.tf.as_deref().unwrap_or("?"), o.d.logical))
                     .collect();
@@ -852,6 +967,43 @@ impl Extractor for Pulumi {
                     "pulumi_type".into(),
                     format!("{}:{}:{}", r.d.pkg, r.d.module.join("/"), r.d.class),
                 );
+                match r.tf.as_deref() {
+                    Some("google_sql_database_instance") => {
+                        n.attrs.insert("storage".into(), "Cloud SQL instance");
+                        if r.d.args.contains("POSTGRES_") {
+                            n.attrs.insert("technology".into(), "postgres");
+                        }
+                    }
+                    Some("google_sql_database") => {
+                        n.attrs.insert("storage".into(), "logical database");
+                        let var = binding
+                            .captures(&r.d.args)
+                            .and_then(|c| c.get(1))
+                            .map(|m| m.as_str());
+                        let backing = all
+                            .iter()
+                            .filter(|o| {
+                                o.tf.as_deref() == Some("google_sql_database_instance")
+                                    && var.is_some()
+                                    && o.d.var.as_deref() == var
+                            })
+                            .collect::<Vec<_>>();
+                        if let [db] = backing.as_slice()
+                            && let Some(instance) = Id::from_name(Family::Store, &db.name)
+                        {
+                            n.attrs.insert("backing".into(), instance.to_string());
+                            n.attrs
+                                .insert("backing_basis".into(), "inferred instance reference");
+                            if db.d.args.contains("POSTGRES_") {
+                                n.attrs.insert("technology".into(), "postgres");
+                            }
+                        }
+                    }
+                    Some("google_cloud_tasks_queue") => {
+                        n.attrs.insert("technology".into(), "cloud-tasks");
+                    }
+                    _ => (),
+                }
                 if !wired.is_empty() {
                     n.attrs.insert(
                         "wired".into(),
@@ -865,7 +1017,15 @@ impl Extractor for Pulumi {
                 }
                 n.members.sort();
                 for e in &envs {
-                    f.edge(&id, EdgeKind::RunsOn, e, Source::Declared, &at);
+                    let route = f.edge(&id, EdgeKind::RunsOn, e, Source::Declared, &at);
+                    route.attrs.insert(
+                        "status".into(),
+                        if r.d.file.ends_with(".preview.json") {
+                            "proposed"
+                        } else {
+                            "configured"
+                        },
+                    );
                 }
                 let first = At::new(&proj, Some(1));
                 let t = f.node(
@@ -1008,6 +1168,52 @@ new gcp.pubsub.Subscription("events-sub", { topic: events.name });
                     && r.detail.as_deref() == Some("api"))
         );
         assert!(!format!("{f:?}").contains(canary), "stack config leaked");
+    }
+
+    #[test]
+    fn computed_resources_in_one_file_do_not_share_a_runtime_identity() {
+        let (_tmp, cx) = cx(&[
+            ("infra/Pulumi.yaml", "name: shop\nruntime: nodejs\n"),
+            (
+                "infra/database.ts",
+                r#"
+import * as gcp from "@pulumi/gcp";
+const instance = new gcp.sql.DatabaseInstance(plan.name, {databaseVersion: "POSTGRES_16"});
+const db = new gcp.sql.Database(config.name, {instance:instance.name});
+"#,
+            ),
+            (
+                "infra/checkout.ts",
+                r#"
+import * as gcp from "@pulumi/gcp";
+const database = new gcp.sql.Database(`${serviceName(config)}-db`, {
+    instance: args.instance.name,
+    // This database's lifecycle isn't the job's lifecycle.
+});
+/* new gcp.sql.Database("obsolete", {}); */
+const job = new gcp.cloudrunv2.Job(checkoutMigrateJobName(config), {
+    template: { env: [{ name: "PGHOST", value: "secret-canary" }] },
+});
+new gcp.compute.GlobalForwardingRule(names.proxy, { target: proxy.id });
+new gcp.compute.GlobalForwardingRule("public-ip", { target: proxy.id });
+"#,
+            ),
+        ]);
+        let f = Pulumi.extract(&cx).unwrap();
+        let get = |name: &str| f.graph.nodes.iter().find(|n| n.id.as_str() == name);
+        for id in ["store:database-db", "store:checkout-db"] {
+            assert_eq!(get(id).unwrap().attrs["backing"], "store:database-instance");
+        }
+        assert_eq!(
+            get("svc:checkout-migrate").unwrap().attrs["pulumi_type"],
+            "gcp:cloudrunv2:Job"
+        );
+        assert_eq!(get("svc:public-ip").unwrap().kind, Kind::Entry);
+        assert!(f.records.iter().any(|r| r.name == "forwarding rule"));
+        for absent in ["store:pghost", "store:obsolete", "svc:checkout"] {
+            assert!(get(absent).is_none());
+        }
+        assert!(!format!("{f:?}").contains("secret-canary"));
     }
 
     #[test]

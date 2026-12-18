@@ -486,21 +486,24 @@ impl<'a> Atlas<'a> {
                             v["step"] = json!(i + 1);
                             v["title"] = json!(s.title);
                             v["text"] = json!(s.text);
-                            if i > 0 {
-                                let prev = &t.steps[i - 1].target;
-                                let kinds: Vec<String> = self
-                                    .b
-                                    .graph
-                                    .edges
-                                    .iter()
-                                    .filter(|e| {
-                                        (e.from.as_str() == prev && e.to.as_str() == s.target)
-                                            || (e.to.as_str() == prev
-                                                && e.from.as_str() == s.target)
-                                    })
-                                    .map(|e| format!("{} {} {}", e.from, e.kind, e.to))
-                                    .collect();
-                                v["connection"] = json!(kinds);
+                            v["condition"] = json!(s.condition);
+                            v["gap"] = json!(s.gap);
+                            if !self.b.redacted
+                                && let Some(e) = s.edge(&self.b.graph)
+                            {
+                                v["connection"] =
+                                    json!([format!("{} {} {}", e.from, e.kind, e.to)]);
+                                v["inferred"] = json!(e.is_inferred());
+                                v["provenance"] = json!(e.provenance);
+                                v["outcome"] = json!(s.outcome);
+                            } else if s.via.is_some() {
+                                v["title"] = Value::Null;
+                                v["text"] = Value::Null;
+                                v["unresolved"] =
+                                    json!("Missing, withheld or ambiguous sourced connection");
+                            } else {
+                                v["order"] = json!("suggested");
+                                v["outcome"] = json!(s.outcome);
                             }
                             v
                         })

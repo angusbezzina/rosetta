@@ -18,6 +18,10 @@
 //!
 //! Unknown packages whose names look like vendor SDKs (`*-sdk`, `*-client`)
 //! are `first_seen` warnings; other unknown packages are ordinary libraries.
+//!
+//! Vendor edges record the category in `purpose` and carry `basis = import`
+//! or `basis = dependency`. Either can help locate integration code. A
+//! request or callback needs separate source evidence.
 
 use crate::files::{parent, under};
 use crate::registry::{Ecosystem, Registry, Role, Service};
@@ -283,6 +287,10 @@ impl UnitSources {
             .filter(|p| {
                 let r = p.strip_prefix(&format!("{}/", unit.dir)).unwrap_or(p);
                 !segments(r).any(|s| TEST_SEGMENTS.contains(&s))
+                    && !r.contains(".test.")
+                    && !r.contains(".spec.")
+                    && !r.ends_with("_test.go")
+                    && !r.ends_with("_test.py")
             })
             .filter_map(|p| cx.files.read(p).ok().map(|s| (p.clone(), s)))
             .collect();
@@ -484,6 +492,15 @@ impl Extractor for Manifests {
                 }
                 let at = live.clone().unwrap_or(dep.at.clone());
                 let e = f.edge(&unit.id, EdgeKind::Calls, &id, Source::Inferred, &at);
+                e.attrs.insert("purpose".into(), svc.category.clone());
+                e.attrs.insert(
+                    "basis".into(),
+                    if live.is_some() {
+                        "import"
+                    } else {
+                        "dependency"
+                    },
+                );
                 if live.is_none() {
                     e.label = Some("declared dependency; no import found".into());
                 }

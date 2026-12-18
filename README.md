@@ -57,7 +57,7 @@ rosetta check                       # what CI runs on every PR
 | `rosetta overlay [.rosetta] [--graph g.json]` | Validate the overlay, with `file:line` errors |
 | `rosetta truth check <truth.toml>` | Validate a ground truth |
 | `rosetta truth graph <truth.toml>` | Print a ground truth as IR JSON |
-| `rosetta eval --truth <t> [--graph g.json]` | Score a graph against a ground truth |
+| `rosetta eval --truth <t> --repo <root> [--curated g.json] [--aggregate --json]` | Score extraction and optionally a reviewed graph against the same key |
 | `rosetta workspace [rosetta.workspace.toml]` | List a multi-repo product's repos |
 | `rosetta extract [repo]` | Extract and link a repo's graph, records and warnings |
 | `rosetta merge a.json b.json …` | Merge per-repo extractions by global ID and link the product |
@@ -79,6 +79,7 @@ rosetta check                       # what CI runs on every PR
 - `docs/check.md`, `docs/atlas-lock.md`, `docs/atlas-diff.md`: the rules, the lock, the diff
 - `docs/layout.md`: the layout engine: districts, vacant lots, docks and gates, the deployment projection
 - `docs/viewer.md`: the 2D Map, the Outline, search and the details panel, exports, PR images, redaction, accessibility
+- [Explore a repository](docs/evaluation/repository-map.md) and [follow seven Fieldbook journeys](fixtures/journeys/README.md) offline
 - `docs/world.md`: the 3D World: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
 - `docs/serve.md`: live serve: watcher, incremental extraction, patches, write-back, the review queue
 - `docs/layers.md`: layers (hosting, ownership, why coverage, checks, glossary, data flow), environments, tours

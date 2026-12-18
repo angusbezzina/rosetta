@@ -141,7 +141,33 @@ title = "A member's first payment"
 target = "svc:portal"
 title = "Checkout"              # optional
 text = "The portal creates a Stripe Checkout session."
+
+[[step]]
+target = "ext:stripe"
+via = { from = "svc:portal", kind = "calls" }
+condition = "A plan was selected"
+text = "Ask the provider to start checkout."
+outcome = "Request attempted"
+gap = "The request alone cannot establish payment."
 ```
+
+The four optional fields `via`, `condition`, `outcome` and `gap` describe
+a possible branch. The order is suggested. To show alternatives, repeat
+a part with different conditions or return to any previous stop. A final
+gap can end the path. A caption describes a scenario. Runtime confirmation
+needs separate observations.
+
+Only `via` requests an arrow. Its `from` must name an earlier stop. With
+the step target and flow kind it identifies one directed graph connection.
+A reversed edge, package dependency, deployment, environment reference
+or unreviewed proposal cannot supply the handoff. Run
+`rosetta overlay .rosetta --graph graph.json` to catch missing references.
+Use canonical IDs after `rosetta relink`. When a connection is uncertain,
+omit `via` and explain the limit in `gap`. Older tours keep their steps
+and are shown in suggested order.
+
+See the [Fieldbook replay](../fixtures/journeys/README.md) for the public
+fixture, negative checks and the format of the separate answer key.
 
 ## `glossary.toml`
 

@@ -1,0 +1,1 @@
+{"name":"clip","devDependencies":{"wxt":"1"},"scripts":{"build":"wxt build","firefox":"wxt build -b firefox","safari":"wxt build --browser=safari"}}

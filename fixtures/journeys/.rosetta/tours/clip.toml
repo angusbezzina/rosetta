@@ -1,0 +1,45 @@
+id = "clip"
+title = "Clip a page"
+
+[[step]]
+target = "svc:clip"
+title = "Select text in a browser"
+text = "Chrome, Firefox and Safari builds extract the selection locally."
+outcome = "Local selection"
+
+[[step]]
+target = "svc:clip"
+title = "Stop before capture"
+text = "Reconnect or pair the extension first."
+condition = "No pairing or daemon offline"
+outcome = "Blocked"
+
+[[step]]
+target = "svc:daemon"
+title = "Validate the handoff"
+text = "The local daemon checks the pairing and payload on loopback."
+via = { from = "svc:clip", kind = "calls" }
+condition = "Paired and running"
+outcome = "Validated"
+
+[[step]]
+target = "store:notes"
+title = "Save note A"
+text = "Resource, version 2 and fragments are now durable."
+via = { from = "svc:daemon", kind = "writes" }
+outcome = "Saved"
+
+[[step]]
+target = "svc:indexer"
+title = "Schedule derived work"
+text = "The daemon schedules indexing independently of the save."
+via = { from = "svc:daemon", kind = "calls" }
+outcome = "Index pending"
+
+[[step]]
+target = "store:index"
+title = "Index the fragments"
+text = "Terms and optional local vectors become searchable."
+via = { from = "svc:indexer", kind = "writes" }
+condition = "Index job succeeds"
+outcome = "Indexed"

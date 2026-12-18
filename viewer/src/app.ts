@@ -2,9 +2,10 @@
 // deep links through the URL hash, themes. The 3D World is loaded only when
 // it opens, so the Map never needs WebGL.
 import { PanelRight, PanelRightOpen, Printer, SlidersHorizontal } from "lucide";
-import { envChoice, glossaryMenu, layersMenu } from "./controls";
+import { capabilitiesMenu, envChoice, glossaryMenu, layersMenu, platformsMenu } from "./controls";
 import { clear, h, s } from "./dom";
 import { hatches, iconSvg } from "./ink";
+import { scopeTrail } from "./inventory";
 import { legend } from "./legend";
 import { MapView } from "./map";
 import { type Bundle, Model } from "./model";
@@ -16,7 +17,7 @@ import { Study, studyPlan } from "./study";
 import { Tours } from "./tours";
 import { Search } from "./search";
 import { DEFAULTS, type State, Store, type Theme, type View, fromHash, toHash } from "./state";
-import { checkbox, iconButton, popover, radios, segmented, tabs, toggle } from "./ui";
+import { button, checkbox, iconButton, popover, radios, segmented, tabs, toggle } from "./ui";
 
 export interface AppOptions {
   /** Load the 3D World; absent in single-file exports, which have no World. */
@@ -42,6 +43,8 @@ export interface ViewHandle {
   update(s: State, prev: State | null): void;
   /** Take a new model in place; without it the view is rebuilt. */
   reload?(model: Model, s: State): void;
+  fitOverview?(): void;
+  fitSelection?(id: string): void;
   destroy?(): void;
 }
 
@@ -71,7 +74,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
   const initial = fromHash(location.hash, base);
   if (!has(initial.view)) initial.view = "map";
   const store = new Store(initial);
-  const queue = opts.live ? new Queue(store, () => model) : null;
+  const queue = opts.live ? new Queue(store, () => model, (preview) => showModel(preview)) : null;
 
   const views = (["outline", "map", "model", "world"] as const).filter(has);
   const nav = tabs(
@@ -84,6 +87,8 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
 
   const search = new Search(model, store);
   const layers = layersMenu(() => model, store);
+  const capabilities = capabilitiesMenu(() => model, store);
+  const platforms = platformsMenu(() => model, store);
   const glossary = glossaryMenu(() => model, store);
   const tours = new Tours(() => model, store, !!opts.live);
   const st0 = store.get();
@@ -148,7 +153,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     safeSet(KEYS_KEY, on ? "on" : "off");
   });
   const options = popover("Display", SlidersHorizontal, "options");
-  options.body.append(edges.el, reach.el, ...(pose ? [pose.el] : []), ...(env ? [env.el] : []), sheet.el, shortcuts);
+  options.body.append(edges.el, reach.el, ...(pose ? [pose.el] : []), env.el, sheet.el, shortcuts);
 
   let railOpen = !(opts.remember && safeGet(RAIL_KEY) === "closed");
   const rail = toggle(PanelRight, "Details", railOpen, (open) => setRail(open), "I");
@@ -158,13 +163,32 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     h("div", { class: "bar-lead" }, h("h1", {}, bundle.product.name), nav.list),
     search.el,
     groupBy.el,
-    h("div", { class: "bar-tools" }, options.el, layers.el, tours.menu, glossary.el, queue?.button ?? null, iconButton(Printer, "Print", () => window.print()), rail.el),
+    h("div", { class: "bar-tools" }, options.el, glossary.el, queue?.button ?? null, iconButton(Printer, "Print", () => window.print()), rail.el),
   );
-  const main = h("div", { id: "view", class: "viewport" }, ...views.map((v) => nav.panel(v)));
+  // On phones the same grouping control lives in Display, leaving room
+  // for search and the entry-point inventory.
+  const narrow = window.matchMedia?.("(max-width: 760px)");
+  const positionGrouping = () => {
+    if (narrow?.matches) options.body.prepend(groupBy.el);
+    else search.el.after(groupBy.el);
+  };
+  positionGrouping();
+  narrow?.addEventListener("change", positionGrouping, { signal });
+  const main = h("div", { id: "view", class: "viewport" }, ...views.map((v) => nav.panel(v)),
+    h("footer", {}, legend((a) => model.archLabel(a), model.hasBody)));
   const panel = new Panel(model, store, !!opts.live, () => setRail(false, true));
   const peekWords = h("span", {});
   const peek = h("button", { type: "button", class: "peek", hidden: true, onclick: () => setRail(true, true) }, iconSvg(PanelRightOpen, 15), peekWords);
-  const body = h("div", { class: "body" }, h("main", { class: "main" }, main, peek, tours.bar), panel.el);
+  const overview = button("Overview", () => {
+    store.set({ sel: null, q: "", layers: {}, platforms: [], capability: null, env: null, tour: null, step: 0 });
+    setRail(true, true);
+    panel.el.scrollTop = 0;
+    current?.handle.fitOverview?.();
+  }, { class: "btn" });
+  const trail = h("div", { class: "scope-path" });
+  const scope = h("nav", { class: "scope", "aria-label": "Explore repository" },
+    overview, platforms.el, capabilities.el, layers.el, tours.menu, trail);
+  const body = h("div", { class: "body" }, h("main", { class: "main" }, scope, main, peek, tours.bar), panel.el);
   const announce = h("div", { class: "sr-only", "aria-live": "polite", id: "announce" });
   const setRail = (open: boolean, focus = false) => {
     railOpen = open;
@@ -187,7 +211,7 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
   clear(root);
   // Hatching patterns, shared by the Map and the legend.
   root.append(s("svg", { class: "ink-defs", width: 0, height: 0, "aria-hidden": "true" }, s("defs", {}, ...hatches())));
-  nav.root.append(header, body, h("footer", {}, legend((a) => model.archLabel(a), model.hasBody)), announce);
+  nav.root.append(header, body, announce);
   root.append(nav.root);
   setRail(railOpen);
 
@@ -221,6 +245,11 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     if (handle.overlay) pane.append(handle.overlay);
   };
 
+  const refreshTrail = () => {
+    platforms.el.hidden = !model.repository.software;
+    trail.replaceChildren(scopeTrail(model, store, (id) => current?.handle.fitSelection?.(id)));
+  };
+  let restoring = false;
   const render = (st: State, prev: State | null) => {
     nav.set(st.view);
     groupBy.set(st.proj);
@@ -233,22 +262,31 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
       if (opts.remember) safeSet(VIEW_KEY, st.view);
       void show(st).then(() => current?.handle.update(store.get(), null));
     } else current?.handle.update(st, prev);
+    const scopeChanged = !prev || prev.proj !== st.proj || prev.env !== st.env ||
+      st.layers !== prev.layers || st.platforms !== prev.platforms;
+    if (scopeChanged || prev?.sel !== st.sel || prev?.tour !== st.tour || prev?.capability !== st.capability || prev?.view !== st.view) refreshTrail();
     if (!prev || prev.sel !== st.sel) {
       panel.update(st);
+      panel.el.scrollTop = 0;
       showPeek(st);
       const n = st.sel ? model.node(model.resolve(st.sel) ?? "") : undefined;
       announce.textContent = n ? `Selected ${n.name}` : "";
-    } else if (prev.proj !== st.proj) panel.update(st);
-    const hash = toHash(st, base);
-    if (hash !== location.hash && !(hash === "" && location.hash === "")) {
-      history.replaceState(null, "", hash || location.pathname + location.search);
+    } else if (scopeChanged) panel.update(st);
+    // Remembered preferences are local. Carry the actual view in a shared
+    // link even when it matches this browser's preference.
+    const hash = toHash(st, base, opts.remember);
+    if (hash !== location.hash && !restoring) {
+      const url = hash || location.pathname + location.search;
+      const typing = prev && prev.q !== st.q && prev.sel === st.sel;
+      if (!prev || typing) history.replaceState(null, "", url);
+      else history.pushState(null, "", url);
     }
   };
   store.subscribe(render);
   render(store.get(), null);
 
-  const reload = (b: Bundle) => {
-    model = new Model(b);
+  const showModel = (next: Model) => {
+    model = next;
     search.setModel(model);
     panel.setModel(model);
     const st = store.get();
@@ -263,13 +301,32 @@ export function mount(root: HTMLElement, bundle: Bundle, opts: AppOptions): App 
     }
     panel.update(st);
     showPeek(st);
-    queue?.refresh();
     tours.refresh();
+    env.refresh();
     layers.refresh();
+    platforms.refresh();
+    capabilities.refresh();
+    refreshTrail();
     glossary.refresh();
   };
 
-  window.addEventListener("hashchange", () => store.set(fromHash(location.hash, base)), { signal });
+  const reload = (b: Bundle) => {
+    showModel(new Model(b));
+    void queue?.refresh();
+  };
+
+  const restore = () => {
+    const next = fromHash(location.hash, base);
+    if (!has(next.view)) next.view = "map";
+    restoring = true;
+    try {
+      store.set(next);
+    } finally {
+      restoring = false;
+    }
+  };
+  window.addEventListener("hashchange", restore, { signal });
+  window.addEventListener("popstate", restore, { signal });
   document.addEventListener(
     "keydown",
     (ev) => {

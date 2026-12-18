@@ -70,6 +70,8 @@ struct Live {
 pub struct Server {
     cfg: Config,
     live: Mutex<Live>,
+    /// One edit and its rebuild must finish before checking the next revision.
+    editing: Mutex<()>,
     tx: broadcast::Sender<String>,
 }
 
@@ -94,6 +96,7 @@ impl Server {
         patch::canonical(&mut bundle);
         let (tx, _) = broadcast::channel(256);
         Ok(Arc::new(Server {
+            editing: Mutex::new(()),
             live: Mutex::new(Live {
                 rev: 1,
                 bundle,
@@ -236,7 +239,7 @@ impl Server {
 
 fn options(cfg: &Config) -> Options<'_> {
     Options {
-        source: Some(&cfg.editor),
+        source: cfg.addr.ip().is_loopback().then_some(&cfg.editor),
         redact: false,
         today: &cfg.today,
     }
@@ -335,7 +338,24 @@ async fn queue(State(s): State<Arc<Server>>) -> Response {
     axum::Json(q).into_response()
 }
 
-async fn edit(State(s): State<Arc<Server>>, body: axum::body::Bytes) -> Response {
+async fn edit(
+    State(s): State<Arc<Server>>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    let expected = match headers.get("x-rosetta-rev") {
+        None => None,
+        Some(h) => match h.to_str().ok().and_then(|s| s.parse::<u64>().ok()) {
+            Some(n) => Some(n),
+            None => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    axum::Json(json!({"error": "invalid revision"})),
+                )
+                    .into_response();
+            }
+        },
+    };
     let e: Edit = match serde_json::from_slice(&body) {
         Ok(e) => e,
         Err(err) => {
@@ -348,8 +368,15 @@ async fn edit(State(s): State<Arc<Server>>, body: axum::body::Bytes) -> Response
     };
     let s2 = s.clone();
     let result = tokio::task::spawn_blocking(move || {
+        let _guard = s2
+            .editing
+            .lock()
+            .map_err(|_| "state poisoned".to_string())?;
         let written = {
             let live = s2.live.lock().map_err(|_| "state poisoned".to_string())?;
+            if expected.is_some_and(|rev| rev != live.rev) {
+                return Ok(None);
+            }
             edits::apply(
                 &s2.cfg.root,
                 &live.graph,
@@ -364,11 +391,18 @@ async fn edit(State(s): State<Arc<Server>>, body: axum::body::Bytes) -> Response
         let rev = s2
             .rebuild(Some(&written.files))
             .map_err(|e| e.to_string())?;
-        Ok::<_, String>((written, rev))
+        Ok::<_, String>(Some((written, rev)))
     })
     .await;
     match result {
-        Ok(Ok((w, rev))) => {
+        Ok(Ok(None)) => (
+            StatusCode::CONFLICT,
+            axum::Json(
+                json!({"error": "Atlas changed. Review the latest revision before retrying."}),
+            ),
+        )
+            .into_response(),
+        Ok(Ok(Some((w, rev)))) => {
             axum::Json(json!({"ok": true, "files": w.files, "rev": rev})).into_response()
         }
         Ok(Err(msg)) => (

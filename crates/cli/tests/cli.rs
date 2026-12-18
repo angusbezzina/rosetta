@@ -266,3 +266,48 @@ fn triage_answers_persist_and_never_resurface() {
         .unwrap();
     assert!(db.get("aliases").is_none(), "{db}");
 }
+
+#[test]
+fn aggregate_comparison_keeps_the_denominators_and_omits_names() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("reviewed.json");
+    // A reviewer rejected this edge. Both runs still owe it to the same key.
+    let raw = rosetta(&["extract", "--graph-only", "fixtures/multiplatform/repo"]);
+    assert!(raw.status.success());
+    let mut graph: serde_json::Value = serde_json::from_slice(&raw.stdout).unwrap();
+    graph["edges"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|e| e["from"] != "svc:web");
+    std::fs::write(&path, graph.to_string()).unwrap();
+    let result = rosetta(&[
+        "eval",
+        "--truth",
+        "fixtures/multiplatform/truth.toml",
+        "--repo",
+        "fixtures/multiplatform/repo",
+        "--curated",
+        path.to_str().unwrap(),
+        "--aggregate",
+        "--json",
+    ]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let summary: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    for stage in ["extracted", "curated"] {
+        assert_eq!(summary[stage]["edge_recall"]["total"], 5);
+        assert_eq!(summary[stage]["platform_recall"]["hit"], 6);
+        assert_eq!(summary[stage]["role_recall"]["hit"], 3);
+    }
+    assert_eq!(summary["extracted"]["edge_recall"]["hit"], 5);
+    assert_eq!(summary["curated"]["edge_recall"]["hit"], 4);
+    let text = summary.to_string();
+    for private in [
+        "handset", "outbox", "CANARY", "svc:", "chrome", "ios", "apps/",
+    ] {
+        assert!(!text.contains(private));
+    }
+}

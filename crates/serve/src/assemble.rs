@@ -134,6 +134,7 @@ pub fn assemble(root: &Path, mut graph: Graph, opts: &Options) -> Result<Bundle,
     } else if let Some(editor) = opts.source {
         let abs = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
         b.source = Some(SourceInfo {
+            locations: crate::evidence::resolve(&abs, &b.graph),
             root: abs.to_string_lossy().to_string(),
             editor: editor.to_string(),
         });

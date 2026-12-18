@@ -33,6 +33,24 @@ The bundle served locally carries the repo's absolute path, so evidence
 and reasons link straight into an editor (`ROSETTA_EDITOR`, default
 `vscode://file/{path}:{line}`). Exports never carry it.
 
+### Check a source and handle changes
+
+On loopback, **Details → Evidence** shows the part's references. Use
+**Show sources** on a relationship to inspect that claim separately.
+The server resolves references already in the graph against the working
+tree. Each readable file has a short SHA-256 revision. A unique simple
+declaration matching the anchor can move to another line. The preview
+shows its name only. A range without a matched symbol verifies bounds
+only. Duplicate declarations, missing files, stale anchors and withheld
+paths remain distinct. Cross-repository references stay recorded.
+
+If an anchor is stale, inspect the referenced file at the intended
+revision and confirm the operation before updating the reference. Check
+the live revision again after saving. The viewer sends `x-rosetta-rev`
+with an edit. A stale revision receives HTTP 409 so the reviewer can
+refresh and preview the correction again. Exports omit the local resolver
+and editor links. The server exposes no route for arbitrary source files.
+
 ## Watcher and incremental extraction (E8.2)
 
 A file watcher collects changes for 40 ms (editors save in bursts), then

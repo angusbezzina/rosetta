@@ -1,0 +1,7 @@
+id = "apns"
+name = "Apple Push Notification service"
+category = "notifications"
+npm = ["apn", "@parse/node-apn"]
+crates = ["a2"]
+env = ["APNS_"]
+hosts = ["api.push.apple.com", "api.sandbox.push.apple.com"]

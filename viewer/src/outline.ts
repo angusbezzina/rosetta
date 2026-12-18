@@ -6,7 +6,7 @@ import { clear, h } from "./dom";
 import { iconSvg } from "./ink";
 import { iconFor } from "./palette";
 import type { Layout, Model, Placed } from "./model";
-import { ENV_TEXT, activeLayers, envStatus, partShown } from "./layers";
+import { ENV_TEXT, activeLayers, envStatus, partShown, routeFor } from "./layers";
 import { type State, type Store, stageOf } from "./state";
 
 /** A row of the outline: a group (region) or a part. */
@@ -28,7 +28,7 @@ export interface Row {
 
 /** Extra columns: each active layer, then the environment when one is chosen. */
 export function extraColumns(model: Model, st: State): { title: string; value: (id: string) => string }[] {
-  const cols = activeLayers(st).map((l) => ({ title: l.label, value: (id: string) => l.text(model, id) }));
+  const cols = activeLayers(st).map((l) => ({ title: l.label, value: (id: string) => l.text(model, id, st) }));
   const stage = stageOf(model, st);
   if (stage) cols.push({ title: `In ${stage}`, value: (id: string) => ENV_TEXT[envStatus(model, id, stage)](stage) });
   return cols;
@@ -64,7 +64,7 @@ export function rows(model: Model, layout: Layout, st?: State): Row[] {
   // A part, then the parts inside it (their region is the part's ID).
   const addPart = (p: Placed, level: number, parent: string): string => {
     const n = model.node(p.id);
-    const hosts = model.hosts(p.id).map((e) => e.name);
+    const hosts = model.hosts(p.id).map((e) => e.axis === "channel" ? "Released via " + e.name : e.name);
     const inn = model.flows(p.id, "up").length;
     const outn = model.flows(p.id, "down").length;
     const row: Row = {
@@ -160,7 +160,7 @@ export class OutlineView {
     this.rows = rows(this.model, grouped, st);
     this.arch = new Map(grouped.parts.map((p) => [p.id, p.archetype]));
     clear(this.head);
-    for (const t of ["Name", "Kind", "Runs on", "Connections", ...extraColumns(this.model, st).map((c) => c.title)]) {
+    for (const t of ["Name", "Kind", "Hosting & release", "Connections", ...extraColumns(this.model, st).map((c) => c.title)]) {
       this.head.append(h("th", { scope: "col" }, t));
     }
     this.render();
@@ -235,28 +235,45 @@ export class OutlineView {
         h("td", { role: "gridcell" }, isGroup ? `${r.children.length} item${r.children.length === 1 ? "" : "s"}` : r.kind),
         h("td", { role: "gridcell" }, r.hosting),
         h("td", { role: "gridcell" }, r.links),
-        ...r.extra.map((x) => h("td", { role: "gridcell" }, x)),
+        ...r.extra.map((x) => h("td", { role: "gridcell", class: "layer-cell" }, h("span", { title: x }, x))),
       );
       this.trs.set(r.key, tr);
       this.body.append(tr);
     }
   }
 
+  fitOverview(): void {
+    this.el.scrollTop = 0;
+    this.el.scrollLeft = 0;
+  }
+
+  fitSelection(id: string): void {
+    this.trs.get(id)?.firstElementChild?.scrollIntoView?.({ block: "center", inline: "start" });
+  }
+
   update(st: State, prev: State | null): void {
-    if (prev && (prev.proj !== st.proj || prev.env !== st.env || JSON.stringify(prev.layers) !== JSON.stringify(st.layers))) this.build(st);
-    if (st.sel && (!prev || prev.sel !== st.sel)) {
+    const changed = prev && (prev.proj !== st.proj || prev.env !== st.env || prev.platforms !== st.platforms || prev.layers !== st.layers);
+    if (changed) this.build(st);
+    const sel = st.sel ? this.model.resolve(st.sel) : undefined;
+    const route = routeFor(this.model, st);
+    if (sel && partShown(this.model, st, sel) && (!prev || changed || prev.sel !== st.sel)) {
       // Open the groups above the selection.
-      let r = this.rows.find((x) => x.part === st.sel);
+      let r = this.rows.find((x) => x.part === sel);
       let opened = false;
       while (r?.parent) {
         if (this.collapsed.delete(r.parent)) opened = true;
         r = this.rows.find((x) => x.key === r?.parent);
       }
-      this.focusKey = st.sel;
+      if (this.rows.some((x) => x.part === sel)) this.focusKey = sel;
       if (opened) this.render();
+      this.trs.get(sel)?.firstElementChild?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
     for (const [key, tr] of this.trs) {
-      if (tr.hasAttribute("aria-selected")) tr.setAttribute("aria-selected", String(key === st.sel));
+      if (tr.hasAttribute("aria-selected")) tr.setAttribute("aria-selected", String(key === sel));
+      const onRoute = !!route?.nodes.has(key);
+      tr.classList.toggle("on-route", onRoute);
+      if (onRoute) tr.setAttribute("aria-description", st.tour ? "On this tour" : "On this capability path");
+      else tr.removeAttribute("aria-description");
       tr.tabIndex = key === this.focusKey ? 0 : -1;
     }
   }

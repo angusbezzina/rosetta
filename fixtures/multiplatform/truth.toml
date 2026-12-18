@@ -1,0 +1,82 @@
+[meta]
+repo = "fixtures/multiplatform"
+grouping = "A product per user-facing entry point and a service per launch role. The mobile host belongs to the handset."
+
+[[node]]
+id = "user"
+kind = "actor"
+
+[[node]]
+id = "desk"
+kind = "frontend"
+platforms = ["desktop"]
+path = "apps/desk"
+
+[[node]]
+id = "handset"
+kind = "frontend"
+platforms = ["ios"]
+path = "apps/handset"
+
+[[node]]
+id = "clip"
+kind = "frontend"
+platforms = ["chrome", "firefox", "safari"]
+path = "apps/clip"
+
+[[node]]
+id = "web"
+kind = "frontend"
+platforms = ["web"]
+path = "apps/web"
+
+[[node]]
+id = "notes"
+kind = "service"
+path = "server"
+runtime_role = "api"
+
+[[node]]
+id = "notes-outbox"
+kind = "worker"
+path = "server"
+runtime_role = "outbox"
+
+[[node]]
+id = "notes-push"
+kind = "worker"
+path = "server"
+runtime_role = "push"
+
+[[edge]]
+from = "user"
+kind = "calls"
+to = "desk"
+
+[[edge]]
+from = "user"
+kind = "calls"
+to = "handset"
+
+[[edge]]
+from = "user"
+kind = "calls"
+to = "clip"
+
+[[edge]]
+from = "user"
+kind = "calls"
+to = "web"
+
+[[edge]]
+from = "web"
+kind = "calls"
+to = "notes"
+
+[[trap]]
+what = "apps/handset/src-tauri"
+expect = "No independent desktop app or call from the phone to the desktop."
+
+[[trap]]
+what = "infra/launch.ts"
+expect = "A launch template is not evidence of a live environment."

@@ -1,10 +1,11 @@
 // Header controls for layers, environments and tours (E9).
-import { BookOpen, Layers } from "lucide";
+import { BookOpen, Layers, MonitorSmartphone } from "lucide";
 import { clear, h } from "./dom";
-import { INFO_LAYERS, activeLayers, graphLayers, layerOn, stages, toggle } from "./layers";
+import { INFO_LAYERS, activeLayers, graphLayers, layerOn, defaultStage, stages, toggle } from "./layers";
+import { platformName } from "./repository";
 import type { Model } from "./model";
 import type { Store } from "./state";
-import { type Choice, checkbox, link, popover, radios } from "./ui";
+import { button, checkbox, link, popover, radios } from "./ui";
 
 /** A menu in the bar, with a way to redraw it when the model changes. */
 export interface Menu {
@@ -12,62 +13,170 @@ export interface Menu {
   refresh(): void;
 }
 
-/** A popover listing graph layers and information layers, with legends. */
+/** Scope and layer controls keep their elements mounted on toggle. Removing
+ * an active checkbox would lose keyboard focus and close its popover. */
 export function layersMenu(model: () => Model, store: Store): Menu {
-  const pop = popover("Layers", Layers);
+  const pop = popover("Layers", Layers, "layer-choices");
   const body = pop.body;
-  const render = () => {
-    clear(body);
+  const boxes = new Map<string, HTMLElement>();
+  const legends = new Map<string, HTMLElement>();
+  const sync = () => {
     const m = model();
     const st = store.get();
-    const g = graphLayers(m);
-    if (g.length) {
-      body.append(h("h3", {}, "Show"));
-      for (const name of g) {
-        body.append(checkbox([`${name} parts`], layerOn(m, st, name), (on) => store.set({ layers: toggle(store.get(), name, on) }), `layer-${name}`));
-      }
-    }
-    body.append(h("h3", {}, "Paint"), h("p", { class: "muted small" }, "One layer per channel: turning one on turns off another that paints the same way."));
     const active = new Set(activeLayers(st).map((l) => l.id));
-    for (const l of INFO_LAYERS) {
-      body.append(checkbox([l.label, h("span", { class: "muted small" }, ` (${l.channel})`)], active.has(l.id), (on) => store.set({ layers: toggle(store.get(), l.id, on) }), `layer-${l.id}`));
-      if (active.has(l.id)) {
-        const ul = h("ul", { class: "legend-list layer-legend", "aria-label": `${l.label} legend` });
-        for (const e of l.legend(m)) {
-          ul.append(
-            h(
-              "li",
-              {},
-              e.colour ? h("span", { class: "chip", style: `background:${e.colour}`, "aria-hidden": "true" }) : null,
-              e.symbol ? h("span", { class: "sym", "aria-hidden": "true" }, e.symbol) : null,
-              e.text,
-            ),
-          );
-        }
-        body.append(ul);
-      }
+    for (const [key, box] of boxes) {
+      const legend = legends.get(key);
+      const on = legend ? active.has(key) : layerOn(m, st, key);
+      const control = box.querySelector("ui-checkbox")!;
+      if (control.checked !== on) control.checked = on;
+      if (legend) legend.hidden = !on;
     }
-    const n = active.size;
-    pop.label(n ? `Layers (${n})` : "Layers");
+    pop.label(active.size ? `Layers (${active.size})` : "Layers");
+  };
+  const render = () => {
+    clear(body);
+    boxes.clear();
+    legends.clear();
+    const m = model();
+    const add = (name: string, label: string) => {
+      const box = checkbox([label], false, (on) => store.set({ layers: toggle(store.get(), name, on) }), `layer-${name}`);
+      boxes.set(name, box);
+      return box;
+    };
+    body.append(h("div", { class: "layer-row" }, h("h3", {}, "Information"), link("Reset layers", () => store.set({ layers: {} }))));
+    for (const l of INFO_LAYERS) {
+      if (l.channel === "detail" && !m.repository.software) continue;
+      if (l.id === "hosting") body.append(h("h3", {}, "Context"), h("p", { class: "muted small" }, "Hosting and Ownership share one tint. Choosing one replaces the other."));
+      const isolate = () => {
+        const layers = { ...store.get().layers };
+        for (const other of INFO_LAYERS) delete layers[other.id];
+        store.set({ layers: { ...layers, [l.id]: true } });
+      };
+      const list = h("ul", { class: "legend-list layer-legend", "aria-label": `${l.label} legend` });
+      for (const e of l.legend(m)) {
+        list.append(h("li", {},
+          e.colour ? h("span", { class: "chip", style: `background:${e.colour}`, "aria-hidden": "true" }) : null,
+          e.symbol ? h("span", { class: "sym", "aria-hidden": "true" }, e.symbol) : null,
+          e.text,
+        ));
+      }
+      legends.set(l.id, list);
+      body.append(h("div", { class: "layer-row" }, add(l.id, l.label),
+        link("Only", isolate, { "aria-label": `Isolate ${l.label}` })), list);
+    }
+    const g = graphLayers(m);
+    if (g.length) body.append(h("h3", {}, "Show parts"));
+    for (const name of g) body.append(add(name, `${name} parts`));
+    sync();
   };
   store.subscribe((s, p) => {
-    if (JSON.stringify(s.layers) !== JSON.stringify(p.layers)) render();
+    if (s.layers !== p.layers) sync();
   });
   render();
   return { el: pop.el, refresh: render };
 }
 
-/** The environment switcher: production by default, others as differences. */
-export function envChoice(model: () => Model, store: Store): Choice<string> | null {
-  const ss = stages(model());
-  if (!ss.length) return null;
-  const current = () => store.get().env ?? stages(model())[0] ?? "all";
-  const c = radios("Environment", [...ss.map((s) => [s, s] as const), ["all", "All stages"] as const], current(), (v) => {
-    const first = stages(model())[0];
-    store.set({ env: v === first ? null : v });
+export function platformsMenu(model: () => Model, store: Store): Menu {
+  const pop = popover("Platforms", MonitorSmartphone, "platform-choices");
+  const boxes = new Map<string, HTMLElement>();
+  const input = h("input", { type: "search", "aria-label": "Find platforms", placeholder: "Filter targets" });
+  const empty = h("p", { class: "muted small", role: "status" }, "No matching platform.");
+  const filter = () => {
+    const q = input.value.trim().toLowerCase();
+    let found = false;
+    for (const [key, box] of boxes) {
+      box.hidden = !platformName(key).toLowerCase().includes(q);
+      if (!box.hidden) found = true;
+    }
+    empty.hidden = found;
+  };
+  input.addEventListener("input", filter);
+  const sync = () => {
+    const selected = store.get().platforms;
+    for (const [target, box] of boxes) {
+      const control = box.querySelector("ui-checkbox")!;
+      const on = selected.includes(target);
+      if (control.checked !== on) control.checked = on;
+    }
+    pop.label(selected.length ? `Platforms (${selected.length})` : "Platforms");
+  };
+  const render = () => {
+    const all = model().repository.platforms;
+    boxes.clear();
+    clear(pop.body);
+    pop.body.append(h("p", { class: "muted small" }, all.length
+      ? "Show any selected target. Parts without a target stay visible for context."
+      : "No platform targets were found in this revision."));
+    if (all.length) {
+      input.value = "";
+      pop.body.append(input, link("All platforms", () => store.set({ platforms: [] })));
+      for (const target of all) {
+        const box = checkbox([platformName(target)], false, (on) => {
+          const next = new Set(store.get().platforms);
+          if (on) next.add(target);
+          else next.delete(target);
+          store.set({ platforms: [...next].sort() });
+        });
+        boxes.set(target, box);
+        pop.body.append(box);
+      }
+      pop.body.append(empty);
+      filter();
+    }
+    sync();
+  };
+  store.subscribe((s, p) => {
+    if (s.platforms !== p.platforms) sync();
   });
-  store.subscribe(() => c.set(current()));
-  return c;
+  render();
+  return { el: pop.el, refresh: render };
+}
+
+/** Selecting a capability compares its entry points without starting playback. */
+export function capabilitiesMenu(model: () => Model, store: Store): Menu {
+  const pop = popover("Capabilities", null, "capability-choices");
+  const render = () => {
+    const m = model();
+    const choices = m.repository.capabilities;
+    clear(pop.body);
+    pop.el.hidden = !m.repository.software || !choices.size;
+    if (pop.el.hidden) return;
+    const choose = (capability: string | null) => {
+      pop.close();
+      store.set({ capability, tour: null, step: 0 });
+    };
+    pop.body.append(h("p", { class: "muted small" }, "Compare entry points and recorded paths. Open Tours for a step-by-step account."),
+      link("All capabilities", () => choose(null)));
+    for (const [name, parts] of [...choices].sort(([a], [b]) => a.localeCompare(b))) {
+      pop.body.append(button([h("strong", {}, name),
+        h("span", { class: "muted small" }, " " + parts.map((p) => p.node.name).join(", "))],
+        () => choose(name), { class: "menu-item" }));
+    }
+  };
+  render();
+  return { el: pop.el, refresh: render };
+}
+
+/** The environment switcher: production by default, others as differences. */
+export function envChoice(model: () => Model, store: Store): Menu {
+  const current = () => store.get().env ?? defaultStage(model()) ?? "all";
+  const c = radios<string>("Environment", [], current(), (v) => {
+    store.set({ env: v === defaultStage(model()) ? null : v });
+  });
+  const refresh = () => {
+    const ss = stages(model());
+    c.el.hidden = !ss.length && !store.get().env;
+    c.fill([...ss.map((s) => [s, s] as const), ["all", "All stages"]]);
+    c.set(current());
+  };
+  store.subscribe((s, prev) => {
+    if (s.env !== prev.env) {
+      c.el.hidden = !stages(model()).length && !s.env;
+      c.set(current());
+    }
+  });
+  refresh();
+  return { el: c.el, refresh };
 }
 
 /** Published terms: accepted, defined, anchored to parts that exist (E10.3). */

@@ -34,6 +34,9 @@ const KEEP_ATTRS: &[&str] = &[
     "replicas",
     "processes",
     "scope",
+    "ships_as",
+    "platforms",
+    "runtime_role",
 ];
 
 /// What graph redaction found, for redacting the rest of the bundle.
@@ -269,6 +272,7 @@ pub fn graph(g: &mut Graph) -> Redactions {
 /// Redact what the bundle adds to the graph: reasons, glossary, tours.
 pub fn bundle(b: &mut Bundle, r: &Redactions) {
     b.source = None;
+    b.redacted = true;
     b.product.description = b.product.description.as_deref().map(|d| r.text(d));
     for d in &mut b.domains {
         d.description = d.description.as_deref().map(|x| r.text(x));
@@ -284,8 +288,15 @@ pub fn bundle(b: &mut Bundle, r: &Redactions) {
         t.refs = t.refs.iter().map(|x| r.id(x)).collect();
     }
     for t in &mut b.tours {
+        t.title = r.text(&t.title);
         t.description = t.description.as_deref().map(|d| r.text(d));
         for s in &mut t.steps {
+            if let Some(v) = &mut s.via {
+                v.from = r.id(&v.from);
+            }
+            s.condition = s.condition.as_deref().map(|d| r.text(d));
+            s.outcome = s.outcome.as_deref().map(|d| r.text(d));
+            s.gap = s.gap.as_deref().map(|d| r.text(d));
             s.target = r.id(&s.target);
             s.text = r.text(&s.text);
             s.title = s.title.as_deref().map(|x| r.text(x));

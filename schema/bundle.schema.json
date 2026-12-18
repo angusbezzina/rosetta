@@ -47,6 +47,10 @@
         "$ref": "#/$defs/Profile"
       }
     },
+    "redacted": {
+      "description": "True when an export deliberately omits evidence and deployment details.",
+      "type": "boolean"
+    },
     "schema": {
       "description": "Always 1.",
       "type": "integer",
@@ -705,6 +709,65 @@
         "deployment"
       ]
     },
+    "Location": {
+      "type": "object",
+      "properties": {
+        "actual": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "declaration": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "end_line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "file": {
+          "description": "The original reference. Different claims can share a location.",
+          "type": "string"
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "revision": {
+          "description": "Short SHA-256 of this file, including whitespace.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Resolution"
+        },
+        "symbol": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "status"
+      ]
+    },
     "Node": {
       "description": "A system-level part of the product.",
       "type": "object",
@@ -1255,6 +1318,18 @@
         }
       ]
     },
+    "Resolution": {
+      "type": "string",
+      "enum": [
+        "located",
+        "moved",
+        "range_only",
+        "multiple",
+        "missing",
+        "stale",
+        "withheld"
+      ]
+    },
     "Severity": {
       "oneOf": [
         {
@@ -1474,6 +1549,13 @@
           "description": "Link template with `{path}` (absolute) and `{line}`, such as\n`vscode://file/{path}:{line}`.",
           "type": "string"
         },
+        "locations": {
+          "description": "Local evidence resolved in this snapshot. Never embedded in exports.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Location"
+          }
+        },
         "root": {
           "description": "Absolute path of the repo root.",
           "type": "string"
@@ -1495,6 +1577,24 @@
     "StepInfo": {
       "type": "object",
       "properties": {
+        "condition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gap": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "target": {
           "type": "string"
         },
@@ -1505,6 +1605,16 @@
           "type": [
             "string",
             "null"
+          ]
+        },
+        "via": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Via"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -1632,6 +1742,23 @@
         "id",
         "axis",
         "name"
+      ]
+    },
+    "Via": {
+      "description": "The target of the step supplies the third part of the IR edge key.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EdgeKind"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "kind"
       ]
     },
     "ViewInfo": {

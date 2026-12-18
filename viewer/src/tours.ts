@@ -4,8 +4,11 @@
 import { ArrowLeft, ArrowRight, Route } from "lucide";
 import { clear, h } from "./dom";
 import { iconSvg } from "./ink";
-import { postEdit } from "./live";
+import { postEdit, revision } from "./live";
 import type { Model } from "./model";
+import { tourEdge } from "./route";
+import { supported } from "./movement";
+import { locationFor } from "./evidence";
 import type { State, Store } from "./state";
 import { type Popover, button, popover } from "./ui";
 
@@ -14,7 +17,7 @@ export class Tours {
   readonly bar: HTMLElement;
   private readonly list: HTMLElement;
   private readonly pop: Popover;
-  private recording: { title: string; steps: { target: string; title: string; text: string }[] } | null = null;
+  private recording: { rev?: number; title: string; steps: { target: string; title: string; text: string }[] } | null = null;
 
   constructor(
     private readonly model: () => Model,
@@ -54,7 +57,8 @@ export class Tours {
           [h("strong", {}, t.title), h("span", { class: "muted small" }, ` ${t.steps.length} steps`)],
           () => {
             this.pop.close();
-            this.store.set({ tour: t.id, step: 0 });
+            this.store.set({ tour: t.id, step: 0, sel: this.model().resolve(t.steps[0]?.target) ?? null });
+            this.bar.focus();
           },
           { class: "menu-item" },
         ),
@@ -74,35 +78,75 @@ export class Tours {
     const t = this.tour(st);
     if (!t) return;
     const step = Math.max(0, Math.min(t.steps.length - 1, st.step + delta));
-    this.store.set({ step });
+    this.store.set({ step, sel: this.model().resolve(t.steps[step]?.target) ?? null });
+    this.bar.focus();
   }
 
   private update(st: State, prev: State | null): void {
     if (this.recording) return this.renderRecorder();
     const t = this.tour(st);
-    this.bar.hidden = !t;
+    this.bar.hidden = !st.tour;
     clear(this.bar);
-    if (!t) return;
-    const i = Math.min(st.step, t.steps.length - 1);
-    const s = t.steps[i];
-    const target = this.model().resolve(s.target) ?? s.target;
-    // The step drives the selection; a new step moves the camera.
-    if (!prev || prev.tour !== st.tour || prev.step !== st.step) {
-      if (st.sel !== target) queueMicrotask(() => this.store.set({ sel: target }));
+    if (!st.tour) return;
+    const end = h("button", { type: "button", class: "icon-btn", onclick: () => this.store.set({ tour: null, step: 0 }) }, "End tour");
+    if (!t?.steps[st.step]) {
+      this.bar.append(h("p", { role: "status" }, "This tour or step is no longer available."), end);
+      return;
     }
-    const n = this.model().node(target);
+    const m = this.model();
+    const i = st.step;
+    const s = t.steps[i];
+    const target = m.resolve(s.target);
+    // A link may open on a neighbour. Respect explicit selections on refresh.
+    if (target && !st.sel && (!prev || prev.tour !== st.tour || prev.step !== st.step)) {
+      queueMicrotask(() => {
+        if (this.store.get() === st) this.store.set({ sel: target });
+      });
+    }
+    const node = target ? m.node(target) : undefined;
+    const handoff = tourEdge(m, s);
+    const edge = handoff && m.repository.routes.get(t.id)?.edges.has(handoff) ? handoff : undefined;
+    const gap = !node ? `Part unavailable · ${s.target}` :
+      s.via && !edge ? `Unverified connection · ${s.via.from} ${s.via.kind} ${s.target}` : null;
+    const claims = edge?.provenance ?? node?.provenance ?? [];
+    const sources = claims.flatMap((p) => (p.evidence ?? []).flatMap((ev) => {
+      if (edge && (p.by === "manifests" || p.by === "env")) return [];
+      if (!supported({ ...p, evidence: [ev] }, m)) return [];
+      const loc = locationFor(m.bundle, ev);
+      const line = loc?.actual ?? ev.line;
+      return [`${p.source} · ${ev.file}${line ? ":" + line : ""}${loc?.revision ? " · " + loc.revision : ""}`];
+    }));
+    const proof = sources[0] ?? (m.bundle.redacted ? "Evidence withheld" : "Source unverified");
+    const relation = edge
+      ? `${m.node(edge.from)?.name} ${edge.kind} ${node?.name}`
+      : "Suggested order";
+    const nav = h(
+      "div",
+      { class: "tour-nav" },
+      h("button", { type: "button", class: "icon-btn", disabled: i === 0, onclick: () => this.go(-1) }, iconSvg(ArrowLeft, 14), " Back"),
+      h("button", { type: "button", class: "icon-btn", disabled: i === t.steps.length - 1, onclick: () => this.go(1) }, "Next ", iconSvg(ArrowRight, 14)),
+      target && st.sel !== target && h("button", { type: "button", class: "icon-btn", onclick: () => this.go(0) }, "Return to step"),
+      end,
+    );
     this.bar.append(
       h("p", { class: "tour-title" }, h("strong", {}, t.title), h("span", { class: "muted small" }, ` step ${i + 1} of ${t.steps.length}`)),
-      h("h3", { class: "tour-step", "aria-live": "polite" }, s.title ?? n?.name ?? target),
-      h("p", {}, s.text),
-      h(
-        "div",
-        { class: "tour-nav" },
-        h("button", { type: "button", class: "icon-btn", disabled: i === 0, onclick: () => this.go(-1) }, iconSvg(ArrowLeft, 14), " Back"),
-        h("button", { type: "button", class: "icon-btn", disabled: i === t.steps.length - 1, onclick: () => this.go(1) }, "Next ", iconSvg(ArrowRight, 14)),
-        h("button", { type: "button", class: "icon-btn", onclick: () => this.store.set({ tour: null, step: 0 }) }, "End tour"),
-      ),
+      h("h3", { class: "tour-step", "aria-live": "polite" }, gap ?? s.title ?? node?.name ?? s.target),
     );
+    if (!gap) {
+      this.bar.append(
+        h("p", {}, s.condition && h("strong", {}, s.condition + " · "), s.text,
+          s.outcome && sources.length > 0 && h("strong", {}, " " + s.outcome)),
+        h("p", { class: "small muted", "data-relation": edge && [edge.from, edge.kind, edge.to].join(" ") }, relation, " · ", proof),
+      );
+      if (sources.length > 1) {
+        this.bar.append(h("details", { class: "small" },
+          h("summary", {}, `${sources.length - 1} more references`),
+          ...sources.slice(1).map((ref) => h("p", {}, ref)),
+        ));
+      }
+      if (s.gap) this.bar.append(h("p", {}, h("strong", {}, "Evidence gap · "), s.gap));
+    }
+    this.bar.append(nav);
   }
 
   // ── recording ────────────────────────────────────────────────────────────
@@ -110,7 +154,7 @@ export class Tours {
   private startRecording(): void {
     this.pop.close();
     this.store.set({ tour: null, step: 0 });
-    this.recording = { title: "", steps: [] };
+    this.recording = { rev: revision(this.model().bundle), title: "", steps: [] };
     this.renderRecorder();
   }
 
@@ -158,7 +202,7 @@ export class Tours {
             onclick: async () => {
               const t = r.title.trim() || "Untitled tour";
               try {
-                const res = await postEdit({ op: "tour", id: t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), title: t, steps: r.steps.map((s) => ({ target: s.target, text: s.text })) });
+                const res = await postEdit({ op: "tour", id: t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), title: t, steps: r.steps.map((s) => ({ target: s.target, text: s.text })) }, r.rev);
                 this.recording = null;
                 status.textContent = `Saved to ${res.files.join(", ")}.`;
                 this.update(this.store.get(), null);

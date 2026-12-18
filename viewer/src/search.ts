@@ -1,6 +1,7 @@
 // Search with focus (E6.4): an ARIA combobox. Picking a result selects the
 // part everywhere and brings it into view.
 import { clear, h } from "./dom";
+import { hiddenReason } from "./layers";
 import type { Model } from "./model";
 import type { Store } from "./state";
 
@@ -25,7 +26,7 @@ export class Search {
       "aria-expanded": "false",
       "aria-controls": "search-results",
       "aria-label": "Search parts",
-      placeholder: "Search parts  /",
+      placeholder: "Search parts, platforms, tours  /",
       autocomplete: "off",
       value: store.get().q,
     });
@@ -33,10 +34,17 @@ export class Search {
     this.input.addEventListener("keydown", (ev) => this.key(ev));
     this.input.addEventListener("blur", () => setTimeout(() => this.close(), 150));
     this.el = h("div", { class: "search" }, this.input, this.list);
+    store.subscribe((st) => {
+      if (this.input.value !== st.q) {
+        this.input.value = st.q;
+        this.close();
+      }
+    });
   }
 
   setModel(m: Model): void {
     this.model = m;
+    if (!this.list.hidden) this.run();
   }
 
   focus(): void {
@@ -65,7 +73,7 @@ export class Search {
             },
           },
           h("span", {}, n.name),
-          h("span", { class: "muted small" }, ` ${n.id}`),
+          h("span", { class: "muted small" }, " " + (hiddenReason(this.model, this.store.get(), n.id) ?? n.id)),
         ),
       );
     });
@@ -90,6 +98,9 @@ export class Search {
 
   private close(): void {
     this.list.hidden = true;
+    this.active = -1;
+    this.results = [];
+    this.input.removeAttribute("aria-activedescendant");
     this.input.setAttribute("aria-expanded", "false");
   }
 

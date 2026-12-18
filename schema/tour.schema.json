@@ -31,9 +31,50 @@
     "step"
   ],
   "$defs": {
+    "EdgeKind": {
+      "description": "How two parts relate: a connection kind one of the product's profiles declares, such as `calls` or `reads` in the software profile.",
+      "type": "string",
+      "enum": [
+        "calls",
+        "publishes",
+        "consumes",
+        "reads",
+        "writes",
+        "runs_on",
+        "ships_to",
+        "deploys_to",
+        "owned_by",
+        "carries",
+        "moves"
+      ]
+    },
     "Step": {
       "type": "object",
       "properties": {
+        "condition": {
+          "description": "When this branch applies.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "gap": {
+          "description": "Where the evidence stops.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "outcome": {
+          "description": "State reached on this branch.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "target": {
           "description": "The part or edge endpoint to focus.",
           "type": "string"
@@ -47,12 +88,41 @@
             "null"
           ],
           "default": null
+        },
+        "via": {
+          "description": "An explicit flow from a previous stop. Omit for narrative order.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Via"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "additionalProperties": false,
       "required": [
         "target",
         "text"
+      ]
+    },
+    "Via": {
+      "description": "The target of the step supplies the third part of the IR edge key.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EdgeKind"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "kind"
       ]
     }
   }

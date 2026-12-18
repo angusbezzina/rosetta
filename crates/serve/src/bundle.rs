@@ -45,6 +45,9 @@ pub struct Bundle {
     /// server sets it; exports never carry paths from the machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<SourceInfo>,
+    /// True when an export deliberately omits evidence and deployment details.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub redacted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -146,6 +149,34 @@ pub struct StepInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<rosetta_overlay::schema::Via>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap: Option<String>,
+}
+
+impl From<&rosetta_overlay::schema::Step> for StepInfo {
+    fn from(s: &rosetta_overlay::schema::Step) -> Self {
+        Self {
+            target: s.target.get_ref().clone(),
+            title: s.title.clone(),
+            text: s.text.clone(),
+            via: s.via.clone(),
+            condition: s.condition.clone(),
+            outcome: s.outcome.clone(),
+            gap: s.gap.clone(),
+        }
+    }
+}
+
+impl StepInfo {
+    pub fn edge<'a>(&self, graph: &'a Graph) -> Option<&'a rosetta_ir::Edge> {
+        self.via.as_ref()?.edge(graph, &self.target)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -182,6 +213,9 @@ pub struct SourceInfo {
     /// Link template with `{path}` (absolute) and `{line}`, such as
     /// `vscode://file/{path}:{line}`.
     pub editor: String,
+    /// Local evidence resolved in this snapshot. Never embedded in exports.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locations: Vec<crate::evidence::Location>,
 }
 
 /// What goes into a bundle besides the graph and layouts.
@@ -227,6 +261,7 @@ fn owners_of(codeowners: &str, domain: &str) -> Vec<String> {
 pub fn build(graph: Graph, layouts: Layouts, i: &Inputs) -> Bundle {
     let mut b = Bundle {
         schema: BUNDLE_VERSION,
+        redacted: false,
         product: ProductInfo {
             name: i
                 .root
@@ -412,16 +447,7 @@ pub fn build(graph: Graph, layouts: Layouts, i: &Inputs) -> Bundle {
             id: t.value.id.get_ref().clone(),
             title: t.value.title.clone(),
             description: t.value.description.clone(),
-            steps: t
-                .value
-                .steps
-                .iter()
-                .map(|s| StepInfo {
-                    target: s.target.get_ref().clone(),
-                    title: s.title.clone(),
-                    text: s.text.clone(),
-                })
-                .collect(),
+            steps: t.value.steps.iter().map(StepInfo::from).collect(),
         });
     }
     b.tours.sort_by(|x, y| x.id.cmp(&y.id));

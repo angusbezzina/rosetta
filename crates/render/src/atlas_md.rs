@@ -481,17 +481,8 @@ pub fn markdown(b: &Bundle) -> String {
             if let Some(desc) = &t.description {
                 let _ = write!(s, "{}\n\n", one_line(desc));
             }
-            let steps: Vec<tours::Step> = t
-                .steps
-                .iter()
-                .map(|st| tours::Step {
-                    target: &st.target,
-                    title: st.title.as_deref(),
-                    text: &st.text,
-                })
-                .collect();
-            s.push_str(&tours::steps_markdown(&steps, g));
-            let _ = write!(s, "\n```mermaid\n{}```\n\n", tours::sequence(&steps, g));
+            s.push_str(&tours::steps_markdown(&t.steps, g));
+            let _ = write!(s, "\n```mermaid\n{}```\n\n", tours::sequence(&t.steps, g));
         }
     }
 

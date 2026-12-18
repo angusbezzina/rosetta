@@ -79,4 +79,3 @@ flowchart LR
 | ↳ shoulder_link (`link:heron/shoulder-link`) | link | mass 3.7 kg |  |
 | ↳ upper_arm_link (`link:heron/upper-arm-link`) | link | mass 8.4 kg |  |
 | ↳ wrist_link (`link:heron/wrist-link`) | link | mass 1.2 kg |  |
-
