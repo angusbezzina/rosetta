@@ -40,6 +40,9 @@ Rosetta checkout. Cargo embeds the viewer in the binary.
 cargo run --release --locked -p rosetta-cli -- atlas serve ../your-repo --open
 ```
 
+If Cargo stalls before it prints `Running`, use the
+[startup launcher](docs/serve.md#troubleshooting-cargo-startup) to see which step is waiting.
+
 Choose **Open Atlas** for the detailed Map, World and authoring tools.
 The [Fieldbook walkthrough](fixtures/journeys/README.md) includes seven
 reviewed journeys you can explore offline. Without an authored tour,

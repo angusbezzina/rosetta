@@ -31,6 +31,32 @@ Keep the terminal open for live updates. Press Ctrl-C to stop the server.
 If the browser loses the connection during startup, look for an error
 in the terminal and restart the command before retrying.
 
+### Troubleshooting Cargo startup
+
+If the terminal stays blank before Cargo prints `Running`, stop that attempt
+with Ctrl-C. From the Rosetta checkout, use the optional Python 3 launcher.
+
+```sh
+python3 scripts/serve.py ../your-repo --open
+```
+
+It prints the Cargo path before invoking it, checks the compiler, builds
+the locked release and starts the executable Cargo reports. While a step
+is running, it prints the elapsed time and process ID every five seconds.
+
+If the error names a Cargo wrapper, use `--direct` as the first argument
+to try the toolchain selected by Rustup for this checkout.
+
+```sh
+python3 scripts/serve.py --direct ../your-repo --port 4319 --open
+```
+
+This mode puts the toolchain first on `PATH`, clears the `CARGO`, `RUSTC`,
+`RUSTC_WRAPPER` and `RUSTC_WORKSPACE_WRAPPER` environment overrides for the
+run and limits Cargo to two build jobs. It leaves your shell settings alone.
+If even `rustup which cargo` fails with `Resource temporarily unavailable`,
+check for repeated build processes before retrying.
+
 ## The server (E8.1)
 
 The server is axum with a WebSocket, and it binds to `127.0.0.1` by
