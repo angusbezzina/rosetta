@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Send a message · Virgil · Rosetta</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="cutaway.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <strong class="brand"><svg width="31" height="34" viewBox="0 0 32 34" aria-hidden="true"><path fill="#213541" d="M0 23l16-8 16 8-16 9z"/><path fill="#298279" stroke="#fffef9" stroke-width="2" d="M0 17l16-8 16 8-16 9z"/><path fill="#e44c2b" stroke="#fffef9" stroke-width="2" d="M0 11l16-9 16 9-16 9z"/></svg>Rosetta</strong>
+    <span class="project">Virgil</span>
+    <span id="pin" class="mono"></span>
+    <a href="/atlas" target="_blank" rel="noopener">Open Atlas ↗</a>
+  </header>
+  <p id="loading" role="status">Opening the local message journey…</p>
+  <main hidden>
+    <section class="map" aria-label="Message map">
+      <div class="toolbar">
+        <div role="group" aria-label="View">
+          <button id="flat" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M2 5 8 3l5 2 5-2v12l-5 2-5-2-6 2zM8 3v12M13 5v12"/></svg>2D map</button>
+          <button id="solid" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="m10 1 8 4v10l-8 4-8-4V5zM2 5l8 5 8-5m-8 5v9"/></svg>3D cutaway</button>
+        </div>
+        <button id="reset" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 20 20"><path d="M2 8a8 8 0 1 1 1 7M2 2v6h6"/></svg></button>
+      </div>
+      <div id="stage">
+        <div id="plan"></div>
+        <div id="model" hidden></div>
+      </div>
+      <div class="map-foot">
+        <p id="hint" role="status">Select any part to explore</p>
+        <label id="separation" hidden>Peel layers <input id="peel" type="range" min="0" max="100" value="65"><output for="peel">65%</output></label>
+        <div class="legend"><span>Proposed route</span><span>Optional after commit</span></div>
+      </div>
+    </section>
+    <aside>
+      <section id="start" hidden>
+        <p class="overline">Virgil · Atlas</p>
+        <h1>What do you want to understand?</h1>
+        <button id="choose"><span id="name"></span><span aria-hidden="true">→</span></button>
+        <p class="explain">Follow a message from the desktop to storage. Check what the code can tell you about delivery.</p>
+        <ol id="stops"></ol>
+      </section>
+      <section id="journey" hidden>
+        <button id="back">← <span>Capabilities</span></button>
+        <div class="row"><p class="overline" id="progress"></p><nav id="numbers" aria-label="Journey steps"></nav></div>
+        <div aria-live="polite"><h1 id="title"></h1><p id="summary"></p></div>
+        <p id="gap" hidden></p>
+        <div class="byline"><span class="overline">Responsible part</span><strong id="owner"></strong></div>
+        <details id="definition"><summary id="term"></summary><p id="meaning"></p></details>
+        <details id="source">
+          <summary>Inspect evidence</summary>
+          <p id="relationship"></p>
+          <div id="sources" role="group" aria-label="Evidence type">
+            <button id="code">Code</button><button id="infra">Infrastructure</button>
+          </div>
+          <div id="path" class="mono"></div>
+          <pre id="excerpt" tabindex="0" aria-label="Source excerpt"></pre>
+          <button id="expand" class="text">Show context</button>
+        </details>
+        <details id="proposal">
+          <summary>Review proposed claim</summary>
+          <p id="purpose"></p><p id="reason"></p>
+          <button id="preview">Preview correction</button>
+          <div id="review" role="status"></div>
+          <button id="apply" hidden>Apply reviewed change</button>
+          <button id="undo" hidden>Undo correction</button>
+        </details>
+        <div class="actions">
+          <button id="prev">← Previous</button>
+          <button id="next">Next step →</button>
+        </div>
+      </section>
+      <footer class="mono"></footer>
+    </aside>
+  </main>
+</body>
+</html>

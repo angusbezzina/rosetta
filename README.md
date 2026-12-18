@@ -7,7 +7,7 @@ One binary that keeps people and agents on the same words and the same map.
 
 Independent of Virgil; works with it. Planning lives in beads (`bd ready`).
 
-The first local-repository journey has a [reproducible Virgil pilot](examples/virgil-pilot/README.md), including a structural change review and an explicit human evaluation protocol.
+The first local-repository journey has a [reproducible Virgil pilot](examples/virgil-pilot/README.md), including a structural change review and an explicit human evaluation protocol. The separate [message prototype](examples/virgil-message/README.md) follows a channel message through matching 2D and 3D views on the same pinned revision.
 
 Agents can use the [Rosetta skill](skills/rosetta/SKILL.md). Run `rosetta agents-snippet` for a three-line pointer to paste into a repository's `AGENTS.md` or `CLAUDE.md`.
 

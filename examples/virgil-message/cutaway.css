@@ -1,0 +1,62 @@
+.cutaway {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.cutaway canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  filter: drop-shadow(0 8px 5px #192f401a);
+}
+
+.cutaway canvas:active { cursor: grabbing; }
+
+.cutaway .cutaway-label {
+  position: absolute;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  width: max-content;
+  min-height: 32px;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid #b7bfbc;
+  border-radius: 6px;
+  color: #243743;
+  background: #fffef9;
+  font: 600 13px/1.3 "Space Grotesk Variable", sans-serif;
+  box-shadow: 0 2px 3px #2537410b;
+  cursor: pointer;
+}
+
+.cutaway-label::before {
+  content: attr(data-number);
+  font: 500 11px/1.5 "IBM Plex Mono", monospace;
+}
+
+.cutaway .cutaway-label[aria-pressed="true"] {
+  background: #fff5ef;
+  border-color: #e44c2b;
+  color: #aa3218;
+}
+
+.cutaway .cutaway-label:hover { border-color: currentColor; }
+
+.cutaway-label::after {
+  content: "";
+  position: absolute;
+  height: 7px;
+  background:
+    radial-gradient(circle closest-side, currentColor 75%, transparent) var(--end) center / 7px 7px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
+  width: var(--leader);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.cutaway-label[data-side="left"]::after { left: 100%; --end: right; }
+.cutaway-label[data-side="right"]::after { right: 100%; --end: left; }
+.cutaway-label[data-side="bottom"]::after { display: none; }
