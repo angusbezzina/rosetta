@@ -3,6 +3,7 @@
 @import "./explorer/connections.css";
 @import "./explorer/map.css";
 @import "./explorer/cutaway.css";
+@import "./explorer/assistant.css";
 
 .startup {
   display: grid;

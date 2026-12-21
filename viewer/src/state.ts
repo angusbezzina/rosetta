@@ -30,6 +30,11 @@ export interface State {
   pose: string | null;
   tour: string | null;
   step: number;
+  stepOnly: boolean;
+  /** Inspect a stop itself without leaving the active journey. */
+  inspect: boolean;
+  /** Drill into one raw connection while preserving the originating selection. */
+  relation: string | null;
   /** An overview group is distinct from a graph part. */
   group: string | null;
   /** The relationships to explore, independent of how the map is drawn. */
@@ -51,6 +56,9 @@ export const DEFAULTS: State = {
   pose: null,
   tour: null,
   step: 0,
+  stepOnly: false,
+  inspect: false,
+  relation: null,
   group: null,
   lens: "structure",
 };
@@ -89,6 +97,9 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
     pose: p.get("pose") ?? null,
     tour: p.get("tour") ?? null,
     step: Number.isFinite(step) && step >= 0 ? step : 0,
+    stepOnly: !!p.get("tour") && p.get("focus") === "step",
+    inspect: !!p.get("tour") && p.get("inspect") === "1",
+    relation: p.get("relation") || null,
     group: p.has("sel") ? null : p.get("group"),
     lens: oneOf(p.get("lens"), LENSES, base.lens),
   };
@@ -114,7 +125,10 @@ export function toHash(s: State, base: State = DEFAULTS, includeView = false): s
   if (s.capability) p.set("capability", s.capability);
   if (s.env) p.set("env", s.env);
   if (s.pose) p.set("pose", s.pose);
+  if (s.relation) p.set("relation", s.relation);
   if (s.tour) {
+    if (s.stepOnly) p.set("focus", "step");
+    if (s.inspect) p.set("inspect", "1");
     p.set("tour", s.tour);
     if (s.step) p.set("step", String(s.step));
   }
@@ -141,6 +155,12 @@ export class Store {
     const prev = this.s;
     const next = { ...prev, ...patch };
     if (next.sel) next.group = null;
+    if (!next.tour) {
+      next.inspect = next.stepOnly = false;
+      next.step = 0;
+    }
+    if (!("relation" in patch) && (["sel", "group", "tour", "step", "lens", "platforms", "capability", "env", "layers"] as const)
+      .some(k => k in patch && patch[k] !== prev[k])) next.relation = null;
     if (sameState(prev, next)) return;
     this.s = next;
     for (const l of this.listeners) l(next, prev);

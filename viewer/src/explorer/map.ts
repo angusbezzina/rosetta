@@ -1,5 +1,6 @@
 import { h, s } from "../dom";
 import { landmarkLabel, type Landmark, type Plan, type Shape } from "./plan";
+import { lane, linkAttrs } from "./paths";
 
 // Small field drawings on a common 140 × 108 sheet. Only this constant
 // artwork is parsed as SVG. Repository labels go through text nodes.
@@ -134,7 +135,7 @@ function journeyGrid(plan: Plan, width: number, height: number, caption: number)
     const y = rowHeight * (row + 0.5) - caption / 2;
     return Array.from({ length: count }, (_, i) => ({ x: cell * (i + 0.5), y, width: cell, row }));
   });
-  if (plan.edges.length) untangle(slots, width, plan.nodes, plan);
+  if (plan.edges.length && n <= 12) untangle(slots, width, plan.nodes, plan);
   return { nodes: plan.nodes, slots, zones: [], rowHeight };
 }
 
@@ -269,7 +270,7 @@ function elbow(points: number[][]) {
 
 function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, caption: number,
   compact: boolean, bounds: Box, occupied: Box[]) {
-  const svg = s("svg", { class: "sheet-links", "aria-hidden": "true" });
+  const svg = s("svg", { class: "sheet-links", role: "group", "aria-label": "Connection evidence" });
   const journey = plan.nodes.every((p) => p.number);
   const labels: { edge: Plan["edges"][number]; x: number; y: number; horizontal: boolean; focus: boolean; direction: number; bends: number[][] }[] = [];
   const touches = (edge: Plan["edges"][number]) => plan.selected === edge.from || plan.selected === edge.to;
@@ -279,9 +280,8 @@ function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, ca
     const a = places.get(edge.from)!, b = places.get(edge.to)!;
     const dx = b.x - a.x, dy = b.y - a.y;
     const signX = Math.sign(dx), signY = Math.sign(dy);
-    const reversed = plan.edges.some((e) => e.from === edge.to && e.to === edge.from);
-    // Parallel arrows retain direction when a request has a sourced reply.
-    const gap = reversed ? (compact ? 5 : 8) : 0;
+    // Separate directions, reads and writes, including in a crowded tier.
+    const gap = lane(edge, plan.edges, compact ? 11 : 18);
     // Separate the bend from any straight connection using that column.
     const inset = journey && dy && Math.abs(dx) > 58 ? signX * (compact ? 10 : 18) : 0;
     const x1 = a.x - signY * gap + inset, x2 = b.x - signY * gap - inset;
@@ -316,6 +316,13 @@ function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, ca
       }
       angle = dx > 0 ? 0 : Math.PI;
       d = elbow([[x1, y1], [x1, y], [x2, y], [x2, y2]]);
+      // A fan-out from one actor shares a trunk. Mark the individual
+      // branches at the destination so every arrow names one endpoint.
+      if (a.centered && dy && dx) {
+        x = x2;
+        y = a.y + caption / 2 + signY * (compact ? 9 : 11);
+        angle = signY * Math.PI / 2;
+      }
     } else if (dy) {
       y += caption / 2;
       x += dx * caption / (2 * dy);
@@ -326,9 +333,9 @@ function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, ca
       class: "sheet-arrow", d: `M-${size} -${size}L${size} 0 -${size} ${size}Z`,
       transform: `translate(${x} ${y}) rotate(${angle * 180 / Math.PI})`,
     });
-    svg.append(s("g", { class: "sheet-link" + (focus ? " is-focused" : ""),
-      "data-from": edge.from, "data-to": edge.to }, s("title", {}, edge.label),
-      s("path", { d, "stroke-dasharray": edge.conditional ? "6 5" : null }), arrow));
+    svg.append(s("g", { class: "sheet-link" + (focus ? " is-focused" : ""), ...linkAttrs(edge) },
+      s("title", {}, edge.label), s("path", { class: "path-hit", d }),
+      s("path", { class: "shaft", d, "stroke-dasharray": edge.conditional ? "6 5" : null }), arrow));
     occupied.push({ x: x - size - 2, y: y - size - 2, w: size * 2 + 4, h: size * 2 + 4 });
     if (edge.verb) labels.push({ edge, x, y, focus, horizontal: Math.abs(Math.cos(angle)) > .7, direction: signX, bends });
   }
@@ -342,16 +349,23 @@ function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, ca
       Math.abs(other.y - y) < 32 && Math.abs(other.x - x) < (compact ? 185 : 320))) continue;
     const w = Math.ceil(verb.length * print * .61) + 10, h = print + 5;
     const side = w / 2 + (compact ? 10 : 13);
-    const choices = horizontal ? [[side * direction, 0], [-side * direction, 0], [0, -15], [0, 15]]
+    const choices = horizontal ? [[side * direction, 0], [-side * direction, 0], [0, -16], [0, 16],
+      [-side, -16], [side, -16], [-side, 16], [side, 16]]
       : [[side, 0], [-side, 0], [side, 12], [-side, 12], [side, -10], [-side, -10], ...bends];
+    if (horizontal && (edge.relations?.length ?? 0) > 1) {
+      for (const dist of [side + 24, side + 48]) {
+        for (const offset of [-19, 19, -30, 30]) choices.push([-dist, offset], [dist, offset]);
+      }
+    }
     for (const [dx, dy] of choices) {
       const box = { x: x + dx - w / 2, y: y + dy - h / 2, w, h };
       if (box.x < 1 || box.x + w > bounds.w - 1 || box.y < 1 || box.y + h > bounds.h - 1) continue;
       if (occupied.some((b) => overlaps(box, b))) continue;
       printed.push({ verb, x, y });
       occupied.push({ x: box.x - 4, y: box.y - 2, w: box.w + 8, h: box.h + 4 });
-      svg.append(s("g", { class: "sheet-verb" + (focus ? " is-focused" : ""),
-        "data-from": edge.from, "data-to": edge.to },
+      svg.append(s("g", { class: "sheet-verb" + (focus ? " is-focused" : ""), "aria-hidden": "true",
+        "data-from": edge.from, "data-to": edge.to, "data-kind": edge.kind },
+        horizontal && dx && dy ? s("line", { x1: x, y1: y, x2: x + dx, y2: y + dy, stroke: "currentColor", "stroke-width": 1 }) : null,
         s("rect", { x: box.x, y: box.y, width: w, height: h, rx: 4 }),
         s("text", { x: x + dx, y: y + dy + print * .34, "text-anchor": "middle", "font-size": print }, verb)));
       break;
@@ -369,7 +383,7 @@ function landmark(node: Landmark, selected: boolean, select: (id: string) => voi
   const count = node.members.length;
   const label = landmarkLabel(node);
   return h("button", {
-    type: "button", class: "sheet-part", "data-id": node.id, "aria-label": label, title: label,
+    type: "button", class: "sheet-part" + (node.muted ? " is-muted" : ""), "data-id": node.id, "aria-label": label, title: label,
     "aria-pressed": String(selected), onclick: () => select(node.id),
   }, picture,
   count > 1 && h("span", { class: "sheet-count" }, count + " "),
@@ -399,6 +413,20 @@ export function drawMap(host: HTMLElement, plan: Plan, select: (id: string) => v
   }
 
   const journey = plan.nodes.every((n) => n.number);
+  const long = plan.nodes.length > 12;
+  const dense = !journey && plan.nodes.length > 7;
+  if (long || dense) {
+    sheet.classList.add("scrollable");
+    const bands = [...new Set(plan.nodes.map(n => n.tier))];
+    const count = (limit: number) => bands.reduce((n, tier) =>
+      n + Math.ceil(plan.nodes.filter(p => p.tier === tier).length / limit), 0);
+    // Allow the dense tiers to scroll inside their own pane. This keeps
+    // the rail and its step controls reachable on phone-sized screens.
+    const rows = journey ? Math.ceil(plan.nodes.length / 3) : Math.max(4,
+      count(4) - Number(bands.length > 3) - Number(plan.lens === "flow" && plan.nodes.filter(n => !n.tier).length === 1));
+    sheet.style.setProperty("--phone-map", rows * (plan.nodes.some(n => n.detail) ? 117 : 105) + "px");
+    sheet.style.setProperty("--wide-map", (journey ? rows : Math.max(4, count(7) - 1)) * 110 + "px");
+  }
   const tierName = (tier: number) => plan.tiers?.[tier] ?? ["Entry points", "Compute", "Storage", "Integrations"][tier] ?? "";
   for (const node of plan.nodes) {
     const links = plan.edges.filter((e) => e.from === node.id || e.to === node.id);
@@ -442,7 +470,8 @@ export function drawMap(host: HTMLElement, plan: Plan, select: (id: string) => v
     const hasLinks = !!plan.edges.length;
     for (const [id, button] of buttons) {
       const slot = places.get(id)!;
-      const air = journey ? (compact ? 18 : 30) : (compact ? 21 : 28);
+      const branch = !journey && plan.lens === "flow" && slot.row === 0 && !slot.centered;
+      const air = journey ? (compact ? 18 : 30) : branch ? (compact ? 39 : 42) : (compact ? 29 : 30);
       const space = rowHeight - labelHeight - (hasLinks ? air : air - 6);
       const size = Math.min(224, slot.width * (hasLinks ? .81 : .9), Math.max(40, space * 1.25));
       button.style.left = slot.x + "px";
@@ -473,6 +502,8 @@ export function drawMap(host: HTMLElement, plan: Plan, select: (id: string) => v
     paper.append(connectors(plan, places, rowHeight, caption, compact, bounds, occupied));
   };
   layout();
+  const active = plan.selected && buttons.get(plan.selected);
+  host.scrollTop = active ? Math.max(0, active.offsetTop - host.clientHeight / 2) : 0;
   const observer = new ResizeObserver(() => {
     if (!sheet.isConnected) observer.disconnect();
     else layout();

@@ -1,17 +1,18 @@
 // Default software viewer. The server and the offline file use this same entry.
-import { ArrowUpRight, Box, ListTree, Map as MapIcon, Network, PackageOpen, RotateCcw, Server, SlidersHorizontal, Workflow } from "lucide";
+import { ArrowUpRight, Box, ListTree, Map as MapIcon, Network, PackageOpen, RotateCcw, Server, Workflow } from "lucide";
 import { mount as mountAtlas, type App, type AppOptions } from "../app";
-import { capabilitiesMenu, envChoice, glossaryMenu, layersMenu, platformsMenu } from "../controls";
+import { explorerMenus } from "./menus";
+import { assistant } from "./assistant";
+import { attachPaths } from "./paths";
 import { h, s } from "../dom";
 import { iconSvg } from "../ink";
-import { stages } from "../layers";
 import { Model, type Bundle } from "../model";
 import { OutlineView } from "../outline";
 import { Queue } from "../queue";
 import { Search } from "../search";
 import { DEFAULTS, fromHash, LENSES, Store, toHash, type Lens, type State } from "../state";
 import { studyPlan } from "../study";
-import { button, popover } from "../ui";
+import { button } from "../ui";
 import { drawMap, releaseMap } from "./map";
 import { project, type Plan } from "./plan";
 import { goTo, sidebar } from "./sidebar";
@@ -23,7 +24,7 @@ let page: AbortController | undefined;
 /** Match sidebar rows to aggregate arrows. A connection inside one
  * collapsed group highlights its label without inventing a self-loop. */
 function traceConnections(main: HTMLElement, stage: HTMLElement) {
-  const match = ".sheet-part, .cutaway-label, [data-relation], .sheet-link";
+  const match = ".sheet-part, .cutaway-label, [data-relation], .sheet-link, .cutaway-link, .sheet-verb, .cutaway-verbs g";
   let active: Element | null = null;
   const show = (target: Element | null) => {
     const item = target?.closest<HTMLElement | SVGElement>(match) ?? null;
@@ -34,7 +35,8 @@ function traceConnections(main: HTMLElement, stage: HTMLElement) {
     for (const g of stage.querySelectorAll<SVGElement>("g[data-from][data-to]")) {
       const { from, to } = g.dataset;
       const traced = item?.dataset.id ? item.dataset.id === from || item.dataset.id === to
-        : item && item.dataset.from === from && item.dataset.to === to;
+        : item && item.dataset.from === from && item.dataset.to === to &&
+          (!item.dataset.kind || !g.dataset.kind || item.dataset.kind === g.dataset.kind);
       g.classList.toggle("traced", !!traced);
       if (traced) {
         ids.add(from);
@@ -91,20 +93,17 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
   }
   const store = new Store(read());
   const search = new Search(model, store);
-  const platforms = platformsMenu(() => model, store);
-  const layers = layersMenu(() => model, store, true);
-  const glossary = glossaryMenu(() => model, store);
-  const capabilities = capabilitiesMenu(() => model, store);
-  const environment = envChoice(() => model, store);
-  const stageMenu = popover("Environment", SlidersHorizontal);
-  stageMenu.body.append(environment.el);
+  const field = search.el.querySelector("input")!;
+  field.placeholder = "Find on map";
+  field.setAttribute("aria-label", "Find on map");
+  field.setAttribute("aria-keyshortcuts", "/");
+  search.el.append(h("kbd", { "aria-hidden": "true" }, "/"));
   const queue = opts.live ? new Queue(store, () => model, swap) : null;
   const projectName = h("span", { class: "ex-project" }, bundle.product.name);
   const open = h("a", { class: "ex-open", target: "_blank", rel: "noopener" }, "Open Atlas", iconSvg(ArrowUpRight, 15));
-  const header = h("header", { class: "ex-bar" }, wordmark(), projectName,
-    h("span", { class: "ex-pin" }, opts.live ? "Live" : bundle.redacted ? "Redacted" : "Snapshot"),
-    search.el, glossary.el, queue?.button, open);
-
+  const menus = explorerMenus(() => model, store, open, queue?.button);
+  const brand = h("div", { class: "ex-identity" }, wordmark(), projectName,
+    h("span", { class: "ex-pin" }, opts.live ? "Live" : bundle.redacted ? "Redacted" : "Snapshot"));
   const viewButtons = ([
     ["map", "2D map", MapIcon], ["world", "3D cutaway", Box], ["outline", "Outline", ListTree],
   ] as const).map(([view, label, icon]) =>
@@ -135,16 +134,20 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
   });
   let sliding = false;
   slider.addEventListener("input", () => {
-    choose(LENSES[slider.valueAsNumber]);
-    sliding = true;
+    if (LENSES[slider.valueAsNumber] !== store.get().lens) {
+      choose(LENSES[slider.valueAsNumber]);
+      sliding = true;
+    }
   });
-  slider.addEventListener("change", () => { sliding = false; });
+  for (const event of ["change", "blur", "pointercancel"]) slider.addEventListener(event, () => { sliding = false; });
   const stops = LENSES.map(lens => {
     const [label, icon] = options[lens];
     return button([iconSvg(icon, 16), label], () => choose(lens),
       { "data-lens": lens, tabindex: "-1" });
   });
   const lenses = h("div", { class: "ex-lenses" }, ...stops, slider);
+  const header = h("header", { class: "ex-bar" }, brand, lenses,
+    h("div", { class: "ex-tools" }, search.el, menus.more));
   const side = h("aside", { class: "ex-side", "aria-label": "Explore repository", tabindex: -1 });
   let cutaway: ReturnType<Cutaway["mountCutaway"]> | undefined;
   let outline: OutlineView | undefined;
@@ -161,14 +164,15 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
     cutaway?.reset();
     outline?.fitOverview();
   }, { class: "ex-overview" });
-  const filters = h("nav", { class: "ex-filters", "aria-label": "Map options" },
-    overview, platforms.el, capabilities.el, layers.el, stageMenu.el);
+  const filters = h("nav", { class: "ex-filters", "aria-label": "Map options" }, overview, menus.filters);
   const toolbar = h("div", { class: "ex-toolbar" }, views, reset, filters);
-  const surface = h("section", { class: "ex-map", "aria-label": "Repository map" }, toolbar, lenses, stage,
+  const surface = h("section", { class: "ex-map", "aria-label": "Repository map" }, toolbar, stage,
     h("div", { class: "ex-foot" }, hint, legend));
-  const main = h("main", {}, surface, side);
+  const ask = assistant(() => model, store, !!opts.live, signal);
+  const main = h("main", {}, surface, side, ask.launcher);
+  const syncPaths = attachPaths(stage, () => plan, store, () => model);
   const clearTrace = traceConnections(main, stage);
-  root.replaceChildren(h("div", { class: "explorer" }, header, main, queue?.dialog));
+  root.replaceChildren(h("div", { class: "explorer" }, header, main, ask.panel, queue?.dialog));
 
   function pick(id: string) {
     const st = store.get();
@@ -184,7 +188,7 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
         return;
       }
     }
-    store.set({ sel: id });
+    store.set({ sel: id, relation: null });
   }
 
   function fallback() {
@@ -238,62 +242,79 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
       else void startCutaway();
     } else {
       if (!outline) {
-        outline = new OutlineView(model, store);
+        outline = new OutlineView(model, store, () => plan, pick);
         table.replaceChildren(outline.el);
       } else if (!prev || prev.view !== "outline") outline.reload(model, st);
       else outline.update(st, prev);
     }
     const route = st.tour ? model.repository.routes.get(st.tour) : undefined;
-    const canTrace = st.lens !== "structure" && plan.edges.length && window.matchMedia?.("(hover: hover)").matches;
+    const canTrace = st.lens !== "structure" && plan.edges.length;
     hint.textContent = failure ? "3D unavailable. Your selection is on the 2D map." :
-      canTrace && st.view !== "outline" ? (is3D ? "Drag to orbit · " : "") + "Hover a connection to trace it" :
+      canTrace && st.view !== "outline" ? (is3D ? "Drag to orbit · " : "") + "Select an arrow to see its sources" :
       is3D ? "Drag or use arrows to orbit · Home resets" : st.view === "outline" ? "Use the arrow keys to explore" :
       route && !route.edges.size && (st.lens === "flow" || st.lens === "structure") ? "Only numbered parts are on this path. Handoffs are unverified." :
       st.tour ? "Select a stop to inspect it" : "Select a part or group to explore";
     legend.replaceChildren();
     if (st.view !== "outline") {
       const key = { structure: "Connection", flow: "Data flow", infrastructure: "Runs on", deployment: "Release path" };
-      if (plan.edges.some(e => !e.conditional)) legend.append(h("span", {}, key[st.lens]));
+      if (plan.edges.some(e => !e.conditional && !e.inferred)) legend.append(h("span", {}, key[st.lens]));
+      if (plan.edges.some(e => e.inferred)) legend.append(h("span", { class: "dotted" }, "Inferred"));
       if (plan.edges.some(e => e.conditional)) legend.append(h("span", { class: "dashed" }, "Conditional"));
     }
   }
 
   let restoring = false;
+  // Restore the reader's place after a detour to a part or connection.
+  const positions = new Map<string, number>();
+  const positionKey = (st: State) => toHash({ ...st, view: "map", q: "" });
   const render = (st: State, prev: State | null) => {
     const hash = toHash(st, base, true);
-    const continuous = prev && (prev.q !== st.q || (sliding && prev.lens !== st.lens));
+    const searchOnly = prev && prev.q !== st.q && toHash({ ...prev, q: st.q }) === toHash(st);
+    const continuous = searchOnly || (prev && sliding && prev.lens !== st.lens);
     if (hash !== location.hash && !restoring) {
       if (!prev || continuous) history.replaceState(null, "", hash);
       else history.pushState(null, "", hash);
     }
     open.href = "?atlas=1" + toHash(st, DEFAULTS, true);
-    if (prev && prev.q !== st.q && toHash({ ...prev, q: st.q }) === toHash(st)) return;
+    if (searchOnly) return;
     slider.value = String(LENSES.indexOf(st.lens));
     slider.setAttribute("aria-valuetext", options[st.lens][0]);
     for (const b of lenses.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.lens === st.lens));
     clearTrace();
     plan = project(model, st);
+    syncPaths();
     const group = plan.nodes.find(n => n.id === st.group);
-    stageMenu.el.hidden = !stages(model).length;
-    stageMenu.label(st.env ? "Env · " + st.env : "Environment");
+
     const focused = document.activeElement;
     const wasInside = side.contains(focused);
+    const fromFocusSwitch = focused?.closest(".ex-step-head");
     const mapFocus = focused instanceof HTMLElement && drawing.contains(focused) ? focused.dataset.id : null;
     display(st, prev);
     if (mapFocus) drawing.querySelector<HTMLElement>('[data-id="' + CSS.escape(st.sel ?? st.group ?? mapFocus) + '"]')?.focus({ preventScroll: true });
     if (prev && toHash({ ...prev, view: st.view }) === toHash(st)) return;
+    if (prev) {
+      positions.set(positionKey(prev), side.scrollTop);
+      if (positions.size > 100) positions.delete(positions.keys().next().value!);
+    }
     const inspect = side.querySelector("details.ex-evidence[open]");
     side.replaceChildren(sidebar(model, store, plan, group));
     if (inspect && prev && ((st.tour && prev.tour === st.tour) || (st.sel && prev.sel === st.sel))) side.querySelector("details.ex-evidence")?.setAttribute("open", "");
-    side.scrollTop = 0;
-    if (wasInside) side.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+    side.scrollTop = positions.get(positionKey(st)) ?? 0;
+    if (wasInside) {
+      const target = focused?.closest(".ex-actions") && st.tour === prev?.tour ?
+        side.querySelector<HTMLElement>(focused.matches(".ex-primary") ? ".ex-actions .ex-primary" : ".ex-actions button:not(:disabled)") : null;
+      const mode = fromFocusSwitch && side.querySelector<HTMLElement>('.ex-step-head [aria-pressed="true"]');
+      (mode || target || side.querySelector<HTMLElement>("h1"))?.focus({ preventScroll: true });
+    }
   };
 
   function swap(next: Model) {
     model = next;
     projectName.textContent = model.bundle.product.name;
     search.setModel(model);
-    for (const menu of [layers, platforms, capabilities, environment, glossary]) menu.refresh();
+    menus.refresh();
+    ask.reload();
+    positions.clear();
     render(store.get(), null);
   }
 
@@ -309,10 +330,12 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
   });
   document.addEventListener("keydown", ev => {
     if (ev.defaultPrevented || ev.altKey || ev.metaKey || ev.ctrlKey ||
-      (ev.target as Element).closest?.("input, textarea, select, [role=treegrid], dialog, canvas, ui-popover-content")) return;
+      (ev.target as Element).closest?.("input, textarea, select, [role=treegrid], dialog, canvas, ui-popover-content, .ex-chat")) return;
     const st = store.get();
     const t = model.bundle.tours.find(t => t.id === st.tour);
-    if (ev.key === "Escape" && (st.sel || st.tour || st.group)) store.set({ sel: null, group: null, tour: null, step: 0 });
+    if (ev.key === "Escape" && st.relation) store.set({ relation: null });
+    else if (ev.key === "Escape" && st.inspect && t) goTo(model, store, t, st.step);
+    else if (ev.key === "Escape" && (st.sel || st.tour || st.group)) store.set({ sel: null, group: null, tour: null, step: 0 });
     else if (t && ev.key === "ArrowRight") goTo(model, store, t, st.step + 1);
     else if (t && ev.key === "ArrowLeft") goTo(model, store, t, st.step - 1);
     else if (ev.key === "m") store.set({ view: "map" });

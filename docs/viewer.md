@@ -23,11 +23,12 @@ you pull the branch.
 
 The opening map shows product launchers and collapses large groups into
 counted illustrations. Select a group to browse its members or use `/` to
-search. Use **Platforms** to narrow the products, **Capabilities** to
+open **Find on map**. Under **Filters**, use **Platforms** to narrow the
+products, **Capabilities** to
 compare starts and **More layers** to inspect additional facts.
 
-Click a label above the map or drag the slider between the four layers.
-With the slider focused, the arrow keys move one stop at a time.
+Choose a label in the header or drag the slider between the four layers.
+With the slider focused, arrow keys move one stop at a time. Home and End select the first and last layer.
 
 | Layer | What to look for |
 | --- | --- |
@@ -36,19 +37,27 @@ With the slider focused, the arrow keys move one stop at a time.
 | Infrastructure | See where components run. Choose **Environment** to narrow the view to one stage. A provider can represent several environments. |
 | Deployment | Trace delivery tools to components and releases to their distribution channels. Configuration alone cannot confirm a successful deployment. |
 
+Choose **Data flow** to see journeys grouped by action. Choose a platform
+variant to start. **All connections** includes individual reads, writes and
+calls even when multiple connections share an arrow. Filter by verb and
+select **Trace**. You can also select an arrow on the map, open its sources
+and use **Trace on map** to compare the two endpoints.
+
 Hover a connection in the sidebar or focus one of its controls to highlight
 the arrow and endpoints. Expand **Evidence** for the source. Multiple
 relationships can share one arrow. A connection within a single collapsed
 group highlights that group. Select a part to isolate its connections.
-Dashed arrows indicate conditions. Missing evidence leaves a gap.
+Dashed arrows indicate conditions. Dots mark inferred connections. Missing evidence leaves a gap.
 
 Choose a journey beside the map. **Previous**, **Next step** and the left
 and right arrow keys move through the numbered steps. **Inspect evidence**
 shows the recorded references. A [suggested journey](auto-journeys.md)
-identifies places to read when there is no authored tour. Numbers indicate
-reading order. Arrows require a supported relation. Visits to the same part
-share one illustration, and a long route shows up to twelve distinct
-parts around the current step. Choose **Overview** to reset the scope.
+identifies places to read when an action lacks a curated route. Numbers
+indicate reading order. Arrows require a supported relation. Visits to
+the same part share one illustration. **Full path** keeps the route in
+context. **This step** focuses on the selected stop and its supported
+links. Select **Current part** to inspect it, then **Return to step**.
+Use **All data flows** to switch routes or **Overview** to reset the scope.
 
 Switch among **2D map** (`m`), **3D cutaway** (`w`) and **Outline** (`o`).
 Each uses the same selection, platform choices, layers and step. Drag
@@ -58,7 +67,13 @@ unavailable the map keeps your place. Reload a link such as
 `#view=world&tour=desktop&step=1&lens=flow` to return to the same step
 and layer.
 
-**Open Atlas** opens the detailed viewer in another tab with the current
+Open [Ask Rosetta](ask-rosetta.md) for local lookups or an optional
+conversation with your own agent. The launcher sits below the rail on
+desktop and beside **Filters** on phones. Chat and map search have separate
+inputs. Choosing a citation changes the map. Browser Back restores the
+previous view. Open the conversation again to continue.
+
+**More options (…) → Open Atlas** opens the detailed viewer in another tab with the current
 selection. Use it for domain and deployment layouts, proposals and tour
 authoring. **Explorer** returns to the illustrated view. Non-software
 profiles, body layouts and reader studies retain their original shell.
@@ -281,3 +296,39 @@ npm run typecheck
 `viewer/dist/` is committed: the `rosetta` binary embeds `standalone.js`
 and `app.css` for exports, so building Rust needs no Node. CI rebuilds it
 and fails if it differs.
+
+## Check the packaged explorer
+
+On another machine, stop the existing server, update the Rosetta checkout
+and use the startup launcher. The tracked viewer is embedded at build time.
+A fresh clone needs Rust, Rustup and Python 3 for this command.
+
+```sh
+git switch viewer-shell
+git pull --ff-only origin viewer-shell
+python3 scripts/serve.py --direct ../your-repo --port 4319 --open
+```
+
+Check for the header slider, **Find on map** and **Ask Rosetta**. Visit
+Data flow, switch between two journeys and compare the same step in
+2D, 3D and Outline. Select a connection, check its evidence and return.
+Different source revisions can produce different suggestions. Use the
+[Fieldbook walkthrough](../fixtures/journeys/README.md) to reproduce
+seven fixed routes without access to any private repository.
+
+For optional automated browser coverage on macOS or Linux, provide a
+Playwright installation and matching Chromium. The script exercises the
+offline Fieldbook export with networking disabled, then starts a loopback
+server on a random port with a test provider and the public Shop fixture.
+It needs Python 3 for the provider. Run from the project root.
+
+```sh
+cargo build --locked -p rosetta-cli
+cargo run --locked -p rosetta-cli --example replay -- fixtures/journeys html > /tmp/fieldbook.html
+PLAYWRIGHT_CORE=/path/to/playwright-core CHROMIUM=/path/to/chromium \
+  node viewer/scripts/explorer-smoke.cjs /tmp/fieldbook.html
+```
+
+Set `CAPTURES` to a local directory to save screenshots. Use `ROSETTA_BIN`
+to check a different built executable. See the [agent guide](ask-rosetta.md)
+to test an installed client separately.

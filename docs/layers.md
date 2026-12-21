@@ -13,7 +13,8 @@ contributes one entry.
 Try the [synthetic Fieldbook example](../fixtures/journeys/README.md).
 In the [software explorer](viewer.md#software-explorer), slide between
 **Structure**, **Data flow**, **Infrastructure** and **Deployment**.
-The slider changes the connections shown. **More layers** adds details
+The header slider changes the connections shown. Open **Filters** for
+Platforms, Capabilities, Environment and More layers. **More layers** adds details
 to the current view. Infrastructure initially shows all stages, including
 hosts without a stage. Use **Environment** to choose a particular stage.
 
@@ -32,7 +33,7 @@ the same information in columns.
   start at one part, an action needs an exact title match to select one.
   A single tour at a declared start provides its candidate path. A guided
   tour pauses the comparison until **Back to comparison**.
-- **Search** looks beyond the active filters. It includes product terms,
+- **Find on map** looks beyond the active filters. It includes product terms,
   accepted glossary aliases, targets, hosts and tour titles. Repository
   exclusions in `[view].hidden` stay excluded. A filtered selection
   retains its identity and offers **Reveal**. A removed or ambiguous
@@ -50,7 +51,7 @@ selection and tour step. For example,
 `#view=map&sel=svc:phone&platforms=desktop,ios&capability=Send+to+a+group&layers=flow,records`.
 Use the browser's Back and Forward buttons to revisit earlier selections.
 Live updates preserve a valid selection and indicate when it no longer
-resolves. Under `rosetta atlas serve`, **Review → Preview change** shows
+resolves. Under `rosetta atlas serve`, **More options → Review → Preview change** shows
 how an orphan's replacement affects visible notes, terms, boundaries
 and tours. **Undo preview** discards the local copy. Submitting writes
 the overlay for review, including matching references outside the

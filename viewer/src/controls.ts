@@ -13,11 +13,13 @@ export interface Menu {
   refresh(): void;
 }
 
+type Panel = ReturnType<typeof popover>;
+
 /** Scope and layer controls keep their elements mounted on toggle. Removing
  * an active checkbox would lose keyboard focus and close its popover. */
-export function layersMenu(model: () => Model, store: Store, explorer = false): Menu {
+export function layersMenu(model: () => Model, store: Store, explorer = false, host?: Panel): Menu {
   const name = explorer ? "More layers" : "Layers";
-  const pop = popover(name, Layers, "layer-choices");
+  const pop = host ?? popover(name, Layers, "layer-choices");
   const body = pop.body;
   const boxes = new Map<string, HTMLElement>();
   const legends = new Map<string, HTMLElement>();
@@ -79,8 +81,8 @@ export function layersMenu(model: () => Model, store: Store, explorer = false): 
   return { el: pop.el, refresh: render };
 }
 
-export function platformsMenu(model: () => Model, store: Store): Menu {
-  const pop = popover("Platforms", MonitorSmartphone, "platform-choices");
+export function platformsMenu(model: () => Model, store: Store, host?: Panel): Menu {
+  const pop = host ?? popover("Platforms", MonitorSmartphone, "platform-choices");
   const boxes = new Map<string, HTMLElement>();
   const input = h("input", { type: "search", "aria-label": "Find platforms", placeholder: "Filter targets" });
   const empty = h("p", { class: "muted small", role: "status" }, "No matching platform.");
@@ -136,8 +138,8 @@ export function platformsMenu(model: () => Model, store: Store): Menu {
 }
 
 /** Selecting a capability compares its entry points without starting playback. */
-export function capabilitiesMenu(model: () => Model, store: Store): Menu {
-  const pop = popover("Capabilities", null, "capability-choices");
+export function capabilitiesMenu(model: () => Model, store: Store, host?: Panel): Menu {
+  const pop = host ?? popover("Capabilities", null, "capability-choices");
   const render = () => {
     const m = model();
     const choices = m.repository.capabilities;
@@ -148,7 +150,7 @@ export function capabilitiesMenu(model: () => Model, store: Store): Menu {
       pop.close();
       store.set({ capability, tour: null, step: 0, group: null, sel: null });
     };
-    pop.body.append(h("p", { class: "muted small" }, "Compare entry points and recorded paths. Open Tours for a step-by-step account."),
+    pop.body.append(h("p", { class: "muted small" }, "Compare entry points and recorded paths."),
       link("All capabilities", () => choose(null)));
     for (const [name, parts] of [...choices].sort(([a], [b]) => a.localeCompare(b))) {
       pop.body.append(button([h("strong", {}, name),
@@ -191,8 +193,8 @@ export function publishedTerms(m: Model) {
 }
 
 /** The glossary: each term flies to the parts it names (E10.4). */
-export function glossaryMenu(model: () => Model, store: Store): Menu {
-  const pop = popover("Glossary", BookOpen, "glossary-menu");
+export function glossaryMenu(model: () => Model, store: Store, host?: Panel): Menu {
+  const pop = host ?? popover("Glossary", BookOpen, "glossary-menu");
   const body = pop.body;
   const render = () => {
     clear(body);

@@ -5,10 +5,13 @@ rosetta atlas serve [ROOT] [--port 4317] [--open]
 ```
 
 `serve` opens the [viewer](viewer.md) embedded in the binary. Software
-repositories open in the illustrated explorer. Choose **Open Atlas** for
+repositories open in the illustrated explorer. Choose **More options (…) → Open Atlas** for
 the detailed Map, World and proposal tools. It runs on `http://localhost:4317/`. The map
 updates as you save files, and edits made in the viewer are written to
 `.rosetta/` as proposals for a pull request.
+
+Use [Ask Rosetta](ask-rosetta.md) to connect an optional local agent.
+The server offers local map lookups without any agent configuration.
 
 ## What to expect at startup
 

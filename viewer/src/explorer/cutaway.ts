@@ -2,6 +2,7 @@
 // the map. Geometry is built only on first use or a change of inventory.
 import { h, s } from "../dom";
 import { landmarkLabel, type Landmark, type PathLink, type Plan, type Shape } from "./plan";
+import { lane, linkAttrs } from "./paths";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -298,7 +299,7 @@ export function cutawayRoutes(edges: PathLink[], parts: Map<string, Footprint>, 
     let points: Point[];
     if (!dy) {
       const reciprocal = links.some((e) => e.from === edge.to && e.to === edge.from);
-      const offset = reciprocal ? dx * Math.min(8, rowHeight * 0.12) : 0;
+      const offset = dx * lane(edge, links, Math.min(16, rowHeight * 0.24));
       const start = { x: dx > 0 ? a.right : a.left, y: a.y + offset };
       const end = { x: dx > 0 ? b.left : b.right, y: b.y + offset };
       if (boxes.some((p) => p.row === a.row && p !== a && p !== b && between(p.x, a.x, b.x))) {
@@ -312,7 +313,7 @@ export function cutawayRoutes(edges: PathLink[], parts: Map<string, Footprint>, 
       const first = a.y + dy * rowHeight / 2;
       const last = b.y - dy * rowHeight / 2;
       if (Math.abs(a.row - b.row) === 1) {
-        const y = turn(start.x, end.x, first);
+        const y = turn(start.x, end.x, first - dx * dy * lane(edge, links, Math.min(14, rowHeight * .16)));
         points = Math.abs(start.x - end.x) < 6 ? [start, end]
           : [start, { x: start.x, y }, { x: end.x, y }, end];
       } else {
@@ -339,18 +340,20 @@ export function cutawayRoutes(edges: PathLink[], parts: Map<string, Footprint>, 
   return routes;
 }
 
-function connections(svg: SVGSVGElement, plan: Plan, parts: Map<string, Footprint>, rowHeight: number, rail: number, width: number) {
+function connections(svg: SVGSVGElement, plan: Plan, parts: Map<string, Footprint>, rowHeight: number, rail: number, width: number,
+  labels: Bounds[]) {
   const related = (e: PathLink) => e.from === plan.selected || e.to === plan.selected;
   const routes = cutawayRoutes(plan.edges, parts, rowHeight);
   const emphasis = routes.some(({ edge }) => related(edge));
-  const occupied: Bounds[] = [...parts.values(), ...routes.map(({ tip: { x, y } }) =>
+  const occupied: Bounds[] = [...parts.values(), ...labels, ...routes.map(({ tip: { x, y } }) =>
     ({ left: x - 9, right: x + 9, top: y - 9, bottom: y + 9 }))];
   const shafts = routes.flatMap(({ edge, points }) => points.slice(1).map((p, i) => ({
     edge, left: Math.min(p.x, points[i].x), right: Math.max(p.x, points[i].x),
     top: Math.min(p.y, points[i].y), bottom: Math.max(p.y, points[i].y),
   })));
   const size = width < 560 ? 5 : 6;
-  const captions = s("g", { class: "cutaway-verbs" });
+  const height = svg.clientHeight;
+  const captions = s("g", { class: "cutaway-verbs", "aria-hidden": "true" });
   const marked: (Point & { verb: string })[] = [];
   svg.replaceChildren();
   // Keep evidence-linked routes visible above every model and leader.
@@ -359,11 +362,8 @@ function connections(svg: SVGSVGElement, plan: Plan, parts: Map<string, Footprin
     const d = "M" + points.map(({ x, y }) => x + "," + y).join("L");
     const arrow = `M0,0 l${-size * 1.9},${-size} l${size * 0.4},${size} l${-size * 0.4},${size} Z`;
     const state = related(edge) ? "active" : emphasis ? "muted" : "";
-    svg.append(s("g", {
-      class: "cutaway-link " + state, "data-from": edge.from, "data-to": edge.to,
-      "data-conditional": String(edge.conditional),
-    }, s("title", {}, edge.label),
-      s("path", { d, class: "halo" }), s("path", { d, class: "shaft" }),
+    svg.append(s("g", { class: "cutaway-link " + state, ...linkAttrs(edge) }, s("title", {}, edge.label),
+      s("path", { d, class: "path-hit" }), s("path", { d, class: "halo" }), s("path", { d, class: "shaft" }),
       s("path", { d: arrow, class: "head", transform: `translate(${tip.x},${tip.y}) rotate(${angle * 180 / Math.PI})` })));
   }
   // Prefer shorter connections, where the relationship would otherwise
@@ -371,13 +371,23 @@ function connections(svg: SVGSVGElement, plan: Plan, parts: Map<string, Footprin
   for (const { edge, points } of routes.sort((a, b) => a.points.length - b.points.length)) {
     const verb = edge.verb;
     if (!verb || (emphasis && !related(edge))) continue;
-    const w = verb.length * 6.2 + 12;
-    const spots: (Point & { anchor?: number })[] = [];
-    const beside = (x: number, y: number, side: number) => spots.push({ anchor: x, x: x + side * (w / 2 + 8), y });
+    const w = verb.length * (width < 560 ? 5.5 : 6.2) + 12;
+    const spots: (Point & { anchor?: Point; gutter?: boolean })[] = [];
+    const beside = (x: number, y: number, side: number) => spots.push({ anchor: { x, y }, x: x + side * (w / 2 + 8), y });
+    const parallel = routes.filter(r => r.edge.from === edge.from && r.edge.to === edge.to);
+    if (parallel.length > 1) {
+      // Leaders on opposite sides keep reads and writes distinguishable
+      // even when the short run between the two models cannot fit a verb.
+      const side = Math.sign(lane(edge, plan.edges, 1)) || 1;
+      const pin = points.reduce((best, p) => side * p.x > side * best.x ? p : best);
+      const bend = points.find(p => p.x === pin.x && p.y !== pin.y);
+      const y = bend && pin === points[0] ? bend.y : pin.y;
+      beside(pin.x, y, side);
+    }
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i];
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-      if (Math.abs(a.x - b.x) > w + 4 || Math.abs(a.y - b.y) > 30) spots.unshift({ x, y });
+      if (Math.abs(a.x - b.x) > w + 4 || Math.abs(a.y - b.y) > 30) spots.push({ x, y });
       if (Math.abs(a.y - b.y) > 10) { beside(x, y, -1); beside(x, y, 1); }
       if (Math.abs(a.y - b.y) > 95) {
         for (const pos of [a.y, b.y]) {
@@ -390,15 +400,27 @@ function connections(svg: SVGSVGElement, plan: Plan, parts: Map<string, Footprin
         beside(Math.max(a.x, b.x), y, 1);
       }
     }
-    for (const { x, y, anchor } of spots) {
-      if (x - w / 2 < rail + 8 || x + w / 2 > width - rail - 8) continue;
+    // A busy channel may leave no room directly against the shaft.
+    // Use an unoccupied gap in a label rail and draw a short leader.
+    if (parallel.length > 1 || (edge.relations?.length ?? 0) > 1) {
+      for (const dy of [0, -18, 18, -30, 30]) for (const side of [-1, 1]) {
+        const leftFirst = points[0].x < points.at(-1)!.x;
+        const anchor = leftFirst === (side < 0) ? points[1] : points[points.length - 2];
+        for (const gap of [10, 30, 58]) {
+          spots.push({ anchor, x: anchor.x + side * (w / 2 + gap), y: anchor.y + dy, gutter: true });
+        }
+      }
+    }
+    for (const { x, y, anchor, gutter } of spots) {
+      const margin = gutter ? 4 : rail + 3;
+      if (x - w / 2 < margin || x + w / 2 > width - margin || y < 11 || y + 11 > height) continue;
       if (marked.some((p) => p.verb === verb && Math.hypot(x - p.x, y - p.y) < 135)) continue;
       const overlaps = (r: Bounds) => x - w / 2 < r.right + 5 && x + w / 2 > r.left - 5 && y - 11 < r.bottom && y + 11 > r.top;
       if (occupied.some(overlaps) || shafts.some((p) => p.edge !== edge && overlaps(p))) continue;
       marked.push({ x, y, verb });
       occupied.push({ left: x - w / 2, right: x + w / 2, top: y - 11, bottom: y + 11 });
-      captions.append(s("g", { class: related(edge) ? "active" : "", "data-from": edge.from, "data-to": edge.to },
-        anchor == null ? null : s("line", { x1: anchor, y1: y, x2: x, y2: y, stroke: "currentColor" }),
+      captions.append(s("g", { class: related(edge) ? "active" : "", "data-from": edge.from, "data-to": edge.to, "data-kind": edge.kind },
+        anchor == null ? null : s("line", { x1: anchor.x, y1: anchor.y, x2: x, y2: y, stroke: "currentColor" }),
         s("rect", { x: x - w / 2, y: y - 9, width: w, height: 18, rx: 5 }),
         s("text", { x, y: y + 4, "text-anchor": "middle" }, verb)));
       break;
@@ -427,7 +449,7 @@ export function labelCenters(points: number[], heights: number[], height: number
 
 interface Pin { mini: Mini; row: number; x: number; y: number; bottom: number; edge: number }
 
-function placeLabels(list: Pin[], side: number, width: number, top: number, height: number) {
+function placeLabels(list: Pin[], side: number, width: number, top: number, height: number, labels: Bounds[]) {
   // An inner label's leader must clear the base of its neighbour, even
   // on a wide screen where four or five parts share a row.
   list.sort((a, b) => a.row - b.row || side * (b.x - a.x));
@@ -442,12 +464,15 @@ function placeLabels(list: Pin[], side: number, width: number, top: number, heig
     mini.label.classList.toggle("snug", width < 550 && list.length * 37 > height);
     mini.label.classList.toggle("compact", list.length * (width < 550 ? 30 : 47) > height);
   }
-  const centers = labelCenters(routes.map((r) => r.y - top), list.map((p) => p.mini.label.offsetHeight), height);
+  const heights = list.map(p => p.mini.label.offsetHeight);
+  const centers = labelCenters(routes.map((r) => r.y - top), heights, height);
   const widths = list.map((p) => p.mini.label.offsetWidth);
   for (const [i, { mini, x, y }] of list.entries()) {
     const { label, line, pin } = mini;
     const w = widths[i], cy = centers[i] + top;
     const left = side < 0 ? 9 : width - w - 7;
+    const half = heights[i] / 2;
+    labels.push({ left, right: left + w, top: cy - half, bottom: cy + half });
     label.style.left = left + "px";
     label.style.top = cy + "px";
     line.setAttribute("d", `M${side < 0 ? left + w : left},${cy} ${routes[i].bend} L${x},${y}`);
@@ -492,7 +517,7 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
   renderer.shadowMap.type = T.PCFShadowMap;
   const bands = h("div", { class: "cutaway-bands", "aria-hidden": "true" });
   const leaders = s("svg", { class: "cutaway-leaders", "aria-hidden": "true" });
-  const links = s("svg", { class: "cutaway-links", "aria-hidden": "true" });
+  const links = s("svg", { class: "cutaway-links", role: "group", "aria-label": "Connection evidence" });
   const empty = h("p", { class: "ex-empty", hidden: true });
   const stage = h("div", { class: "cutaway" }, bands, canvas, leaders, links, empty);
   host.append(stage);
@@ -527,6 +552,9 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
     if (!empty.hidden) empty.textContent = next.empty ?? "No visible parts in this scope. Select Overview to return.";
     canvas.hidden = !empty.hidden;
     stage.dataset.lens = next.lens ?? "structure";
+    const long = next.nodes.length > 8;
+    stage.classList.toggle("scrollable", long);
+    stage.style.minHeight = long ? Math.ceil(next.nodes.length / 3) * 105 + "px" : "";
     bands.replaceChildren();
     tiers.clear();
     for (const tier of [...new Set(next.nodes.map((n) => n.tier))].sort((a, b) => a - b)) {
@@ -559,6 +587,7 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
       rim.material.emissive.set(selected ? 0x7f2308 : 0);
       leader.classList.toggle("active", selected);
       label.setAttribute("aria-pressed", String(selected));
+      label.classList.toggle("is-muted", !!n.muted);
       title.textContent = n.label;
       detail.textContent = n.detail ? " " + n.detail : "";
       detail.hidden = !n.detail;
@@ -596,6 +625,7 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
     const azimuth = orbit.getAzimuthalAngle();
     const tilt = orbit.getPolarAngle();
     const boxes = new Map<string, Footprint>();
+    const labels: Bounds[] = [];
     for (const [tier, band] of tiers) {
       const group = shelves.filter((p) => p.tier === tier);
       const top = group[0].row * rowHeight;
@@ -621,10 +651,11 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
         });
       }
       const header = width < 550 ? 17 : 22;
-      placeLabels(left, -1, width, top + header, depth - header - 2);
-      placeLabels(right, 1, width, top + 2, depth - 4);
+      labels.push({ left: 0, right: 127, top, bottom: top + header });
+      placeLabels(left, -1, width, top + header, depth - header - 2, labels);
+      placeLabels(right, 1, width, top + 2, depth - 4, labels);
     }
-    connections(links, plan, boxes, rowHeight, rail, width);
+    connections(links, plan, boxes, rowHeight, rail, width, labels);
     renderer.render(scene, camera);
   }
 
@@ -685,6 +716,8 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
       if (disposed) return;
       if (plan !== next) sync(next);
       render();
+      const label = next.selected && objects.get(next.selected)?.label;
+      host.scrollTop = label ? Math.max(0, label.offsetTop - host.clientHeight / 2) : 0;
     },
     reset() { orbit.reset(); },
     destroy,

@@ -188,3 +188,54 @@ test("empty evidence cannot silently become a runtime, host or release claim", (
   click(".ex-overview");
   assert.ok(document.querySelector(".sheet-part"));
 });
+
+test("the header slider, filters and grouped flows give direct access to every journey", () => {
+  const { store } = start();
+  const slider = document.querySelector<HTMLInputElement>("header #ex-lens")!;
+  const from = history.length;
+  for (const value of ["1","2","3"]) {
+    slider.value = value;
+    slider.dispatchEvent(new Event("input"));
+  }
+  slider.dispatchEvent(new Event("change"));
+  assert.equal(history.length, from + 1);
+  click("[data-lens=flow]");
+  const routes = [...document.querySelectorAll(".ex-routes button")];
+  assert.equal(routes.length, 7);
+  assert.ok(routes.every(el => !el.closest("details")));
+  assert.ok(document.querySelector(".ex-options .platform-choices"));
+  assert.equal(document.querySelector("#search")!.getAttribute("aria-label"), "Find on map");
+  click('[data-journey="clip"]');
+  click('.ex-step-head ui-button:last-child button');
+  assert.equal(store.get().stepOnly, true);
+  click(".ex-actions .ex-primary");
+  const current = store.get();
+  click(".ex-neighbor.current");
+  assert.equal(fromHash(location.hash).inspect, true);
+  click(".ex-action");
+  assert.deepEqual(store.get(), current);
+  assert.deepEqual(fromHash(location.hash), current);
+  click(".ex-action");
+  assert.equal(store.get().stepOnly, false);
+  assert.equal(document.querySelectorAll(".ex-routes button").length, 7);
+});
+
+test("connection filters trace exact verbs, survive reload, and undo to the same scope", () => {
+  const { store } = start("#lens=flow");
+  const before = store.get();
+  const filter = document.querySelector<HTMLSelectElement>(".ex-connections select")!;
+  filter.value = "writes";
+  filter.dispatchEvent(new Event("change"));
+  assert.ok(document.querySelectorAll("[data-relation]").length > 0);
+  for (const item of document.querySelectorAll<HTMLElement>("[data-relation]")) assert.equal(item.dataset.kind, "writes");
+  click(".ex-trace");
+  assert.match(fromHash(location.hash).relation!, / writes /);
+  assert.equal(document.querySelectorAll(".ex-links li[data-relation]").length, 1);
+  click(".ex-side .ex-action");
+  assert.deepEqual(store.get(), before);
+  click(".ex-trace");
+  click("[data-lens=infrastructure]");
+  assert.equal(store.get().relation, null);
+  store.set({ relation: "missing" });
+  assert.match(document.querySelector(".ex-side")!.textContent!, /Connection unavailable/);
+});

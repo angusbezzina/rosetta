@@ -30,3 +30,6 @@
   .ex-side .ex-link-source summary { min-height: 40px; }
 }
 .ex-directed .ex-endpoint:hover, .ex-side .ex-link-source summary:hover { color: var(--rust); }
+.ex-connections select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; margin-top: 8px }
+.ex-connections .ex-trace { float: right; font-size: 13px; color: var(--teal); padding: 6px 0 6px 10px }
+.ex-connections .ex-link-source summary { justify-content: flex-start; gap: 6px }

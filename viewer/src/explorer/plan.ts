@@ -1,7 +1,8 @@
 import type { Edge, Model } from "../model";
 import { stageOf, type Lens, type State } from "../state";
 import { activeLayers, layerOn, partShown, routeFor } from "../layers";
-import { describeEdge, facts, GROUPS, hasEvidence, isMovement, type Group, type Part } from "../repository";
+import { describeEdge, facts, GROUPS, hasEvidence, isMovement, relationId, type Group, type Part } from "../repository";
+import { supported } from "../movement";
 import { tourEdge } from "../route";
 
 export type Shape = "desktop" | "phone" | "browser" | "extension" | "terminal" | "processor" | "gateway" | "database" | "radio" | "cloud" | "worker" | "files" | "person";
@@ -17,6 +18,8 @@ export interface Landmark {
   targets?: string[];
   number?: number;
   detail?: string;
+  muted?: boolean;
+  unverified?: boolean;
 }
 
 /** Keep the visible number and caption together for voice control. */
@@ -31,6 +34,9 @@ export interface PathLink {
   from: string;
   to: string;
   conditional: boolean;
+  /** At least one constituent link relies entirely on inference. */
+  inferred?: boolean;
+  kind?: Edge["kind"];
   label: string;
   verb?: string;
   relations?: Edge[];
@@ -42,6 +48,8 @@ export interface Plan {
   tiers?: string[];
   /** Includes connections inside a collapsed group. */
   relations?: Edge[];
+  /** A single visible relation that the reader chose to trace. */
+  relation?: Edge;
   nodes: Landmark[];
   edges: PathLink[];
   selected: string | null;
@@ -216,14 +224,22 @@ export function project(m: Model, st: State): Plan {
   const selected = st.group ? null : m.resolve(st.sel ?? tour?.steps[st.step]?.target ?? "") ?? null;
   const numbers = new Map<string, number>();
   const conditions = new Map<Edge, Set<string>>();
+  const stepEdges = new Set<Edge>();
+  const stop = tour?.steps[st.step];
+  const at = stop && m.resolve(stop.target);
+  let revisited = false;
   tour?.steps.forEach((step, i) => {
     const id = m.resolve(step.target);
     if (id && (i === st.step || !numbers.has(id))) numbers.set(id, i + 1);
     const edge = tourEdge(m, step);
     if (edge) {
+      // A visit can have several documented branches. Never borrow an
+      // incoming handoff from a different visit to this same component.
+      if (i === st.step || (i > st.step && edge.from === at && !revisited)) stepEdges.add(edge);
       if (!conditions.has(edge)) conditions.set(edge, new Set());
       conditions.get(edge)!.add(step.condition?.trim() ?? "");
     }
+    if (i > st.step && id === at) revisited = true;
   });
 
   const layers = activeLayers(st);
@@ -245,7 +261,8 @@ export function project(m: Model, st: State): Plan {
   // Two source locations in one product are still one landmark. Keep its
   // surroundings visible without drawing a handoff to any of its neighbours.
   // The overview also keeps a detour picked through search in view.
-  const focusedRoute = route && !(tour?.suggested && route.nodes.size === 1)
+  const context = st.lens === "structure" && tour?.suggested && route?.nodes.size === 1 && !st.stepOnly;
+  const focusedRoute = route && !context
     && !(selected && !route.nodes.has(selected)) && !st.group;
   const { lens } = st;
   const runtime = lens === "structure" || lens === "flow";
@@ -253,14 +270,34 @@ export function project(m: Model, st: State): Plan {
     const p = parts.get(id);
     return p && partShown(m, st, id) ? [p] : [];
   });
-  const scope = focusedRoute ? windowAround(visible, selected) : visible;
+  const stepOnly = focusedRoute && st.stepOnly && at && selected === at;
+  const stops = new Set([at]);
+  if (stepOnly && runtime) for (const edge of stepEdges) {
+    if (route?.edges.has(edge)) {
+      stops.add(edge.from);
+      stops.add(edge.to);
+    }
+  }
+  const scope = stepOnly ? visible.filter(p => stops.has(p.node.id))
+    : focusedRoute && lens !== "flow" ? windowAround(visible, selected) : visible;
   const ids = new Set(scope.map(p => p.node.id));
-  const candidates = runtime
-    ? [...(route?.edges ?? m.repository.relations.values())].filter(e => ids.has(e.from) && ids.has(e.to) && isMovement(m, e))
+  const available = runtime
+    ? [...(route?.edges ?? m.repository.relations.values())].filter(e =>
+      ids.has(e.from) && ids.has(e.to) && (!e.layer || layerOn(m, st, e.layer))
+      && (!stepOnly || stepEdges.has(e)) && isMovement(m, e))
     : declarations(m, st, ids, !!focusedRoute);
+  // A link can be deep-linked or stale after a live update. Resolve it
+  // only within the current visibility, layer and journey constraints.
+  const relation = st.relation ? available.find(e => relationId(e) === st.relation) : undefined;
+  const candidates = relation ? [relation] : available;
   const tools = new Set(candidates.filter(e => e.kind === "deploys_to").map(e => e.from));
   let nodes: Landmark[];
-  if (focusedRoute) {
+  if (relation) {
+    nodes = [...new Set([relation.from, relation.to])].flatMap(id => {
+      const part = parts.get(id);
+      return part ? [single(part)] : [];
+    });
+  } else if (focusedRoute) {
     nodes = scope.map(single);
     const extra = [...tools].filter(id => !ids.has(id)).map(id => parts.get(id)!);
     nodes.push(...overview(extra, null, single));
@@ -270,7 +307,7 @@ export function project(m: Model, st: State): Plan {
     // Show only participants. Keep an unconnected selection on screen
     // rather than replacing it with the first unrelated result.
     const connected = new Set(candidates.flatMap(e => [e.from, e.to]));
-    const participants = scope.filter(p => connected.has(p.node.id) || p.node.id === selected);
+    const participants = scope.filter(p => connected.has(p.node.id) || p.node.id === selected || numbers.has(p.node.id));
     const shown = featured(participants);
     if (lens === "deployment" && tools.size <= 4) {
       for (const p of participants) if (tools.has(p.node.id)) shown.add(p);
@@ -311,20 +348,23 @@ export function project(m: Model, st: State): Plan {
   }
   const groups = new Map(nodes.flatMap((n) => (n.targets ?? n.members).map((id) => [id, n.id] as const)));
   const links = new Map<string, PathLink>();
-  const focus = nodes.find((n) => n.id === (selected ?? st.group))?.id ?? null;
-  const overviewOnly = !route && lens === "structure" && st.edges === "selection" && !st.layers.flow;
+  const focus = relation?.from ?? nodes.find((n) => n.id === (selected ?? st.group))?.id ?? null;
+  const overviewOnly = !relation && !route && lens === "structure" && st.edges === "selection" && !st.layers.flow;
   const isolate = focus && !focusedRoute && st.edges === "selection" && (overviewOnly || lens !== "structure");
   const relations: Edge[] = [];
   for (const edge of candidates) {
     const from = groups.get(edge.from), to = groups.get(edge.to);
     if (!from || !to || (isolate && focus !== from && focus !== to)) continue;
     relations.push(edge);
-    if (st.edges === "none" || from === to) continue;
+    if ((!relation && st.edges === "none") || from === to) continue;
     if (overviewOnly && !focus && [edge.from, edge.to].some(id => m.node(id)?.kind === "actor")) continue;
     const rules = conditions.get(edge);
     const conditional = !!facts(edge, "condition").length || !!rules && !rules.has("");
     const label = [describeEdge(m, edge), ...(rules ?? [])].filter(Boolean).join(" · ");
-    const key = JSON.stringify([from, to]);
+    // Keep read/write and request/event pairs distinct in Data flow.
+    // Other layers may summarize several verbs on one overview arrow.
+    const kind = lens === "flow" ? edge.kind : undefined;
+    const key = JSON.stringify([from, to, kind]);
     // Multiple witnessed relationships may share one arrow, but never
     // infer a hop from adjacent steps, a common parent or an import.
     const link = links.get(key);
@@ -332,7 +372,7 @@ export function project(m: Model, st: State): Plan {
       link.label += "\n" + label;
       link.conditional &&= conditional;
       link.relations!.push(edge);
-    } else links.set(key, { from, to, conditional, label, relations: [edge] });
+    } else links.set(key, { from, to, kind, conditional, label, relations: [edge] });
   }
   let edges = [...links.values()];
   if (overviewOnly && !focus && edges.length > 6) {
@@ -345,8 +385,37 @@ export function project(m: Model, st: State): Plan {
     edges = throughCompute.length ? throughCompute : edges.slice(0, 6);
   }
   for (const link of edges) {
-    const verbs = [...new Set(link.relations!.map(e => e.kind.replace(/_/g, " ")))];
-    link.verb = verbs.join(" + ");
+    const verbs = new Map<string, number>();
+    for (const e of link.relations!) {
+      const verb = e.kind.replace(/_/g, " ");
+      verbs.set(verb, (verbs.get(verb) ?? 0) + 1);
+      if (e.provenance?.filter(p => supported(p, m)).every(p => p.source === "inferred")) link.inferred = true;
+    }
+    link.verb = [...verbs].map(([verb, count]) => link.kind && count > 1 ? verb + " ×" + count : verb).join(" + ");
+  }
+  if (focus && !relation) {
+    const neighbors = new Set([focus]);
+    for (const e of edges) if (e.from === focus || e.to === focus) {
+      neighbors.add(e.from);
+      neighbors.add(e.to);
+    }
+    for (const n of nodes) {
+      if (tour ? !n.number && runtime : !neighbors.has(n.id) && neighbors.size > 1) n.muted = true;
+    }
+  }
+  if (stop && runtime && at === focus && !relation) {
+    const via = tourEdge(m, stop);
+    const previous = tour?.steps[st.step - 1];
+    if ((stop.via && (!via || !relations.includes(via))) ||
+        (!stop.via && previous && at !== m.resolve(previous.target))) {
+      const active = nodes.find(n => n.id === at)!;
+      active.unverified = true;
+      active.detail = ["Handoff unverified", active.detail].filter(Boolean).join(" · ");
+    } else if (stop.title && tour && route && route.nodes.size > 1 &&
+               tour.steps.filter(s => m.resolve(s.target) === at).length > 1) {
+      const active = nodes.find(n => n.id === at)!;
+      active.detail = [stop.title, active.detail].filter(Boolean).join(" · ");
+    }
   }
   const missing = {
     structure: "No visible parts in this scope.",
@@ -356,5 +425,5 @@ export function project(m: Model, st: State): Plan {
   };
   const empty = m.bundle.redacted && lens !== "structure" ? "This export omits connection evidence. Choose Structure to browse parts."
     : missing[lens] + " Select Overview to return.";
-  return { lens, tiers: tierNames[lens], nodes, edges, relations, selected: focus, empty };
+  return { lens, tiers: tierNames[lens], nodes, edges, relations, relation, selected: focus, empty };
 }

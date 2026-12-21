@@ -151,13 +151,13 @@ for (const [width, height] of [[970, 500], [370, 475]]) {
       const links = [...host.querySelectorAll<SVGGElement>(".sheet-link")];
       assert.equal(links.length, plan.edges.length);
       for (const edge of plan.edges) {
-        const line = links.find((g) => g.dataset.from === edge.from && g.dataset.to === edge.to)!;
+        const line = links.find((g) => g.dataset.from === edge.from && g.dataset.to === edge.to && g.dataset.kind === edge.kind)!;
         assert.equal(line.querySelector("title")?.textContent, edge.label);
         assert.equal(!!line.querySelector("[stroke-dasharray]"), edge.conditional);
         assert.ok(line.querySelector(".sheet-arrow"));
       }
       const verbs = [...host.querySelectorAll<SVGGElement>(".sheet-verb")].map((g) => {
-        const edge = plan.edges.find((e) => e.from === g.dataset.from && e.to === g.dataset.to);
+        const edge = plan.edges.find((e) => e.from === g.dataset.from && e.to === g.dataset.to && e.kind === g.dataset.kind);
         assert.equal(g.textContent, edge?.verb);
         return g.textContent;
       });

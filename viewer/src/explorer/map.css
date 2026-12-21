@@ -1,3 +1,4 @@
+@import "./paths.css";
 .explorer .map-sheet {
   position: absolute;
   inset: 0;
@@ -21,7 +22,7 @@
 .explorer .sheet-link { pointer-events: stroke; color: var(--teal); stroke: currentColor }
 .explorer .sheet-link.is-focused { color: var(--rust); stroke-width: 3.2 }
 .explorer .sheet-arrow { fill: currentColor; stroke: none }
-.explorer .sheet-verb { color: var(--teal); pointer-events: none }
+.explorer .sheet-verb { color: var(--teal) }
 .explorer .sheet-verb.is-focused { color: var(--rust) }
 .explorer .sheet-verb rect { fill: var(--paper); stroke: currentColor; stroke-width: 1; stroke-opacity: .28 }
 .explorer .sheet-verb text { font-family: var(--mono); fill: currentColor; stroke: none }
@@ -145,4 +146,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .explorer .sheet-part svg { transition: transform .22s }
   .explorer .sheet-part:hover svg { transform: translateY(-3px) }
+}
+@container (max-width: 335px) {
+  .explorer .sheet-caption { font-size: 11.5px; padding-inline: 2px }
 }

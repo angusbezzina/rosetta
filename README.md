@@ -43,10 +43,16 @@ cargo run --release --locked -p rosetta-cli -- atlas serve ../your-repo --open
 If Cargo stalls before it prints `Running`, use the
 [startup launcher](docs/serve.md#troubleshooting-cargo-startup) to see which step is waiting.
 
-Choose **Open Atlas** for the detailed Map, World and authoring tools.
+Use the header slider to switch between **Structure**, **Data flow**,
+**Infrastructure** and **Deployment**. Choose a journey under **Data flow**,
+or select an arrow and trace a specific connection. Use **Find on map** to
+locate a component. [Ask Rosetta](docs/ask-rosetta.md) offers local lookups
+and optional conversations through Codex, OpenCode or a compatible ACP agent.
+
+Choose **More options (…) → Open Atlas** for the detailed Map, World and authoring tools.
 The [Fieldbook walkthrough](fixtures/journeys/README.md) includes seven
-reviewed journeys you can explore offline. Without an authored tour,
-Rosetta can [suggest starting points from source](docs/auto-journeys.md).
+reviewed journeys you can explore offline. Rosetta can also
+[suggest journeys from source](docs/auto-journeys.md) for uncovered actions.
 
 ## Commands
 
