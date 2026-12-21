@@ -6,6 +6,7 @@
 //! | `GET /` and `GET /<file>` | the viewer |
 //! | `GET /api/bundle` | 202 with progress while starting, then the bundle (`x-rosetta-rev` names its revision) |
 //! | `GET /api/ws` | WebSocket: `{"type":"patch",…}` on every change; send `{"type":"resync"}` for the whole bundle |
+//! | `GET /api/assistant` | Local, same-origin WebSocket for explicitly connected agents |
 //! | `POST /api/edit` | write-back: an [`Edit`](crate::edits::Edit) as JSON |
 //! | `GET /api/queue` | the review queue |
 //!
@@ -34,6 +35,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
+
+mod assistant;
 
 include!(concat!(env!("OUT_DIR"), "/assets.rs"));
 
@@ -108,6 +111,7 @@ impl Site {
             .route("/", get(index))
             .route("/api/bundle", get(bundle))
             .route("/api/ws", get(ws))
+            .route("/api/assistant", get(assistant::upgrade))
             .route("/api/edit", axum::routing::post(edit))
             .route("/api/queue", get(queue))
             .route("/api/study", axum::routing::post(study_answer))
@@ -629,7 +633,12 @@ pub async fn launch(cfg: Config, listening: impl FnOnce(SocketAddr)) -> Result<(
         }
     };
     site.progress("Map ready · Watching for changes".into(), true);
-    serve.await.map_err(|e| Error(e.to_string()))
+    // Let the runtime drop active WebSocket tasks (and the providers they
+    // own) on Ctrl-C, including processes in separate Unix process groups.
+    tokio::select! {
+        result = &mut serve => result.map_err(|e| Error(e.to_string())),
+        Ok(()) = tokio::signal::ctrl_c() => Ok(()),
+    }
 }
 
 /// Serve an already built snapshot until interrupted; `ready` gets the bound address.
