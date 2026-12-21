@@ -1136,7 +1136,10 @@ fn reattribute(g: &mut Graph, records: &mut [Record]) {
     }
     g.edges = out;
     for r in records.iter_mut() {
-        if !matches!(r.kind, RecordKind::Access) {
+        // A POST contract was paired across two explicit code units.
+        // A missing unit (for example an unshipped testing tool) cannot
+        // establish a request from its enclosing app or root container.
+        if !matches!(r.kind, RecordKind::Access) || r.detail.as_deref() == Some("http-post") {
             continue;
         }
         if let Some(o) = owner_of(g, &r.evidence.file, r.evidence.repo.as_deref()) {
@@ -1285,7 +1288,7 @@ fn infer_transports(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
             r.kind == RecordKind::Access
                 && matches!(
                     r.detail.as_deref(),
-                    Some("grpc" | "loopback-http" | "tauri")
+                    Some("grpc" | "loopback-http" | "tauri" | "http-post")
                 )
         })
         .cloned()
@@ -1299,6 +1302,9 @@ fn infer_transports(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
         let Some(caller) = node(g, from) else {
             continue;
         };
+        if proto == "http-post" && (caller.stub || !runtime(caller.kind)) {
+            continue;
+        }
         let name = format!("{proto} {via}");
         let mut handlers: BTreeMap<Id, Vec<Evidence>> = BTreeMap::new();
         for handler in records.iter().filter(|h| {
@@ -1319,6 +1325,8 @@ fn infer_transports(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
         }
         let ids = handlers.keys().cloned().collect::<Vec<_>>();
         let (to, conf) = match ids.as_slice() {
+            [one] if proto == "http-post" => (one.clone(), 75),
+            _ if proto == "http-post" => continue,
             [one] => (one.clone(), 85),
             _ => {
                 let msg = if ids.is_empty() {
@@ -1355,9 +1363,16 @@ fn infer_transports(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
             continue;
         }
         let mut e = Edge::new(from.clone(), EdgeKind::Calls, to);
-        e.attrs.insert("protocol".into(), proto);
-        e.attrs
-            .insert("condition".into(), "local service available");
+        if proto == "http-post" {
+            e.attrs.insert("protocol".into(), "HTTP POST");
+            e.attrs.insert("basis".into(), "request");
+            e.attrs
+                .insert("condition".into(), "client points to this handler");
+        } else {
+            e.attrs.insert("protocol".into(), proto);
+            e.attrs
+                .insert("condition".into(), "local service available");
+        }
         e.provenance.push(prov(&evidence, conf));
         push_edge(&mut g.edges, e);
     }
@@ -1456,7 +1471,7 @@ fn infer_access(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
                     new_edges.push((part.clone(), kind, t.id.clone(), 85, None, w.evidence));
                 }
             }
-            "grpc" | "loopback-http" | "tauri" => continue,
+            "grpc" | "loopback-http" | "tauri" | "http-post" => continue,
             "http" | "websocket" => {
                 let Some(var) = &w.via else { continue };
                 let stem = url_stem(var);

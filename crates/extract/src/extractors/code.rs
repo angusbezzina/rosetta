@@ -38,6 +38,48 @@ use std::sync::LazyLock;
 
 pub struct Code;
 
+/// Keep byte offsets and newlines so a call can be cited without retaining
+/// its arguments, adjacent comments or literal values.
+pub fn mask_literals(src: &str) -> String {
+    static TEST: LazyLock<Regex> =
+        LazyLock::new(|| re(r"(?m)^\s*#\[cfg\(test\)\]\s*mod\s+\w+\s*\{"));
+    let text = TEST.find(src).map_or(src, |m| &src[..m.start()]);
+    static LITERALS: LazyLock<Regex> = LazyLock::new(|| {
+        re(
+            r#"(?s)/\*.*?(?:\*/|$)|//[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\\n])*'|(?:\x60)(?:\\.|[^\x60\\])*\x60"#,
+        )
+    });
+    let mut bytes = text.as_bytes().to_owned();
+    for m in LITERALS.find_iter(text) {
+        for b in &mut bytes[m.range()] {
+            if *b != b'\n' {
+                *b = b' ';
+            }
+        }
+    }
+    String::from_utf8(bytes).expect("complete UTF-8 matches replaced with spaces")
+}
+
+/// Body of the next balanced brace pair in masked source. Restrict an
+/// operation to its own function even with nested objects or branches.
+pub fn block_range(src: &str) -> Option<std::ops::Range<usize>> {
+    let mut depth = 0;
+    let open = src.find('{')?;
+    for (offset, byte) in src.as_bytes()[open..].iter().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(open + 1..open + offset);
+                }
+            }
+            _ => (),
+        }
+    }
+    None
+}
+
 const SOURCE_EXTS: &[&str] = &[
     "py", "ts", "tsx", "js", "jsx", "mjs", "cjs", "go", "rs", "rb", "java", "kt",
 ];

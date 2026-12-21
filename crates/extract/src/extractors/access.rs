@@ -58,6 +58,8 @@ use rosetta_ir::{EdgeKind, Id, Kind, Source};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
+mod posts;
+pub use posts::{PostAction, post_actions};
 mod transport;
 
 pub struct Access;
@@ -571,6 +573,7 @@ impl Extractor for Access {
         let mut f = cx.fragment(self.name());
         let reg = Registry::get();
         let mut all = units(cx);
+        let mut posts = posts::Posts::default();
         let dirs: Vec<String> = all.iter().map(|u| u.dir.clone()).collect();
         // Files no unit owns (a Lambda with only `requirements.txt`) are
         // scanned too, with no part: the linker places them by path.
@@ -625,6 +628,7 @@ impl Extractor for Access {
             for (rel, src) in &live {
                 if let Some(id) = part {
                     transport::scan(&mut f, id, rel, src);
+                    posts.scan(unit, rel, src);
                 }
                 let mut seen: BTreeMap<Hit, usize> = BTreeMap::new();
                 for (h, pos) in scan(src, &redis) {
@@ -660,6 +664,7 @@ impl Extractor for Access {
                 }
             }
         }
+        posts.link(&mut f);
         Ok(f)
     }
 }

@@ -297,9 +297,9 @@ impl UnitSources {
         }
     }
 
-    /// A slash followed by a filename stem and either closing quote is
-    /// the existing JS liveness signal. Index those suffixes once per unit
-    /// instead of searching the entire source tree for each candidate.
+    /// JS/TS imports can include the extension (`./client.ts`) or omit it
+    /// (`./client`). Index both suffixes once per unit so explicit imports
+    /// do not cause the request code they reference to be marked dead.
     fn imported_paths(&self) -> BTreeSet<String> {
         let mut candidates: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for (path, _) in &self.files {
@@ -307,6 +307,7 @@ impl UnitSources {
                 let name = path.rsplit('/').next().unwrap_or(path);
                 let stem = name.split('.').next().unwrap_or(name);
                 candidates.entry(stem).or_default().push(path);
+                candidates.entry(name).or_default().push(path);
             }
         }
         let mut imported = BTreeSet::new();

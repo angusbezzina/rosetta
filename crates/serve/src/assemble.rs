@@ -137,7 +137,7 @@ pub fn assemble(root: &Path, mut graph: Graph, opts: &Options) -> Result<Bundle,
         if let Some(files) = &files
             && crate::discovery::eligible(&b)
         {
-            b.tours = crate::discovery::suggest(&b, files);
+            b.tours.extend(crate::discovery::suggest(&b, files));
         }
         if let Some(editor) = opts.source {
             b.source = Some(SourceInfo {
