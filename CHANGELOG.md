@@ -1,6 +1,31 @@
 # Changelog
 
-## Unreleased
+## v0.4.0 (2026-12-22)
+
+- **The Explorer.** `rosetta atlas serve` and exports now open on an
+  illustrated map of the repository, with a 3D cutaway and the Outline
+  beside it. Large groups collapse into counted illustrations; the
+  detailed Atlas (the parchment map) stays reachable from it.
+- **Multi-platform repositories.** Platform targets and launch roles are
+  mapped separately, and **Filters** narrow the map by platform,
+  capability and layer.
+- **Named layers.** A slider moves between Structure, Data flow,
+  Infrastructure and Deployment, each drawn in named tiers.
+- **Journeys.** Sourced routes through the product can be stepped
+  through with their evidence. A repository without authored tours is
+  offered source-cited reading paths; handoffs that the source does not
+  support are left unverified.
+- **Connections.** Select an arrow to see what it stands for and its
+  sources, trace it on the map, and narrow a group's connections by type
+  and by direction (incoming, outgoing, internal).
+- **A parts directory.** In Structure, the sidebar lists the map's
+  groups and parts, with a name filter for large groups. The sidebar
+  opens and closes.
+- **Ask Rosetta.** An opt-in local agent can answer from the Atlas's
+  evidence at the revision on screen.
+- **Faster start.** `atlas serve` binds first and reports its progress in
+  the terminal and the browser; repository scans are quicker.
+- A new wordmark.
 
 - **The City is now the World.** The 3D view is renamed. `view=city` in a
   link and `default = "city"` in `.rosetta/atlas.toml` still work. Its key
@@ -14,7 +39,7 @@
   reads from the selected part ("calls cart").
 - Single-key shortcuts can be switched off in the Display menu.
 - The viewer's controls are built on ui-sdk web components. The initial
-  load is about 216 KB gzipped (budget 250 KB).
+  load is about 192 KB gzipped (budget 250 KB).
 
 ## v0.3.0 (2026-12-05)
 
