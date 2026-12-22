@@ -45,3 +45,15 @@ resource the program really makes, computed names included
 they are read too: one part per URN the program text did not name. Only
 URNs and types are parsed; inputs, outputs and state, which hold
 secrets, are discarded as the file is read.
+
+Cloud SQL instances and logical databases have separate store IDs. A
+unique instance variable referenced by a database supplies `backing`
+and an inferred `backing_basis`. When names are computed, file-derived
+IDs can distinguish the instance and database in a dedicated module.
+With several logical stores, an instance alone cannot identify which
+one a runtime reads. Computed Google forwarding rules with no literal
+name remain unresolved config so they cannot claim a co-located app.
+
+A `runs_on` edge from a preview has `status = proposed`. Other Pulumi
+declarations use `configured`. Project-wide stack membership is a static
+approximation and does not evaluate conditional code.

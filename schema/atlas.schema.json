@@ -468,7 +468,7 @@
       "type": "string",
       "enum": [
         "map",
-        "city",
+        "world",
         "outline"
       ]
     }

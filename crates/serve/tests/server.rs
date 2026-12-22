@@ -376,3 +376,23 @@ async fn a_study_session_serves_its_plan_and_saves_answers() {
     let saved = std::fs::read_to_string(results.join("governed-p1.jsonl")).unwrap();
     assert!(saved.contains("\"answer\":\"Fly\""), "{saved}");
 }
+
+#[tokio::test]
+async fn stale_proposal_does_not_write_to_a_new_revision() {
+    let (_t, root, s) = governed();
+    let file = root.join(".rosetta/domains/shop.toml");
+    let before = std::fs::read(&file).unwrap();
+    let mut request = post(
+        "/api/edit",
+        json!({"op": "why", "part": "svc:shop-api", "text": "Outdated."}),
+        Some("http://localhost:4317"),
+    );
+    request
+        .headers_mut()
+        .insert("x-rosetta-rev", "0".parse().unwrap());
+    let (status, _, body) = call(&s, request).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(String::from_utf8_lossy(&body).contains("latest revision"));
+    assert_eq!(before, std::fs::read(&file).unwrap());
+    assert_eq!(s.rev(), 1);
+}

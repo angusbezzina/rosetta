@@ -45,23 +45,23 @@ test("the Map's body layout is the real one scaled to lots", () => {
 test("the Map draws the body: outlines, joint marks, a scale bar", async () => {
   installDom("#proj=body");
   assert.equal(fromHash("#proj=body").proj, "body");
-  mount(document.getElementById("app")!, fixture("robot-arm"), { city: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
+  mount(document.getElementById("app")!, fixture("robot-arm"), { world: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
   await new Promise((r) => setTimeout(r, 0));
   const parts = [...document.querySelectorAll<SVGGElement>("svg.map g.part.given")];
   assert.equal(parts.length, 21);
   assert.equal(document.querySelectorAll("svg.map g.part.given.root").length, 1);
   assert.equal(document.querySelectorAll("svg.map g.part.given.mark circle").length, 9, "one mark per joint");
   assert.match(document.querySelector(".scale-bar text")!.textContent!, /^\d+ mm$/);
-  assert.ok([...document.querySelectorAll("select option")].some((o) => (o as HTMLOptionElement).value === "body"));
+  assert.ok(!!document.querySelector('ui-segmented-control-item[value="body"]'));
   // The root is drawn first, under everything.
   assert.ok(parts[0].classList.contains("root"));
 });
 
 test("software offers no real-shape projection", async () => {
   installDom();
-  mount(document.getElementById("app")!, fixture(), { city: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
+  mount(document.getElementById("app")!, fixture(), { world: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false });
   await new Promise((r) => setTimeout(r, 0));
-  assert.ok(![...document.querySelectorAll("select option")].some((o) => (o as HTMLOptionElement).value === "body"));
+  assert.ok(!!!document.querySelector('ui-segmented-control-item[value="body"]'));
 });
 
 test("a named pose redraws the body in place, at the same scale", async () => {
@@ -82,13 +82,13 @@ test("a named pose redraws the body in place, at the same scale", async () => {
   assert.ok(o.length >= 4);
   assert.equal(m.layout("body", "pose:heron/nope"), rest, "an unknown pose is the file as written");
 
-  const store = mount(document.getElementById("app")!, fixture("robot-arm"), { city: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
+  const store = mount(document.getElementById("app")!, fixture("robot-arm"), { world: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
   await new Promise((r) => setTimeout(r, 0));
   const points = () => document.querySelector(`[data-id="link:heron/forearm-link"] polygon`)!.getAttribute("points");
   const before = points();
   const view = document.querySelector("svg.map")!.getAttribute("viewBox");
-  const sel = document.querySelector<HTMLSelectElement>(`select[aria-label="Pose"]`)!;
-  assert.deepEqual([...sel.options].map((o) => o.textContent), ["As the file has it", "home", "open", "reach"]);
+  const sel = document.querySelector<HTMLElement & { value: string }>(`[aria-labelledby="c-pose"]`)!;
+  assert.deepEqual([...sel.querySelectorAll("label")].map((o) => o.textContent), ["As the file has it", "home", "open", "reach"]);
   store.set({ pose: "pose:heron/reach" });
   await new Promise((r) => setTimeout(r, 0));
   assert.notEqual(points(), before);
@@ -132,32 +132,30 @@ test("a body has a 3D Model tab; software and single-file exports do not", async
   installDom("#view=model");
   let made = 0;
   const app = mount(document.getElementById("app")!, fixture("robot-arm"), {
-    city: async () => ({ mount: stub, body: () => (made++, { el: Object.assign(document.createElement("div"), { className: "body3d" }), update: () => {} }) }),
+    world: async () => ({ mount: stub, body: () => (made++, { el: Object.assign(document.createElement("div"), { className: "body3d" }), update: () => {} }) }),
     remember: false,
   });
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(tabs(), ["Map", "3D Model", "City", "Outline"]);
+  assert.deepEqual(tabs(), ["Outline", "Map", "3D Model", "World"]);
   assert.equal(app.store.get().view, "model");
   assert.equal(made, 1);
   assert.ok(document.querySelector("#view .body3d"));
   // Choosing a pose in the Model stays in the Model.
-  const sel = document.querySelector<HTMLSelectElement>(`select[aria-label="Pose"]`)!;
-  sel.value = "pose:heron/reach";
-  sel.dispatchEvent(new window.Event("change"));
+  document.querySelector<HTMLElement>(`[aria-labelledby="c-pose"] ui-radio[value="pose:heron/reach"]`)!.click();
   assert.equal(app.store.get().pose, "pose:heron/reach");
   assert.equal(app.store.get().view, "model");
   assert.equal(app.store.get().proj, "logical");
 
   installDom("#view=model");
-  const sw = mount(document.getElementById("app")!, fixture(), { city: async () => ({ mount: stub, body: stub }), remember: false });
+  const sw = mount(document.getElementById("app")!, fixture(), { world: async () => ({ mount: stub, body: stub }), remember: false });
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(tabs(), ["Map", "City", "Outline"]);
+  assert.deepEqual(tabs(), ["Outline", "Map", "World"]);
   assert.equal(sw.store.get().view, "map");
 
   installDom("#view=model");
   const single = mount(document.getElementById("app")!, fixture("robot-arm"), { remember: false });
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(tabs(), ["Map", "Outline"]);
+  assert.deepEqual(tabs(), ["Outline", "Map"]);
   assert.equal(single.store.get().view, "map");
 });
 

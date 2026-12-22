@@ -100,10 +100,10 @@ type = "google_sql_database_instance"
 kind = "datastore"
 name = "Cloud SQL instance"
 
-# A logical database inside a Cloud SQL instance; the instance is the part.
+# A logical database has separate ownership even on shared infrastructure.
 [[resource]]
 type = "google_sql_database"
-kind = "plumbing"
+kind = "datastore"
 name = "Cloud SQL database"
 
 [[resource]]

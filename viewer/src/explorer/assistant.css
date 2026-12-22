@@ -1,0 +1,48 @@
+.explorer .ask-open {
+  grid-column: 2; grid-row: 2; justify-self: end; display: flex; gap: 9px; align-items: center; justify-content: center;
+  background: var(--teal); color: white; border-radius: 24px; padding: 11px 18px;
+  margin: 10px 20px 14px; font-size: 14px; box-shadow: 0 3px 10px #21354120;
+}
+.explorer .ask-open:hover, .explorer .ask-send:hover { background: var(--ink); color: white }
+.ex-chat {
+  position: fixed; inset: auto 16px 14px auto; width: min(410px, calc(100vw - 32px)); max-height: min(640px, calc(100dvh - 32px)); height: 100%;
+  display: flex; flex-direction: column; overflow: auto; border-radius: 18px; border: 1px solid var(--line);
+  background: var(--paper); box-shadow: 0 12px 56px #132f392b, 0 2px 7px #132f3918; z-index: 12; font-size: 14px;
+}
+.ex-chat:has(.ask-compose[hidden]):has(.ask-providers[hidden]) { height: auto }
+.ask-top, .ask-providers, .ask-compose, .ask-context { display: flex; align-items: center; gap: 8px }
+.ask-top { padding: 12px 16px; background: var(--ink); color: white }
+.ask-top strong { font-size: 17px; margin-right: auto }
+.ask-top button, .ask-send, .ask-stop { display: grid; place-items: center; padding: 7px; border-radius: 20px }
+.ex-chat .ask-top button:hover { color: white; background: #ffffff2b }
+.ask-providers { padding: 12px 16px 0 }
+.ask-providers button { padding: 7px 10px; color: var(--teal); background: var(--region); border-radius: 7px; font-size: 14px }
+.ask-providers select { flex: 1; min-width: 0; color: var(--ink); background: transparent; font: inherit; border: 1px solid var(--line); padding: 6px; border-radius: 7px }
+.ex-chat .ask-status { padding: 10px 16px 6px; font-size: 13px; color: var(--teal); font-weight: 600 }
+.ex-chat .ask-notice { padding: 0 16px 12px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
+.ask-entries { flex: 1; min-height: 100px; overflow: auto; overflow-wrap: anywhere; padding: 16px; border-top: 1px solid var(--line) }
+.ask-entries p { margin-bottom: 10px; white-space: pre-wrap }
+.ask-entries .ask-user { margin: 18px 0 10px auto; padding: 9px 13px; width: fit-content; max-width: 90%; background: var(--region); border-radius: 12px 12px 0 12px }
+.ask-entries button { text-align: left; display: block; color: var(--teal); font-size: 14px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; margin-top: 7px; max-width: 100%; overflow-wrap: anywhere }
+.ask-prompts strong { display: block; margin-bottom: 6px; font-size: 15px }
+.ask-prompts button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 0; padding: 11px 0; border: none; border-radius: 0 }
+.ask-prompts ui-button + ui-button button { border-top: 1px solid var(--line) }
+.ask-error { color: var(--rust) }
+.ask-compose { margin: 6px 14px 14px; padding: 9px; border: 1px solid #a9bab5; border-radius: 12px }
+.ask-compose textarea { flex: 1; min-width: 0; background: transparent; border: none; padding: 4px; resize: none; font: 15px/1.4 var(--text); color: var(--ink) }
+.ask-context { flex-wrap: wrap; padding: 8px 14px; gap: 6px; max-height: 122px; overflow: auto; border-top: 1px solid var(--line) }
+.ask-context button { font-size: 12px; color: var(--muted); text-decoration: line-through; padding: 4px 7px; border-radius: 6px; overflow-wrap: anywhere; max-width: 100% }
+.ask-context button[aria-pressed=true] { background: var(--region); text-decoration: none; color: var(--teal) }
+.ask-context button[aria-pressed=true]::after { content: " ×" }
+.ask-context small { width: 100%; color: var(--muted) }
+.ask-send { background: var(--teal); color: white }
+.ask-stop { display: flex; gap: 4px; color: var(--rust) }
+@media (max-width: 880px) {
+  .explorer .ask-open { grid-row: 1; align-self: start; z-index: 2; margin: 7px 8px 0 0; width: 36px; height: 36px; padding: 0 }
+  .ask-open span { display: none }
+}
+@media (max-width: 580px) {
+  .ex-chat { width: 100%; inset: auto 0 0; height: min(90dvh, 720px); border-radius: 16px 16px 0 0 }
+  .ask-compose textarea { font-size: 16px }
+}
+@media print { .explorer .ask-open, .explorer .ex-chat { display: none } }

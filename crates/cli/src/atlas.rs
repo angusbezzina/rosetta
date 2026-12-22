@@ -65,15 +65,11 @@ fn outputs(root: &Path, overlay: Option<&Overlay>, g: &Graph) -> Vec<Generated> 
         && let Some(dir) = o.atlas.value.outputs.tours.as_deref()
     {
         for t in &o.tours {
-            let steps: Vec<rosetta_render::tours::Step> = t
+            let steps: Vec<_> = t
                 .value
                 .steps
                 .iter()
-                .map(|s| rosetta_render::tours::Step {
-                    target: s.target.get_ref(),
-                    title: s.title.as_deref(),
-                    text: &s.text,
-                })
+                .map(rosetta_serve::bundle::StepInfo::from)
                 .collect();
             out.push(Generated {
                 path: root.join(dir).join(format!("{}.md", t.value.id.get_ref())),
@@ -829,7 +825,7 @@ pub fn doc_cmd(root: &Path) -> Result<ExitCode> {
 
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum ExportFormat {
-    /// One HTML file with the 2D Map and the Outline; opens offline.
+    /// One offline HTML file with a 2D map, Outline and software 3D cutaway.
     Html,
     Svg,
     Png,
@@ -1040,7 +1036,7 @@ pub fn serve_with(
             "warning: serving on {host}: anyone who can reach this machine can see the map and write to .rosetta/"
         );
     }
-    let server = rosetta_serve::server::Server::new(rosetta_serve::server::Config {
+    let cfg = rosetta_serve::server::Config {
         root: root.to_path_buf(),
         addr: std::net::SocketAddr::new(host, port),
         by: crate::who(),
@@ -1048,12 +1044,11 @@ pub fn serve_with(
         editor: editor(),
         study,
         results,
-    })
-    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    };
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
-    rt.block_on(rosetta_serve::server::run(server, |addr| {
+    rt.block_on(rosetta_serve::server::launch(cfg, |addr| {
         let url = format!(
             "http://{}/",
             if addr.ip().is_loopback() {

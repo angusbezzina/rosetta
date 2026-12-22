@@ -32,4 +32,9 @@ Parts in a directory with a manifest or Dockerfile take that unit's ID
 (see `crate::unit`); others take the name the platform file declares.
 Env values are never read.
 
+Platform `runs_on` edges distinguish `status = configured` for a declared
+target from `status = proposed` for inferred hosting such as a standalone
+Next.js config. Named Wrangler environments add separate stage targets.
+Neither status confirms a live deployment.
+
 Source: [`crates/extract/src/extractors/platform.rs`](../../crates/extract/src/extractors/platform.rs)

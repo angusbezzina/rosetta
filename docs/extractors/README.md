@@ -49,6 +49,7 @@ that.
 | `platform` | Vercel, Fly, Netlify, Cloudflare, Render, Serverless, Firebase, Supabase, Procfile | [platform.md](platform.md) |
 | `dockerfile` | `Dockerfile`, `Containerfile` | below |
 | `manifests` | `package.json`, `Cargo.toml`, `pyproject.toml`, `requirements*.txt`, `go.mod` | [manifests.md](manifests.md) |
+| `products` | installable tools, client targets, container launch roles, release channels | [products.md](products.md) |
 | `contracts` | OpenAPI, protobuf, GraphQL, AsyncAPI | [contracts.md](contracts.md) |
 | `env` | `.env.example` and friends, compose env, env reads in code (names only) | [env.md](env.md) |
 | `ci` | GitHub Actions deploy steps | [ci.md](ci.md) |

@@ -5,7 +5,7 @@
 # is in its key. The private fixture's tasks live in a study file of its
 # own, outside this repo.
 
-views = ["map", "city", "outline"]
+views = ["map", "world", "outline"]
 
 [[fixture]]
 id = "small-product"

@@ -14,6 +14,7 @@ confidence and writes a `link` record. Rules, in order:
 
 | Rule | Joins | Confidence |
 |---|---|---|
+| `native-host` | a Tauri UI and its nested native host, preserving the UI root | 95 |
 | `same-source-dir` | parts in one repo with the same code `path` | 95 |
 | `image-build` | a workload's `image` and the directory a build record builds it from | 90 |
 | `catalog-name` / `catalog-only` | a Backstage entry and the one same-kind part in its repo, by name or because it is the only one | 85 / 65 |
@@ -44,3 +45,15 @@ a confidence; nothing it infers is ever `declared`.
 `accept` confirms it (confidence 100); `accept ID` picks a candidate for
 an ambiguous join or edge, drawn as `curated`; an accepted unknown SDK
 becomes an external service the part calls.
+
+**Runtime identity.** When a stub meets a definition, the definition
+wins conflicting fields and keeps complementary attributes and evidence.
+The linker keeps distinct `runtime_role` values separate even if the
+parts share a binary. For a URL variable identifying that binary, the
+exact service name takes precedence over alternate roles of the same
+executable. Unrelated prefix matches still need review.
+
+**Local calls.** A loopback HTTP or gRPC call needs one matching handler
+in the repo. Both sides supply provenance, and `condition` records the
+assumption that the local service is available. Tauri bindings within
+a single part mark the part with `adapter` and avoid a self-call.

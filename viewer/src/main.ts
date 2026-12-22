@@ -1,23 +1,42 @@
 // Entry point for the served app: load the bundle, mount, and follow live
 // updates when `rosetta atlas serve` is behind us.
-import { mount } from "./app";
-import { connect } from "./live";
+import { wordmark } from "./explorer/brand";
+import { mountViewer } from "./explorer";
+import "@ui-sdk/web/progress";
+import { h } from "./dom";
+import { button } from "./ui";
+import { fetchBundle } from "./loading";
+import { connect, rememberRevision } from "./live";
 import type { Bundle } from "./model";
 
 async function load(): Promise<{ bundle: Bundle; rev: number | null }> {
   const embedded = document.getElementById("rosetta-bundle");
   if (embedded?.textContent) return { bundle: JSON.parse(embedded.textContent) as Bundle, rev: null };
-  const r = await fetch("api/bundle");
-  if (!r.ok) throw new Error(`could not load the atlas (${r.status})`);
-  const rev = Number(r.headers.get("x-rosetta-rev"));
-  return { bundle: (await r.json()) as Bundle, rev: Number.isFinite(rev) ? rev : null };
+  const message = document.getElementById("startup-message");
+  const clock = document.getElementById("startup-time");
+  let start = performance.now();
+  const tick = () => {
+    if (clock) clock.textContent = `${Math.floor((performance.now() - start) / 1000)}s elapsed`;
+  };
+  const timer = setInterval(tick, 1000);
+  try {
+    return await fetchBundle(progress => {
+      if (message && message.textContent !== progress.message) message.textContent = progress.message;
+      start = performance.now() - progress.elapsed_ms;
+      tick();
+    });
+  } finally {
+    clearInterval(timer);
+  }
 }
 
 const root = document.getElementById("app") ?? document.body;
+root.querySelector(".startup strong")?.replaceWith(wordmark());
 load()
   .then(({ bundle, rev }) => {
     const live = rev !== null;
-    const app = mount(root, bundle, { city: () => import("./city"), remember: true, live });
+    if (live) rememberRevision(bundle, rev);
+    const app = mountViewer(root, bundle, { world: () => import("./world"), remember: true, live });
     if (live) {
       connect({
         rev,
@@ -28,5 +47,10 @@ load()
     }
   })
   .catch((e: unknown) => {
-    root.textContent = String(e instanceof Error ? e.message : e);
+    root.replaceChildren(h("main", { class: "startup" },
+      h("section", { role: "alert" },
+        wordmark(), h("h1", {}, "Couldn’t open the map"),
+        h("p", {}, String(e instanceof Error ? e.message : e)),
+        h("p", {}, "Check the terminal running atlas serve for errors. Restart the server if it stopped."),
+        button("Retry", () => location.reload()))));
   });

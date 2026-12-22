@@ -111,7 +111,7 @@ impl Extraction {
 /// Run extractors in parallel; merge in the order given.
 pub fn run(cx: &Context, extractors: &[&dyn Extractor]) -> Result<Extraction, ExtractError> {
     let jobs: Vec<(&dyn Extractor, &Context)> = extractors.iter().map(|e| (*e, cx)).collect();
-    let fragments = run_parallel(&jobs)?;
+    let fragments = run_parallel(&jobs, &|_| {})?;
     let named = extractors
         .iter()
         .map(|e| e.name().to_string())
@@ -123,11 +123,18 @@ pub fn run(cx: &Context, extractors: &[&dyn Extractor]) -> Result<Extraction, Ex
 /// Run each extractor on its context, in parallel; results in order.
 pub(crate) fn run_parallel(
     jobs: &[(&dyn Extractor, &Context)],
+    completed: &(impl Fn(&'static str) + Sync),
 ) -> Result<Vec<Fragment>, ExtractError> {
     let results: Vec<Result<Fragment, ExtractError>> = std::thread::scope(|s| {
         let handles: Vec<_> = jobs
             .iter()
-            .map(|(e, cx)| s.spawn(move || e.extract(cx)))
+            .map(|(e, cx)| {
+                s.spawn(move || {
+                    let result = e.extract(cx);
+                    completed(e.name());
+                    result
+                })
+            })
             .collect();
         handles
             .into_iter()

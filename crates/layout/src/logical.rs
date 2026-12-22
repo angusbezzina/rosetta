@@ -18,8 +18,49 @@ use crate::{
     Entry, Layout, LayoutLock, Options, Placed, Projection, ROAD, Rect, Region, RegionKind,
     SCHEMA_VERSION, Slot, UNASSIGNED, collect, district_id,
 };
-use rosetta_ir::{Graph, Id};
-use std::collections::BTreeMap;
+use rosetta_ir::{EdgeKind, Graph, Id, Kind, Node};
+use std::collections::{BTreeMap, BTreeSet};
+
+// Fallback districts for software with multiple entry surfaces. The "~"
+// namespace is reserved by layout, outside the grammar for domain slugs.
+const AREAS: &[(&str, &str)] = &[
+    ("~products", "Products"),
+    ("~device", "On device"),
+    ("~hosted", "Hosted compute"),
+    ("~compute", "Compute"),
+    ("~records", "Records"),
+    ("~support", "Supporting code"),
+    ("~delivery", "Build & distribution"),
+];
+
+fn fallback(n: &Node) -> bool {
+    n.kind.profile() == "software"
+        && (n.domain.is_none()
+            || matches!(
+                n.attrs.get("domain_from").map(|v| v.as_str()),
+                Some("product" | "folder" | "neighbours")
+            ))
+}
+
+fn area(n: &Node, hosted: bool) -> &'static str {
+    let scope = n.attrs.get("scope").map(|v| v.as_str());
+    if n.layer.as_deref() == Some("delivery") || scope == Some("build-only") {
+        return "~delivery";
+    }
+    if matches!(scope, Some("lab" | "test" | "fixture" | "benchmark")) {
+        return "~support";
+    }
+    match n.kind {
+        Kind::Frontend => "~products",
+        Kind::Package => "~support",
+        Kind::Datastore | Kind::Queue | Kind::Cache | Kind::ObjectStorage => "~records",
+        _ if hosted => "~hosted",
+        _ if scope == Some("local") || n.attrs.get("host").is_some_and(|s| s == "device") => {
+            "~device"
+        }
+        _ => "~compute",
+    }
+}
 
 struct District<'a> {
     id: String,
@@ -50,13 +91,44 @@ pub(crate) fn layout(graph: &Graph, options: &Options, previous: Option<&LayoutL
     }
 
     // Group into districts, in their stable order.
+    // Keep the choice across a lock round-trip, even if one product goes
+    // away. A pre-existing domain layout requires an explicit fresh layout.
+    let separate = previous.map_or_else(
+        || {
+            c.lots
+                .iter()
+                .filter(|e| {
+                    e.node.kind == Kind::Frontend
+                        && e.node.attrs.contains_key("platforms")
+                        && fallback(e.node)
+                })
+                .nth(1)
+                .is_some()
+        },
+        |lock| {
+            lock.districts.keys().any(|id| {
+                AREAS
+                    .iter()
+                    .any(|(key, _)| id.strip_prefix("domain:") == Some(*key))
+            })
+        },
+    );
+    let hosted: BTreeSet<_> = graph
+        .edges
+        .iter()
+        .filter(|e| separate && e.kind == EdgeKind::RunsOn && !e.provenance.is_empty())
+        .map(|e| &e.from)
+        .collect();
     let mut by: BTreeMap<String, Vec<Entry>> = BTreeMap::new();
     for e in c.lots {
-        by.entry(district_id(e.node.domain.as_deref()))
-            .or_default()
-            .push(e);
+        let group = if separate && fallback(e.node) {
+            Some(area(e.node, hosted.contains(&e.node.id)))
+        } else {
+            e.node.domain.as_deref()
+        };
+        by.entry(district_id(group)).or_default().push(e);
     }
-    let rank = |id: &str| -> (usize, bool, String) {
+    let rank = |id: &str| -> (usize, bool, usize, String) {
         let slug = id.trim_start_matches("domain:");
         (
             options
@@ -65,6 +137,10 @@ pub(crate) fn layout(graph: &Graph, options: &Options, previous: Option<&LayoutL
                 .position(|o| o == slug)
                 .unwrap_or(usize::MAX),
             slug == UNASSIGNED,
+            AREAS
+                .iter()
+                .position(|(key, _)| *key == slug)
+                .unwrap_or(usize::MAX),
             id.to_string(),
         )
     };
@@ -74,6 +150,8 @@ pub(crate) fn layout(graph: &Graph, options: &Options, previous: Option<&LayoutL
             let slug = id.trim_start_matches("domain:");
             let label = if slug == UNASSIGNED {
                 "Unassigned".to_string()
+            } else if let Some((_, label)) = AREAS.iter().find(|(key, _)| *key == slug) {
+                label.to_string()
             } else {
                 slug.to_string()
             };

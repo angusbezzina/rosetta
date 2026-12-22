@@ -96,10 +96,22 @@ pub fn in_dir(dir: &str, name: &str) -> String {
     }
 }
 
+/// Paths are sorted. Restrict repeated per-unit searches to the contiguous
+/// range below this directory, excluding similarly named neighbours.
+pub(crate) fn files_in<'a>(cx: &'a Context, dir: &str) -> &'a [String] {
+    let paths = cx.files.all();
+    if dir.is_empty() {
+        return paths;
+    }
+    let prefix = format!("{dir}/");
+    let start = paths.partition_point(|p| p < &prefix);
+    let tail = &paths[start..];
+    &tail[..tail.partition_point(|p| p.starts_with(&prefix))]
+}
+
 /// The Dockerfile that defines a directory, if any.
 pub fn dockerfile_in(cx: &Context, dir: &str) -> Option<String> {
-    cx.files
-        .all()
+    files_in(cx, dir)
         .iter()
         .filter(|p| parent(p) == dir && is_dockerfile(p))
         .min_by_key(|p| (p.rsplit('/').next() != Some("Dockerfile"), p.as_str()))

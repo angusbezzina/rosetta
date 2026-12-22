@@ -125,16 +125,10 @@ sequenceDiagram
   participant P3 as Stripe
   participant P4 as Supabase Postgres
   participant P5 as Resend
-  Note over P1: 1. A visitor picks a plan
-  P1->>P2: calls
-  Note over P2: 2. The app opens a checkout
-  P2->>P3: calls
-  Note over P3: 3. Stripe takes the card
-  P3->>P2: calls
-  Note over P2: 4. The webhook records it
-  P2->>P4: reads, writes
-  Note over P4: 5. The subscription is stored
-  P4-->>P5: then
-  Note over P5: 6. A welcome email goes out
+  Note over P1: 1. Suggested · A visitor picks a plan
+  Note over P2: 2. Suggested · The app opens a checkout
+  Note over P3: 3. Suggested · Stripe takes the card
+  Note over P2: 4. Suggested · The webhook records it
+  Note over P4: 5. Suggested · The subscription is stored
+  Note over P5: 6. Suggested · A welcome email goes out
 ```
-

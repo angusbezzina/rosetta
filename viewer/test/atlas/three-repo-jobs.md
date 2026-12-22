@@ -43,4 +43,3 @@ flowchart LR
 |---|---|---|---|
 | postgres (`store:postgres`) | datastore |  |  |
 | Send worker (`svc:send-worker`) | worker | Fly.io, iad |  |
-

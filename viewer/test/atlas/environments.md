@@ -36,4 +36,3 @@ flowchart LR
 | db_replica (`store:db-replica`) | datastore | aws prod, us-east-1 |  |
 | api (`svc:api`) | service | aws prod, us-east-1; aws staging, us-west-2 |  |
 | debug_console (`svc:debug-console`) | function | aws staging, us-west-2 |  |
-

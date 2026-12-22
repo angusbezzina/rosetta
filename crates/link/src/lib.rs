@@ -59,8 +59,8 @@ pub struct Merged {
 /// Merge graphs, given as `(repo name, graph)` in workspace order.
 ///
 /// For each ID, the first non-stub definition wins; later non-stub
-/// definitions that disagree on kind are reported as conflicts. Stubs only
-/// contribute provenance. Edges with the same `(from, kind, to)` merge.
+/// definitions that disagree on kind are reported as conflicts. Stubs fill
+/// missing facts. Edges with the same `(from, kind, to)` merge.
 pub fn merge(graphs: &[(String, Graph)]) -> Merged {
     merge_inner(graphs, true)
 }
@@ -86,53 +86,40 @@ fn merge_inner(graphs: &[(String, Graph)], set_repo: bool) -> Merged {
                     nodes.insert(n.id.clone(), (repo.clone(), n));
                 }
                 Some((have_repo, have)) => {
+                    // Give the definition priority, then use the same gap-filling
+                    // rule in both orders, including when both are provisional.
                     if have.stub && !n.stub {
-                        let prov = std::mem::take(&mut have.provenance);
-                        let stub_attrs = std::mem::take(&mut have.attrs);
-                        *have = n;
-                        have.provenance.extend(prov);
-                        // What a stub learned (such as `technologies` from a
-                        // manifest scan) fills gaps the definition leaves.
-                        for (k, v) in stub_attrs {
-                            have.attrs.entry(k).or_insert(v);
-                        }
+                        std::mem::swap(have, &mut n);
                         *have_repo = repo.clone();
-                    } else {
-                        if !have.stub && !n.stub && have.kind != n.kind {
-                            conflicts.push(Conflict {
-                                id: n.id.clone(),
-                                field: "kind",
-                                kept: (have_repo.clone(), have.kind.to_string()),
-                                dropped: (repo.clone(), n.kind.to_string()),
-                            });
+                    } else if !have.stub && !n.stub && have.kind != n.kind {
+                        conflicts.push(Conflict {
+                            id: n.id.clone(),
+                            field: "kind",
+                            kept: (have_repo.clone(), have.kind.to_string()),
+                            dropped: (repo.clone(), n.kind.to_string()),
+                        });
+                    }
+                    // Never transplant a path from a reference in another repo.
+                    if !n.stub || !set_repo || have.repo == n.repo {
+                        if have.path.is_none() {
+                            have.path = n.path.clone();
                         }
-                        if n.stub && !have.stub {
-                            // A later stub's facts fill the definition's gaps too.
-                            for (k, v) in &n.attrs {
-                                have.attrs.entry(k.clone()).or_insert_with(|| v.clone());
-                            }
+                        if have.path == n.path && have.fingerprint.is_none() {
+                            have.fingerprint = n.fingerprint;
                         }
-                        if !n.stub {
-                            // Later definitions fill gaps; they never overwrite.
-                            have.path = have.path.take().or(n.path.clone());
-                            have.description = have.description.take().or(n.description);
-                            have.layer = have.layer.take().or(n.layer);
-                            have.domain = have.domain.take().or(n.domain);
-                            have.fingerprint = have.fingerprint.take().or(n.fingerprint.clone());
-                            for (k, v) in n.attrs {
-                                have.attrs.entry(k).or_insert(v);
-                            }
-                        }
-                        // A fingerprint describes content, not a claim
-                        // about the part: a stub may supply a missing one.
-                        if have.fingerprint.is_none() && n.stub && n.path == have.path {
-                            have.fingerprint = n.fingerprint.clone();
-                        }
-                        have.provenance.extend(n.provenance);
-                        for m in n.members {
-                            if !have.members.contains(&m) {
-                                have.members.push(m);
-                            }
+                    }
+                    if !n.stub {
+                        have.description = have.description.take().or(n.description);
+                        have.layer = have.layer.take().or(n.layer);
+                        have.domain = have.domain.take().or(n.domain);
+                    }
+                    for (k, v) in n.attrs {
+                        have.attrs.entry(k).or_insert(v);
+                    }
+                    have.provenance.extend(n.provenance);
+                    for m in n.members {
+                        if !have.members.contains(&m) {
+                            have.members.push(m);
                         }
                     }
                 }
@@ -235,6 +222,32 @@ mod tests {
 
     fn id(s: &str) -> Id {
         Id::parse(s).unwrap()
+    }
+
+    #[test]
+    fn provisional_facts_fill_gaps_in_either_order() {
+        let mut tech = Node::new(id("svc:tool"), Kind::Service, "tool");
+        tech.stub = true;
+        tech.attrs.insert("technologies".into(), "gRPC");
+        tech.attrs.insert("runtime".into(), "first");
+        let mut entry = Node::new(id("svc:tool"), Kind::Entry, "tool");
+        entry.stub = true;
+        entry.path = Some("tools".into());
+        entry.attrs.insert("ships_as".into(), "cli");
+        entry.attrs.insert("runtime".into(), "second");
+        for (a, b) in [(&tech, &entry), (&entry, &tech)] {
+            let g = |n: &Node| Graph {
+                nodes: vec![n.clone()],
+                ..Graph::default()
+            };
+            let merged = merge_fragments(&[("a".into(), g(a)), ("b".into(), g(b))]);
+            let n = &merged.graph.nodes[0];
+            assert!(n.stub);
+            assert_eq!(n.path.as_deref(), Some("tools"));
+            assert_eq!(n.attrs["runtime"], a.attrs["runtime"]);
+            assert_eq!(n.attrs["technologies"], "gRPC");
+            assert_eq!(n.attrs["ships_as"], "cli");
+        }
     }
 
     #[test]

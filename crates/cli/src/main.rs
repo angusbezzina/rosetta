@@ -101,6 +101,12 @@ enum Command {
         /// With neither --graph nor --repo, an empty graph is scored (the baseline).
         #[arg(long)]
         repo: Option<PathBuf>,
+        /// Also score an independently reviewed IR graph against the same truth and layers.
+        #[arg(long, requires = "repo")]
+        curated: Option<PathBuf>,
+        /// Emit counts only, omitting identifiers, role names and file paths.
+        #[arg(long, requires = "json")]
+        aggregate: bool,
         /// Off-by-default layers to include, such as `delivery`. Repeatable.
         #[arg(long = "layer")]
         layers: Vec<String>,
@@ -821,6 +827,8 @@ fn run(cli: Cli) -> Result<ExitCode> {
             truth,
             graph,
             repo,
+            curated,
+            aggregate,
             layers,
             all_layers,
             json,
@@ -839,8 +847,29 @@ fn run(cli: Cli) -> Result<ExitCode> {
             let layers: BTreeSet<String> = layers.into_iter().collect();
             let scope = (!all_layers).then_some(&layers);
             let s = rosetta_check::eval::score(&g, &t.value, scope);
+            let reviewed = if let Some(path) = curated {
+                let graph = read_graph(&path)?;
+                Some(rosetta_check::eval::score(&graph, &t.value, scope))
+            } else {
+                None
+            };
             if json {
-                println!("{}", serde_json::to_string_pretty(&s)?);
+                let format = |score: &rosetta_check::eval::Score| {
+                    if aggregate {
+                        score.aggregate()
+                    } else {
+                        serde_json::json!(score)
+                    }
+                };
+                let output = match reviewed {
+                    Some(after) => {
+                        serde_json::json!({"extracted": format(&s), "curated": format(&after)})
+                    }
+                    None => format(&s),
+                };
+                println!("{}", serde_json::to_string_pretty(&output)?);
+            } else if let Some(after) = reviewed {
+                print!("Extracted\n{s}\nCurated\n{after}");
             } else {
                 print!("{s}");
             }

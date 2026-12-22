@@ -3,7 +3,10 @@
 <!-- Generated from crates/extract/src/extractors/ci.rs; edit the module docs there. -->
 
 Each workflow job that deploys gives `ext:github-actions` (delivery layer)
-a `deploys_to` edge per target. Jobs with `if: false` deploy nothing.
+a `deploys_to` edge per target. Jobs and steps with a literal false
+condition are skipped. Recognised dry runs, previews and commands printed
+with `echo` or `printf` supply no deployment target. A workflow can show
+deployment intent even if it has never run.
 
 Targets come from the step, in this order:
 - A named part: `aws ecs update-service --service S`, `aws lambda

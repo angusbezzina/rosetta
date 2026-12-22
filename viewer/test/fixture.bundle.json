@@ -1007,6 +1007,10 @@
     "to": "svc:payment",
     "kind": "calls",
     "label": "webhook",
+    "attrs": {
+     "basis": "webhook",
+     "purpose": "payments"
+    },
     "provenance": [
      {
       "source": "inferred",
@@ -1519,6 +1523,10 @@
     "from": "svc:payment",
     "to": "ext:stripe",
     "kind": "calls",
+    "attrs": {
+     "basis": "import",
+     "purpose": "payments"
+    },
     "provenance": [
      {
       "source": "inferred",

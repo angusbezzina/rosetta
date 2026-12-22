@@ -8,18 +8,23 @@ export function fixture(name = "fixture"): Bundle {
   return JSON.parse(readFileSync(url, "utf8")) as Bundle;
 }
 
-/** Install a fresh jsdom as the global window and document. */
+/**
+ * The global window and document, reset for a test. One jsdom serves every
+ * test in a file (test/setup.mjs makes it before anything is imported):
+ * custom elements are defined once, against one window.
+ */
 export function installDom(hash = ""): JSDOM {
-  const dom = new JSDOM(`<!doctype html><html lang="en"><head><title>t</title></head><body><div id="app"></div></body></html>`, {
-    url: `http://localhost/${hash}`,
-    runScripts: "outside-only",
-    pretendToBeVisual: true,
-  });
-  // axe probes canvas for icon ligatures; jsdom has none.
-  dom.window.HTMLCanvasElement.prototype.getContext = (() => null) as never;
-  const g = globalThis as Record<string, unknown>;
-  for (const k of ["window", "document", "location", "history", "localStorage", "Node", "HTMLElement", "SVGElement", "Element", "KeyboardEvent", "MouseEvent", "Event", "FormData", "HashChangeEvent", "requestAnimationFrame"]) {
-    g[k] = (dom.window as unknown as Record<string, unknown>)[k];
-  }
+  const dom = (globalThis as unknown as { rosettaDom: JSDOM }).rosettaDom;
+  dom.reconfigure({ url: `http://localhost/${hash}` });
+  const { document, localStorage } = dom.window;
+  localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  document.documentElement.className = "";
+  document.body.innerHTML = `<div id="app"></div>`;
   return dom;
+}
+
+/** Let ui-sdk's elements settle after a change. */
+export function settle(): Promise<void> {
+  return new Promise((r) => setTimeout(r, 0));
 }

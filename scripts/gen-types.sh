@@ -21,9 +21,20 @@ done
 # ATLAS.md for every fixture: the viewer's tests parse its Mermaid diagrams
 # (E11.2: they must render on GitHub).
 mkdir -p viewer/test/atlas
+# Keep the test snapshots at one final newline, including when the last
+# section is a table or a fenced Mermaid diagram.
+write_atlas_snapshot() {
+  snapshot_path=$1
+  shift
+  snapshot=$(cargo run --quiet -p rosetta-cli "$@")
+  printf '%s\n' "$snapshot" > "$snapshot_path"
+}
 for d in fixtures/*/repo fixtures/*/repos/*; do
   # The hygiene fixture's graph depends on whether helm is installed.
   case "$d" in fixtures/hygiene/*) continue ;; esac
   name=$(echo "$d" | sed -e 's#^fixtures/##' -e 's#/repos\{0,1\}/\{0,1\}#-#' -e 's#-$##' -e 's#/#-#g')
-  cargo run --quiet -p rosetta-cli -- atlas doc "$d" > "viewer/test/atlas/$name.md"
+  write_atlas_snapshot "viewer/test/atlas/$name.md" -- atlas doc "$d"
 done
+# A reviewed snapshot exercises paths independently of the discovery benchmark.
+cargo run --quiet -p rosetta-cli --example replay -- fixtures/journeys json > viewer/test/journeys.bundle.json
+write_atlas_snapshot viewer/test/atlas/journeys.md --example replay -- fixtures/journeys markdown

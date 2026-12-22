@@ -16,7 +16,10 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn main() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../registry");
+    // The same target directory can be reused by independent checkouts.
+    // Keep both the input list and the generated includes relative to this
+    // crate, so a later build cannot embed an earlier checkout's registry.
+    let root = PathBuf::from("../../registry");
     println!("cargo:rerun-if-changed={}", root.display());
     let mut files = Vec::new();
     walk(&root, &mut files);
@@ -30,7 +33,7 @@ fn main() {
             .to_string_lossy()
             .replace('\\', "/");
         code.push_str(&format!(
-            "    ({rel:?}, include_str!({:?})),\n",
+            "    ({rel:?}, include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/\", {:?}))),\n",
             f.display().to_string()
         ));
     }

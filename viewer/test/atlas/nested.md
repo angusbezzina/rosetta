@@ -52,4 +52,3 @@ flowchart LR
 | ↳ billing (`mod:larder-api/src/billing`) | package |  |  |
 | ↳ orders (`mod:larder-api/src/orders`) | package |  |  |
 | ↳ shared (`mod:larder-api/src/shared`) | package |  |  |
-

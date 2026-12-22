@@ -1,6 +1,6 @@
 [package]
 name = "rosetta-layout"
-description = "Rosetta layout: stable coordinates shared by the 2D Map and the 3D City"
+description = "Rosetta layout: stable coordinates shared by the 2D Map and the 3D World"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

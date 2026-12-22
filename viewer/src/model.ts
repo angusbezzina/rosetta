@@ -15,6 +15,7 @@ import type {
 } from "./generated/bundle";
 
 import type { Archetype } from "./generated/bundle";
+import { Repository } from "./repository";
 import { ARCH_LABEL } from "./palette";
 
 export type { Bundle, Edge, Layout, Node, Note, Placed, Projection };
@@ -50,13 +51,14 @@ export interface Environment {
 
 export class Model {
   readonly bundle: Bundle;
+  readonly repository: Repository;
   readonly nodes = new Map<string, Node>();
   readonly envs = new Map<string, Environment>();
   readonly out = new Map<string, Edge[]>();
   readonly in = new Map<string, Edge[]>();
   readonly hidden: ReadonlySet<string>;
   private readonly notes = new Map<string, Note[]>();
-  private readonly aliases = new Map<string, string>();
+  private readonly aliases = new Map<string, string | undefined>();
   /** Connection kinds that carry requests or data, from the profiles. */
   private readonly flowKinds: ReadonlySet<string>;
   private readonly heights = new Map<string, number>();
@@ -74,7 +76,10 @@ export class Model {
     for (const p of profiles) for (const k of p.kind) this.heights.set(k.id, k.height);
     for (const n of bundle.graph.nodes) {
       this.nodes.set(n.id, n);
-      for (const a of n.aliases ?? []) this.aliases.set(a, n.id);
+      for (const a of n.aliases ?? []) {
+        // A disputed alias must never select whichever host sorted last.
+        this.aliases.set(a, this.aliases.has(a) && this.aliases.get(a) !== n.id ? undefined : n.id);
+      }
     }
     for (const v of bundle.graph.variants ?? []) {
       // A pose is not somewhere parts run or are released.
@@ -90,9 +95,10 @@ export class Model {
       push(this.out, e.from, e);
       push(this.in, e.to, e);
     }
-    for (const n of bundle.notes) {
+    for (const n of bundle.notes ?? []) {
       for (const t of n.targets) push(this.notes, this.resolve(t) ?? t, n);
     }
+    this.repository = new Repository(this);
   }
 
   /** A part ID, following aliases. */
@@ -131,7 +137,7 @@ export class Model {
 
   /**
    * A layout that groups parts into regions, for the views that need
-   * groups (the Outline, the City). The body has none: it falls back to
+   * groups (the Outline, the World). The body has none: it falls back to
    * the logical one.
    */
   grouped(p: Projection): Layout {
@@ -171,6 +177,10 @@ export class Model {
       .map((e) => this.envs.get(e.to))
       .filter((e): e is Environment => e !== undefined);
     return [...on.filter((e) => e.axis !== "channel"), ...on.filter((e) => e.axis === "channel")];
+  }
+
+  isFlow(kind: string): boolean {
+    return this.flowKinds.has(kind);
   }
 
   /** Flow edges into or out of a part. */
@@ -244,7 +254,8 @@ export class Model {
       else if (name.startsWith(q) || slug.startsWith(q)) s = 1;
       else if (name.includes(q) || id.includes(q)) s = 2;
       else if ((n.aliases ?? []).some((a) => a.toLowerCase().includes(q))) s = 3;
-      else if (n.description?.toLowerCase().includes(q)) s = 4;
+      else if (this.repository.keywords(n.id).some((v) => v.toLowerCase().includes(q))) s = 4;
+      else if (n.description?.toLowerCase().includes(q)) s = 5;
       if (s >= 0) scored.push([s, n]);
     }
     scored.sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name) || a[1].id.localeCompare(b[1].id));
@@ -262,7 +273,7 @@ export class Model {
     const seen = new Set<string>();
     for (const p of n.provenance ?? []) {
       for (const e of p.evidence ?? []) {
-        const key = `${e.repo ?? ""}:${e.file}:${e.line ?? ""}`;
+        const key = JSON.stringify([e, p.source, p.by, p.confidence]);
         if (seen.has(key)) continue;
         seen.add(key);
         out.push({ ...e, by: p.by, source: p.source });

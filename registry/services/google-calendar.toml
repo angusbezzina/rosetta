@@ -1,0 +1,7 @@
+id = "google-calendar"
+name = "Google Calendar"
+category = "calendar"
+npm = ["@googleapis/calendar"]
+crates = ["google-calendar3"]
+env = ["GOOGLE_CALENDAR_"]
+hosts = ["calendar.googleapis.com"]

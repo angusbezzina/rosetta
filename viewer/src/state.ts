@@ -3,7 +3,9 @@
 // any view can be linked to and reloads land in the same place.
 import type { Projection } from "./model";
 
-export type View = "map" | "city" | "outline" | "model";
+export type View = "map" | "world" | "outline" | "model";
+export const LENSES = ["structure", "flow", "infrastructure", "deployment"] as const;
+export type Lens = (typeof LENSES)[number];
 export type EdgeMode = "selection" | "all" | "none";
 export type Theme = "auto" | "light" | "dark";
 export type Blast = "both" | "up" | "down";
@@ -19,12 +21,24 @@ export interface State {
   theme: Theme;
   /** Layers switched away from their default. */
   layers: Record<string, boolean>;
+  /** Any supported target may match. Empty means all platforms. */
+  platforms: string[];
+  capability: string | null;
   /** Stage shown (`prod`, `staging`…); null for the default (production), `all` for every stage. */
   env: string | null;
   /** The named pose a body is drawn in (a variant ID); null for the file as written. */
   pose: string | null;
   tour: string | null;
   step: number;
+  stepOnly: boolean;
+  /** Inspect a stop itself without leaving the active journey. */
+  inspect: boolean;
+  /** Drill into one raw connection while preserving the originating selection. */
+  relation: string | null;
+  /** An overview group is distinct from a graph part. */
+  group: string | null;
+  /** The relationships to explore, independent of how the map is drawn. */
+  lens: Lens;
 }
 
 export const DEFAULTS: State = {
@@ -36,13 +50,20 @@ export const DEFAULTS: State = {
   blast: "both",
   theme: "auto",
   layers: {},
+  platforms: [],
+  capability: null,
   env: null,
   pose: null,
   tour: null,
   step: 0,
+  stepOnly: false,
+  inspect: false,
+  relation: null,
+  group: null,
+  lens: "structure",
 };
 
-const VIEWS: readonly View[] = ["map", "city", "outline", "model"];
+const VIEWS: readonly View[] = ["map", "world", "outline", "model"];
 const EDGES: readonly EdgeMode[] = ["selection", "all", "none"];
 const THEMES: readonly Theme[] = ["auto", "light", "dark"];
 const BLASTS: readonly Blast[] = ["both", "up", "down"];
@@ -61,7 +82,8 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
   }
   const step = Number.parseInt(p.get("step") ?? "", 10);
   return {
-    view: oneOf(p.get("view"), VIEWS, base.view),
+    // Links made when the World was called the City still open it.
+    view: oneOf(p.get("view") === "city" ? "world" : p.get("view"), VIEWS, base.view),
     sel: p.get("sel") ?? null,
     q: p.get("q") ?? "",
     proj: oneOf(p.get("proj"), ["logical", "deployment", "body"] as const, base.proj),
@@ -69,18 +91,27 @@ export function fromHash(hash: string, base: State = DEFAULTS): State {
     blast: oneOf(p.get("blast"), BLASTS, base.blast),
     theme: oneOf(p.get("theme"), THEMES, base.theme),
     layers,
+    platforms: [...new Set((p.get("platforms") ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean))].sort(),
+    capability: p.get("capability") || null,
     env: p.get("env") ?? null,
     pose: p.get("pose") ?? null,
     tour: p.get("tour") ?? null,
     step: Number.isFinite(step) && step >= 0 ? step : 0,
+    stepOnly: !!p.get("tour") && p.get("focus") === "step",
+    inspect: !!p.get("tour") && p.get("inspect") === "1",
+    relation: p.get("relation") || null,
+    group: p.has("sel") ? null : p.get("group"),
+    lens: oneOf(p.get("lens"), LENSES, base.lens),
   };
 }
 
 /** The hash for a state; defaults are left out to keep links short. */
-export function toHash(s: State, base: State = DEFAULTS): string {
+export function toHash(s: State, base: State = DEFAULTS, includeView = false): string {
   const p = new URLSearchParams();
-  if (s.view !== base.view) p.set("view", s.view);
+  if (includeView || s.view !== base.view) p.set("view", s.view);
   if (s.sel) p.set("sel", s.sel);
+  else if (s.group) p.set("group", s.group);
+  if (s.lens !== base.lens) p.set("lens", s.lens);
   if (s.q) p.set("q", s.q);
   if (s.proj !== base.proj) p.set("proj", s.proj);
   if (s.edges !== base.edges) p.set("edges", s.edges);
@@ -90,9 +121,14 @@ export function toHash(s: State, base: State = DEFAULTS): string {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => (v ? k : `-${k}`));
   if (layers.length) p.set("layers", layers.join(","));
+  if (s.platforms.length) p.set("platforms", [...s.platforms].sort().join(","));
+  if (s.capability) p.set("capability", s.capability);
   if (s.env) p.set("env", s.env);
   if (s.pose) p.set("pose", s.pose);
+  if (s.relation) p.set("relation", s.relation);
   if (s.tour) {
+    if (s.stepOnly) p.set("focus", "step");
+    if (s.inspect) p.set("inspect", "1");
     p.set("tour", s.tour);
     if (s.step) p.set("step", String(s.step));
   }
@@ -118,6 +154,13 @@ export class Store {
   set(patch: Partial<State>): void {
     const prev = this.s;
     const next = { ...prev, ...patch };
+    if (next.sel) next.group = null;
+    if (!next.tour) {
+      next.inspect = next.stepOnly = false;
+      next.step = 0;
+    }
+    if (!("relation" in patch) && (["sel", "group", "tour", "step", "lens", "platforms", "capability", "env", "layers"] as const)
+      .some(k => k in patch && patch[k] !== prev[k])) next.relation = null;
     if (sameState(prev, next)) return;
     this.s = next;
     for (const l of this.listeners) l(next, prev);
@@ -133,9 +176,9 @@ function sameState(a: State, b: State): boolean {
   return toHash(a) === toHash(b) && a.q === b.q;
 }
 
-/** The stage the view shows: the chosen one, production by default, or none for all. */
+/** Infrastructure includes unstaged targets and every provider until scoped. */
 export function stageOf(m: import("./model").Model, st: State): string | null {
-  if (st.env === "all") return null;
+  if (st.env === "all" || (!st.env && st.lens === "infrastructure")) return null;
   if (st.env) return st.env;
   return defaultStageOf(m);
 }

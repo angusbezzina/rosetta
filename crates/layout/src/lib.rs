@@ -1,4 +1,4 @@
-//! Stable layout shared by the 2D Map, the 3D City and PR images (D4): every
+//! Stable layout shared by the 2D Map, the 3D World and PR images (D4): every
 //! view draws the same coordinates, so switching views never loses your
 //! place. Position belongs to the layout; layers and skins never move
 //! anything.

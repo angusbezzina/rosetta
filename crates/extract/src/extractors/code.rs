@@ -20,6 +20,8 @@
 //!   - Go `net/http` (`HandleFunc("/x"`, Go 1.22 `"GET /x"` patterns), chi,
 //!     gin, echo and fiber.
 //!   - gRPC service registrations (Go, Python, Node).
+//!   - Electron `create*Window` functions in a file constructing a
+//!     `BrowserWindow`. These are entry points of one app.
 //!   - Queue consumers: NATS subscriptions, SQS receive loops, Celery tasks.
 //!   - Code-level schedulers: NestJS `@Cron`, `node-cron`, robfig `cron`,
 //!     Python `schedule.every`, APScheduler. (Platform crons such as
@@ -35,6 +37,48 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 pub struct Code;
+
+/// Keep byte offsets and newlines so a call can be cited without retaining
+/// its arguments, adjacent comments or literal values.
+pub fn mask_literals(src: &str) -> String {
+    static TEST: LazyLock<Regex> =
+        LazyLock::new(|| re(r"(?m)^\s*#\[cfg\(test\)\]\s*mod\s+\w+\s*\{"));
+    let text = TEST.find(src).map_or(src, |m| &src[..m.start()]);
+    static LITERALS: LazyLock<Regex> = LazyLock::new(|| {
+        re(
+            r#"(?s)/\*.*?(?:\*/|$)|//[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\\n])*'|(?:\x60)(?:\\.|[^\x60\\])*\x60"#,
+        )
+    });
+    let mut bytes = text.as_bytes().to_owned();
+    for m in LITERALS.find_iter(text) {
+        for b in &mut bytes[m.range()] {
+            if *b != b'\n' {
+                *b = b' ';
+            }
+        }
+    }
+    String::from_utf8(bytes).expect("complete UTF-8 matches replaced with spaces")
+}
+
+/// Body of the next balanced brace pair in masked source. Restrict an
+/// operation to its own function even with nested objects or branches.
+pub fn block_range(src: &str) -> Option<std::ops::Range<usize>> {
+    let mut depth = 0;
+    let open = src.find('{')?;
+    for (offset, byte) in src.as_bytes()[open..].iter().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(open + 1..open + offset);
+                }
+            }
+            _ => (),
+        }
+    }
+    None
+}
 
 const SOURCE_EXTS: &[&str] = &[
     "py", "ts", "tsx", "js", "jsx", "mjs", "cjs", "go", "rs", "rb", "java", "kt",
@@ -620,6 +664,21 @@ impl Extractor for Code {
                 "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs" => {
                     let mut e = next_entries(in_unit, src);
                     e.extend(js_entries(src));
+                    if src.contains("new BrowserWindow(") && src.contains("electron") {
+                        static WINDOW: LazyLock<Regex> = LazyLock::new(|| {
+                            re(
+                                r"(?m)^\s*(?:export\s+)?(?:async\s+)?function\s+(create\w*Window)\s*\(",
+                            )
+                        });
+                        for c in WINDOW.captures_iter(src) {
+                            let m = c.get(1).unwrap();
+                            e.push(Entry {
+                                name: m.as_str().into(),
+                                detail: "Electron window",
+                                line: line_at(src, m.start()),
+                            });
+                        }
+                    }
                     e
                 }
                 _ => Vec::new(),

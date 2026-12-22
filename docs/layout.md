@@ -1,6 +1,6 @@
 # Layout: where things go on the map (E5)
 
-The 2D Map, the 3D City and PR images all draw the same coordinates (D4),
+The 2D Map, the 3D World and PR images all draw the same coordinates (D4),
 so switching views never loses your place. Position belongs to the
 layout. Layers and skins never move anything. The engine is
 `crates/layout`. `rosetta atlas layout` prints its output as JSON, typed
@@ -59,6 +59,19 @@ Edges never change a footprint, so a new connection elsewhere can never
 make a part grow and push its neighbours around.
 
 ### Districts as an ordered strip treemap (E5.1)
+
+On a fresh software map, two or more frontends with explicit platform
+metadata and fallback domains enable grouping by architectural role.
+Products, on-device work, hosted compute, other compute, records,
+supporting code and distribution get separate districts where present.
+Authored domains, gates and docks keep their usual placement. A layout
+lock retains the grouping choice even if a product disappears. Use
+`atlas layout --fresh` to inspect a new grouping before updating a lock.
+
+The interactive Map routes focused connections around occupied lots
+on a half-lot grid. A grid above 40,000 cells, a projection with physical
+units or an unreachable route uses the ordinary arc. Filtering and
+highlighting reuse the same layout.
 
 Inside a district, parts are ordered by archetype and then by ID. They are
 packed in reading order by first fit into a square-ish block that keeps at

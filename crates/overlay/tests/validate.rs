@@ -177,3 +177,59 @@ fn references_are_checked_against_the_graph() {
         ]
     );
 }
+
+#[test]
+fn tours_require_earlier_sources_and_flow_kinds() {
+    let errors = errors_after("tours/first-payment.toml", |mut s| {
+        s.push_str("via = { from = \"svc:future\", kind = \"runs_on\" }\ncondition = \" \"\n");
+        s
+    });
+    for expected in ["earlier stop", "flow connection", "cannot be empty"] {
+        assert!(errors.iter().any(|e| e.contains(expected)), "{errors:?}");
+    }
+}
+
+#[test]
+fn tour_handoffs_require_unique_sourced_flows() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/journeys");
+    let overlay = rosetta_overlay::load(&dir.join(".rosetta")).unwrap();
+    let mut graph: Graph =
+        serde_json::from_slice(&std::fs::read(dir.join("graph.json")).unwrap()).unwrap();
+    assert!(overlay.check_against(&graph).is_empty());
+    let i = graph
+        .edges
+        .iter()
+        .position(|e| e.from.as_str() == "svc:desktop" && e.kind == EdgeKind::Calls)
+        .unwrap();
+    let direct = graph.edges[i].clone();
+    let missing = |g: &Graph| {
+        assert!(
+            overlay
+                .check_against(g)
+                .iter()
+                .any(|e| e.to_string().contains("svc:desktop calls svc:daemon"))
+        );
+    };
+    graph.edges.push(direct.clone());
+    missing(&graph);
+    graph.edges.pop();
+    graph.edges[i].from = direct.to.clone();
+    graph.edges[i].to = direct.from.clone();
+    missing(&graph);
+    for basis in ["dependency", "import", "configuration"] {
+        graph.edges[i] = direct.clone();
+        graph.edges[i].attrs.insert("basis".into(), basis);
+        graph.edges[i].provenance[0].by = Some("access".into());
+        missing(&graph);
+    }
+    graph.edges[i] = direct;
+    for by in ["manifests", "env"] {
+        graph.edges[i].provenance[0].by = Some(by.into());
+        missing(&graph);
+    }
+    graph.edges[i].provenance[0].by = None;
+    graph.edges[i].provenance[0].source = rosetta_ir::Source::Agent;
+    missing(&graph);
+    graph.edges[i].provenance.clear();
+    missing(&graph);
+}

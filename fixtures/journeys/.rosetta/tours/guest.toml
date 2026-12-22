@@ -1,0 +1,54 @@
+id = "guest"
+title = "Open a guest invitation"
+
+[[step]]
+target = "svc:guest"
+title = "Open a browser invitation"
+text = "The guest route opens in a browser independently of the local console."
+outcome = "Invitation opened"
+
+[[step]]
+target = "svc:portal"
+title = "Check invitation validity"
+text = "The account portal rejects expired invitations."
+via = { from = "svc:guest", kind = "calls" }
+condition = "Invitation expired"
+outcome = "Denied"
+
+[[step]]
+target = "svc:portal"
+title = "Obtain guest access"
+text = "A valid invitation grants limited access."
+via = { from = "svc:guest", kind = "calls" }
+condition = "Valid invitation"
+outcome = "Scoped"
+
+[[step]]
+target = "svc:api"
+title = "Reject unrelated channels"
+text = "The API checks scope on every request."
+via = { from = "svc:guest", kind = "calls" }
+condition = "Wrong channel"
+outcome = "Denied"
+
+[[step]]
+target = "svc:api"
+title = "Read messages"
+text = "Only the authorized channel can be read."
+via = { from = "svc:guest", kind = "calls" }
+condition = "Correct channel"
+outcome = "Read access"
+
+[[step]]
+target = "svc:relay"
+title = "Subscribe to changes"
+text = "The browser attaches directly to the live gateway."
+via = { from = "svc:guest", kind = "calls" }
+condition = "Authorized"
+outcome = "Subscribed"
+
+[[step]]
+target = "svc:guest"
+title = "Inspect the composer"
+text = "The visible composer is a placeholder."
+gap = "Sending has no verified implementation."

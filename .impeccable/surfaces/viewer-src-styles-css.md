@@ -28,3 +28,16 @@ SIGNATURE INTERACTION: Selecting a room floods it with ink, lettering reversed o
 FORM: seed: none (pinned) — "make it look more like a Harry Potter style marauder's map", "Replace both" themes, "Whole viewer".
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+
+## Shell pass (header and details rail), 2026-12-05
+
+Scope: the header, its menus and the details rail. Refinement inside the same world; the Map's drawing is untouched.
+Owner's brief: make the header and the right rail more user friendly; the rail must open and close; Outline is the first view; City is renamed World; controls are built on ui-sdk.
+Decisions:
+- One row at 1440 px: name, views, search, Group by (every option in sight), then View, Layers, Tours, Glossary, Print, Details.
+- Rarely changed settings (Connections, Reach, Pose, Environment, Sheet) live in the View menu.
+- One button vocabulary: a ruled box that fills with ink when held, pressed or open, the same as the selected view.
+- Control labels are in the body face; the display face is kept for the product name, the views and section headings.
+- The rail's sections fold and remember their state. Why and the connections come first; Facts and Evidence start folded.
+- Closed rail: the Map takes the room; a tab on its right edge, named for the selection, reopens it.
+FINISH: every control reachable and named by keyboard; no wrap at 1440 px; nothing hidden behind hover.

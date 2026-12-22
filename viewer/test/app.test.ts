@@ -8,6 +8,7 @@ import { mount } from "../src/app";
 import type { Store } from "../src/state";
 import { getViewport, setViewport } from "../src/viewport";
 import { fixture, installDom } from "./helpers";
+import { mountViewer } from "../src/explorer";
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -66,7 +67,7 @@ function withNotes() {
 test("the Map renders without WebGL and shares selection with the panel", async () => {
   const dom = installDom();
   const b = withNotes();
-  const store: Store = mount(document.getElementById("app")!, b, { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
+  const store: Store = mount(document.getElementById("app")!, b, { world: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
   await tick();
   const svg = document.querySelector("svg.map");
   assert.ok(svg, "map drawn");
@@ -94,7 +95,7 @@ test("the Map renders without WebGL and shares selection with the panel", async 
 
 test("the Map is usable by keyboard", async () => {
   installDom();
-  const store = mount(document.getElementById("app")!, fixture(), { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
+  const store = mount(document.getElementById("app")!, fixture(), { world: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
   await tick();
   const svg = document.querySelector("svg.map")!;
   key(svg, "ArrowRight");
@@ -121,7 +122,7 @@ test("the Map is usable by keyboard", async () => {
 
 test("the Outline is a keyboard treegrid sharing the selection", async () => {
   const dom = installDom("#view=outline");
-  const store = mount(document.getElementById("app")!, withNotes(), { city: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
+  const store = mount(document.getElementById("app")!, withNotes(), { world: async () => ({ mount: (m, st) => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
   await tick();
   const grid = document.querySelector("[role=treegrid]")!;
   assert.ok(grid);
@@ -157,7 +158,7 @@ test("views and projection switch from the URL and the tabs", async () => {
   const b = fixture();
   const store = mount(document.getElementById("app")!, b, { remember: false }).store;
   await tick();
-  assert.equal(document.querySelectorAll("[role=tab]").length, 2, "no City tab in an export");
+  assert.equal(document.querySelectorAll("[role=tab]").length, 2, "no World tab in an export");
   assert.equal(document.querySelectorAll("svg.map .region").length, b.layouts.deployment.regions.length);
   const tab = document.getElementById("tab-map")!;
   key(tab, "ArrowRight");
@@ -174,11 +175,12 @@ test("the standalone export mounts from embedded JSON", async () => {
   document.body.append(s);
   await import("../src/standalone");
   await tick();
-  assert.ok(document.querySelector("svg.map"));
-  assert.equal(document.querySelectorAll("[role=tab]").length, 2);
+  assert.ok(document.querySelector(".sheet-part svg"));
+  assert.deepEqual([...document.querySelectorAll(".ex-switch button")].map(b => b.textContent), ["2D map", "3D cutaway", "Outline"]);
+  assert.equal(document.querySelector(".queue"), null);
 });
 
-test("the Map opens where the City was looking, and reports where it looks", async () => {
+test("the Map opens where the World was looking, and reports where it looks", async () => {
   installDom();
   setViewport({ cx: 10, cy: 6, w: 20, proj: "logical" });
   mount(document.getElementById("app")!, fixture(), { remember: false });
@@ -191,13 +193,73 @@ test("the Map opens where the City was looking, and reports where it looks", asy
   assert.equal(getViewport("deployment"), null, "a viewport belongs to one projection");
 });
 
-test("without WebGL the City says so, and the selection carries on", async () => {
-  installDom("#view=city&sel=svc:cart");
-  const store = mount(document.getElementById("app")!, fixture(), { city: () => import("../src/city"), remember: false }).store;
+test("without WebGL the World says so, and the selection carries on", async () => {
+  installDom("#view=world&sel=svc:cart");
+  const store = mount(document.getElementById("app")!, fixture(), { world: () => import("../src/world"), remember: false }).store;
   await tick();
   await tick();
-  assert.match(document.querySelector(".city-placeholder")?.textContent ?? "", /needs WebGL/);
+  assert.match(document.querySelector(".world-placeholder")?.textContent ?? "", /needs WebGL/);
   store.set({ view: "map" });
   await tick();
   assert.ok(document.querySelector('.part.selected[data-id="svc:cart"]'));
+});
+
+test("the details panel closes and opens, and says so to assistive technology", async () => {
+  installDom("#sel=svc:cart");
+  mount(document.getElementById("app")!, fixture(), { remember: true });
+  await new Promise((r) => setTimeout(r, 0));
+  const panel = document.getElementById("panel")!;
+  const toggle = [...document.querySelectorAll<HTMLButtonElement>("ui-toggle button")].find((b) => b.textContent!.startsWith("Details"))!;
+  const peek = document.querySelector<HTMLButtonElement>(".peek")!;
+  assert.equal(toggle.getAttribute("aria-pressed"), "true");
+  assert.ok(!panel.hidden && peek.hidden);
+  panel.querySelector<HTMLButtonElement>('button[aria-label="Hide details"]')!.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(panel.hidden, "closed from its own button");
+  assert.equal(toggle.getAttribute("aria-pressed"), "false");
+  assert.equal(document.activeElement, toggle, "focus goes to the button that reopens it");
+  assert.equal(peek.getAttribute("aria-label"), "Show details of cart");
+  assert.equal(localStorage.getItem("rosetta.details"), "closed", "the choice is remembered");
+  peek.click();
+  assert.ok(!panel.hidden && peek.hidden);
+  document.body.dispatchEvent(new window.KeyboardEvent("keydown", { key: "i", bubbles: true }));
+  assert.ok(panel.hidden, "the i key toggles it");
+});
+
+test("the Outline is the first view, and a link to the City opens the World", async () => {
+  installDom("#view=city");
+  const stub = () => ({ el: document.createElement("div"), update: () => {} });
+  const { store } = mount(document.getElementById("app")!, fixture(), { world: async () => ({ mount: stub }), remember: false });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent), ["Outline", "Map", "World"]);
+  assert.equal(store.get().view, "world");
+  assert.equal(document.querySelector('[role="tab"][aria-selected="true"]')!.textContent, "World");
+});
+
+test("the sections of the details fold, and stay as the reader left them", async () => {
+  installDom("#sel=svc:cart");
+  const { store } = mount(document.getElementById("app")!, fixture(), { remember: false });
+  await new Promise((r) => setTimeout(r, 0));
+  const fold = (title: string) => [...document.querySelectorAll<HTMLButtonElement>("#panel .fold")].find((b) => b.textContent!.startsWith(title))!;
+  assert.equal(fold("Why").getAttribute("aria-expanded"), "true");
+  assert.equal(fold("Evidence").getAttribute("aria-expanded"), "false", "evidence is folded until asked for");
+  fold("Why").click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(fold("Why").getAttribute("aria-expanded"), "false");
+  store.set({ sel: "svc:checkout" });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(fold("Why").getAttribute("aria-expanded"), "false", "the next part keeps it folded");
+});
+
+test("the illustrated overview and journey have labelled keyboard controls", async () => {
+  const dom = installDom();
+  mountViewer(document.getElementById("app")!, fixture("journeys"), { remember: false });
+  await tick();
+  assert.deepEqual(await audit(dom), []);
+  document.querySelector<HTMLButtonElement>("#tab-related")!.click();
+  await tick();
+  assert.deepEqual(await audit(dom), []);
+  document.querySelector<HTMLButtonElement>(".ex-choice")!.click();
+  await tick();
+  assert.deepEqual(await audit(dom), []);
 });

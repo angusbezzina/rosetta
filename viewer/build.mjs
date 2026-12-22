@@ -1,9 +1,8 @@
 // Build the viewer with esbuild.
 //
-//   dist/app.js, dist/app.css   the served app (ES modules; the 3D City is a
-//                                separate chunk loaded only when it opens)
-//   dist/standalone.js          the 2D Map alone, one script, for
-//                                `rosetta atlas export --html`
+//   dist/app.js, dist/app.css   served app with lazy 3D modules
+//   dist/atlas-fonts.css        lettering loaded by the detailed Atlas
+//   dist/standalone.js          offline viewer including the software cutaway
 //   --tests                      also bundle test/*.test.ts into dist-test/
 import * as esbuild from "esbuild";
 import { readdirSync, rmSync } from "node:fs";
@@ -12,6 +11,8 @@ const common = {
   bundle: true,
   minify: true,
   target: "es2022",
+  // Preserve Three's shader sources as escaped strings in checked-in bundles.
+  supported: { "template-literal": false },
   legalComments: "none",
   logLevel: "warning",
 };
@@ -33,7 +34,7 @@ await esbuild.build({
 });
 await esbuild.build({
   ...common,
-  entryPoints: { app: "src/styles.css" },
+  entryPoints: { app: "src/viewer.css", "atlas-fonts": "src/atlas-fonts.css" },
   outdir: "dist",
   // The lettering face travels inside the stylesheet: an export is one file.
   loader: { ".woff2": "dataurl" },

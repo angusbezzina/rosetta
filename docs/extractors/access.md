@@ -21,8 +21,9 @@ the edge; this extractor never guesses which part is meant.
 Also:
 - `calls` with technology `function`: `functions.invoke("name")`.
 - `calls` with technology `supabase-auth`: `supabase.auth.*`.
-- `calls` with technology `http`: an HTTP client in a file that reads an
-  env var such as `API_URL` or `NEXT_PUBLIC_API_URL` (`via` is the var).
+- HTTP requests that use an endpoint variable directly or through a
+  local name, and WebSocket constructors with a direct URL variable.
+  The variable name becomes `via`.
 - `receives` with a vendor as technology: webhook signature checks
   (`stripe.webhooks.constructEvent`, Twilio's `RequestValidator`), so
   the linker can draw the vendor calling in rather than being called.
@@ -31,3 +32,20 @@ Also:
 
 Test, mock and fixture files, dead code (see the manifest scanner) and
 `scripts/`, `seeds/` and `migrations/` directories are skipped.
+
+Loopback HTTP clients and listeners are paired by literal port. Local
+gRPC clients and registered Rust services are paired by service name.
+A Tauri invocation with a matching native command marks an in-process
+adapter. The linker retains both locations and asks for review when
+the handler is missing or ambiguous. Dynamic endpoints may be missed.
+
+An explicit SQLite open and SQL in the same file identify device state
+per owner. References to a recognised full-text table address a separate
+derived index. SQL mentioning a pending or outbox table can label the
+operation. A Cloud Tasks create call can support `publishes` to a queue.
+These matches cannot verify commit, delivery, consumption or display.
+
+A request to a recognised provider host has `basis = request`. A signature
+check has `basis = webhook` and points from provider to handler. A Deno
+import alone has `basis = import`. The provider's category supplies
+`purpose` where available. Literal request paths and queries are discarded.

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Model } from "../src/model";
 import { rows } from "../src/outline";
-import { boxes } from "../src/city/model";
+import { boxes } from "../src/world/model";
 import { mount } from "../src/app";
 import { fixture, installDom } from "./helpers";
 
@@ -43,7 +43,7 @@ test("nested parts sit inside their parent's rectangle", () => {
   }
 });
 
-test("the City shows the top level only", () => {
+test("the World shows the top level only", () => {
   const m = new Model(fixture("nested"));
   const ids = boxes(m, m.bundle.layouts.logical).map((b) => b.id);
   assert.ok(ids.includes(API));
@@ -52,7 +52,7 @@ test("the City shows the top level only", () => {
 
 test("the Map draws an open part under the parts inside it, and the panel shows the parent", async () => {
   installDom();
-  const store = mount(document.getElementById("app")!, fixture("nested"), { city: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
+  const store = mount(document.getElementById("app")!, fixture("nested"), { world: async () => ({ mount: () => ({ el: document.createElement("div"), update: () => {} }) }), remember: false }).store;
   await new Promise((r) => setTimeout(r, 0));
   const cards = [...document.querySelectorAll<SVGGElement>("g.part")];
   const api = cards.find((c) => c.dataset.id === API)!;

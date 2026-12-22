@@ -450,8 +450,29 @@ fn validate_tour(t: &Loaded<TourFile>, diags: &mut Vec<Diagnostic>) {
             "a tour needs at least one [[step]]",
         ));
     }
+    let mut seen = BTreeSet::new();
     for s in &t.value.steps {
         check_id(t, &s.target, diags);
+        if let Some(v) = &s.via {
+            if !seen.contains(v.from.as_str()) {
+                diags.push(t.diag(
+                    Some(s.target.span()),
+                    format!("via.from `{}` must identify an earlier stop", v.from),
+                ));
+            }
+            if !v.kind.is_flow() {
+                diags.push(t.diag(Some(s.target.span()), "via.kind must be a flow connection"));
+            }
+        }
+        for field in [&s.gap, &s.condition, &s.outcome].into_iter().flatten() {
+            if field.trim().is_empty() {
+                diags.push(t.diag(
+                    Some(s.target.span()),
+                    "a gap, condition or outcome cannot be empty",
+                ));
+            }
+        }
+        seen.insert(s.target.get_ref().as_str());
     }
 }
 
@@ -585,7 +606,8 @@ impl Overlay {
             .map(|n| n.id.as_str())
             .chain(graph.variants.iter().map(|e| e.id.as_str()))
             .collect();
-        self.references()
+        let mut diags: Vec<_> = self
+            .references()
             .into_iter()
             .filter(|(_, id)| !known.contains(id.as_str()))
             .map(|(mut d, id)| {
@@ -593,7 +615,25 @@ impl Overlay {
                     format!("`{id}` is not a part of the current graph (renamed or removed?)");
                 d
             })
-            .collect()
+            .collect();
+        for t in &self.tours {
+            for step in &t.value.steps {
+                if let Some(via) = &step.via
+                    && via.edge(graph, step.target.get_ref()).is_none()
+                {
+                    diags.push(t.diag(
+                        Some(step.target.span()),
+                        format!(
+                            "expected one sourced connection `{} {} {}` for this tour step",
+                            via.from,
+                            via.kind,
+                            step.target.get_ref()
+                        ),
+                    ));
+                }
+            }
+        }
+        diags
     }
 
     /// Triage answers by question key.

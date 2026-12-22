@@ -4,8 +4,8 @@
 
 ## Why
 
-The study decides how much more to invest in the 3D City. D9 set the bar
-before any results exist. The City stays a **default exploration mode**
+The study decides how much more to invest in the 3D World. D9 set the bar
+before any results exist. The World stays a **default exploration mode**
 only if it **matches the Map on accuracy** (within five points) **and is
 faster on at least three of the five tasks**. Otherwise it stays one
 click away, and the Map remains the default (D5).
@@ -39,7 +39,7 @@ name appears in its key, so the keys and the scoring cannot drift apart.
 ## Design
 
 Each participant answers the five questions for one fixture, each in an
-**assigned view**: Map, City or Outline. Task order rotates with the
+**assigned view**: Map, World or Outline. Task order rotates with the
 participant number and the view goes by position, so over three
 participants every task meets every view (a Latin square). `rosetta
 study plan --participant N` shows a participant's plan.
@@ -82,9 +82,9 @@ accuracy per view, and **D9's verdict**.
 
 The decision memo reports the verdict, the per-task table, the debrief
 themes and anything that undermined a task, such as a question
-misread or a fixture gap. It recommends **go** (the City stays a default
+misread or a fixture gap. It recommends **go** (the World stays a default
 exploration mode and gets deeper investment), **adjust** (keep it one
-click away and fix what the study found) or **stop** (freeze the City).
+click away and fix what the study found) or **stop** (freeze the World).
 The owner approves it at G5.
 
 ## Running it on the private fixture
@@ -92,3 +92,43 @@ The owner approves it at G5.
 Copy `study.toml` outside the repo, point `path` at the private checkout,
 and instantiate the five questions with its parts. Keep its results
 outside the repo too.
+
+## Repository map review
+
+Coordinate recruitment with G4 (`rosetta-8be.1.13`). Keep the five D9
+questions and their scoring intact. Run this additional exercise separately
+with unfamiliar readers. An engineering replay gives no participant data.
+Start on the fresh overview without hints about package names. Ask the
+reader to locate product entry points and identify one coverage gap.
+Record the build, fixture revision, viewport, view and starting state.
+
+For the first review use the first three rows in Map and Outline. Rotate
+task order by participant number and alternate the initial view. For
+the full round rotate all seven, adding the illustrated 3D cutaway
+after review of the integrated viewer. Where a previous version supports a task, alternate
+which version is shown first. Report unsupported tasks separately.
+
+| Prompt | Minimum evidence for a complete Fieldbook answer |
+|---|---|
+| Send from a desktop while offline. What could somebody else see? | Local pending edit, authority commit, publication attempt and separate receipt or display evidence |
+| Send the same message on a phone. What can be turned off? | Shared editor, native phone bridge and device replica, desktop unnecessary |
+| Save a passage from a web page. When can it be found? | Pairing, local save and later indexing, explain an unavailable daemon |
+| Find a saved passage and justify the citation. | CLI or MCP, authorized lookup, original version and fragment, stale index risk |
+| Open an invitation in a browser. Can the guest reply? | Valid seat and limited channel, expired or incorrect scope, placeholder composer |
+| Explain a missing phone notification. | Installation eligibility, delivery worker and provider acceptance, receipt unknown |
+| Connect a calendar. Why might a meeting be old? | Grant, background fetch and projection, revoked or delayed update |
+
+Ask for one supporting reference and one alternative outcome per task.
+Have the reader switch views, visit a neighbour and return to the same
+step. Check answers against the [contract](../../fixtures/journeys/spec.md)
+and [reviewed key](../../fixtures/journeys/answers.json). Keep equivalent
+private questions, source references and results local.
+
+For each task and assigned view report correct, partial, incorrect and
+abandoned counts over all attempts, plus median seconds, help requests,
+view switches, confusion and unsupported conclusions. Record skipped
+or unsupported tasks separately. Preserve the initial score after help.
+File misleading claims as defects and retest blockers on a new build.
+Record the owner decision, agreed changes, anonymized results and retest
+in `rosetta-2wg.5.1` and `rosetta-2wg.5.5`. The earlier pilot review
+and the G4 verdict remain independent.

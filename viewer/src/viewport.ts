@@ -1,6 +1,6 @@
-// Where the camera is looking, in lots, shared by the Map and the City so a
-// switch between them keeps your place (E7.7): the City opens top-down over
-// what the Map showed, then tilts; the Map opens over what the City looked at.
+// Where the camera is looking, in lots, shared by the Map and the World so a
+// switch between them keeps your place (E7.7): the World opens top-down over
+// what the Map showed, then tilts; the Map opens over what the World looked at.
 import type { Projection } from "./model";
 
 export interface Viewport {

@@ -1,0 +1,147 @@
+.explorer .cutaway {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  isolation: isolate;
+}
+
+.explorer .cutaway canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  filter: drop-shadow(0 8px 5px #192f401a);
+}
+
+.explorer .cutaway canvas:active { cursor: grabbing; }
+.explorer .cutaway canvas:focus-visible { outline-offset: -4px; }
+
+.explorer .cutaway-bands,
+.explorer .cutaway-links,
+.explorer .cutaway-leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: #526a72;
+}
+
+.explorer .cutaway-tier {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid #8aa29f80;
+}
+.explorer .cutaway-tier:first-child { border-radius: 9px 9px 0 0; }
+.explorer .cutaway-tier:last-child { border-radius: 0 0 9px 9px; }
+.explorer .cutaway-tier > span {
+  position: absolute;
+  left: 10px;
+  top: 5px;
+  font: 650 13px/1.2 var(--text);
+}
+
+.explorer .cutaway-links { fill: none; color: var(--teal); }
+.explorer .cutaway-link { stroke-linejoin: round; stroke-linecap: round; }
+.explorer .cutaway-link .halo { stroke: var(--paper); stroke-width: 5; opacity: .88; }
+.explorer .cutaway-link .shaft { stroke: currentColor; stroke-width: 2.6; }
+.explorer .cutaway-link .head { fill: currentColor; stroke: var(--paper); stroke-width: 2; paint-order: stroke; }
+.explorer .cutaway-link[data-conditional="true"] .shaft { stroke-dasharray: 5 5; }
+.explorer .cutaway-links .active { color: var(--rust); }
+.explorer .cutaway-link.active .shaft { stroke-width: 3.2; }
+.explorer .cutaway-link.muted { opacity: .42; }
+.explorer .cutaway-verbs rect { stroke: currentColor; stroke-opacity: .5; fill: var(--paper); }
+.explorer .cutaway-verbs text { fill: currentColor; font-size: 12px; font-weight: 600; }
+
+.explorer .cutaway-leaders g { opacity: 0.67; }
+.explorer .cutaway-leaders .active { color: var(--rust); opacity: 1; }
+.explorer .cutaway-leaders path { stroke: currentColor; }
+.explorer .cutaway-leaders circle { fill: currentColor; stroke: var(--paper); }
+
+.explorer .cutaway-label {
+  position: absolute;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: var(--label-width);
+  min-height: 32px;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid #c1d0d6;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.explorer .cutaway-label strong,
+.explorer .cutaway-label small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.explorer .cutaway-label span { min-width: 0; text-align: left; }
+.explorer .cutaway-label:not(.compact) strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.explorer .cutaway-label small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.explorer .cutaway-label[data-number]::before {
+  content: attr(data-number);
+  font: 500 11px/1.5 var(--mono);
+  color: var(--teal);
+}
+
+.explorer .cutaway-label[aria-pressed="true"] {
+  background: #fff5ef;
+  border-color: #e44c2b;
+  color: var(--rust);
+}
+
+.explorer .cutaway-label[aria-pressed="true"]::before { color: inherit; }
+.explorer .cutaway-label:hover { border-color: currentColor; }
+
+@container (max-width: 550px) {
+  .explorer .cutaway-verbs text { font-size: 11px; }
+  .explorer .cutaway-tier > span { font-size: 10px; top: 3px; letter-spacing: 0; }
+  .explorer .cutaway-link .shaft { stroke-width: 2; }
+  .explorer .cutaway-link .halo { stroke-width: 4; }
+  .explorer .cutaway-link.active .shaft { stroke-width: 2.5; }
+  .explorer .cutaway-link[data-conditional="true"] .shaft { stroke-dasharray: 3 4; }
+  .explorer .cutaway-label { gap: 3px; padding: 4px; }
+  .explorer .cutaway-label.dense { padding-block: 2px; }
+  .explorer .cutaway-label strong { font-size: 12px; }
+  .explorer .cutaway-label[data-number]::before { font-size: 10px; }
+}
+
+@container (max-height: 340px) {
+  .explorer .cutaway-label { min-height: 26px; padding-block: 3px; }
+  .explorer .cutaway-label small { display: none; }
+}
+
+@container (max-width: 360px) {
+  .explorer .cutaway-label[data-number] { padding-inline: 2px; gap: 2px; }
+  .explorer .cutaway-label[data-number] strong { font-size: 11.5px; letter-spacing: -.02em; }
+  .explorer .cutaway-label[data-number]:not(.dense) {
+    flex-direction: column;
+    gap: 0;
+    padding-block: 2px;
+  }
+  .explorer .cutaway-label[data-number] span { max-width: 100%; text-align: center; }
+}
+
+.explorer .cutaway-label.dense small { display: none; }
+.explorer .cutaway-label.snug { min-height: 24px; padding-block: 1px; }
+.explorer .cutaway-label.snug strong { font-size: 11.5px; line-height: 1.08; }
+.explorer .cutaway-label.compact { min-height: 24px; padding-block: 2px; }

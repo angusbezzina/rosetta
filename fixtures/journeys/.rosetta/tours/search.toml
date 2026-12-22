@@ -1,0 +1,45 @@
+id = "search"
+title = "Find a saved note"
+
+[[step]]
+target = "svc:cli"
+title = "Ask for a citation"
+text = "The CLI and MCP share this search entry point."
+outcome = "Query"
+
+[[step]]
+target = "svc:daemon"
+title = "Establish scope"
+text = "Restrict the request to accessible resources."
+via = { from = "svc:cli", kind = "calls" }
+outcome = "Scoped"
+
+[[step]]
+target = "svc:indexer"
+title = "Search locally"
+text = "The index supports lexical matching and optional local embeddings."
+via = { from = "svc:daemon", kind = "calls" }
+outcome = "Searching"
+
+[[step]]
+target = "store:index"
+title = "Look up candidate fragments"
+text = "A saved version may still await indexing. This index can be rebuilt."
+via = { from = "svc:indexer", kind = "reads" }
+condition = "Not yet indexed"
+outcome = "No match"
+
+[[step]]
+target = "svc:indexer"
+title = "Exclude inaccessible candidates"
+text = "A candidate alone grants no access."
+condition = "Outside scope"
+outcome = "Excluded"
+
+[[step]]
+target = "store:notes"
+title = "Cite the original"
+text = "Read note A, version 2 from saved records to support the result."
+via = { from = "svc:indexer", kind = "reads" }
+condition = "Indexed and authorized"
+outcome = "Cited"

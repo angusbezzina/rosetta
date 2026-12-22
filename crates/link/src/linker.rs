@@ -12,6 +12,7 @@
 //!
 //! | Rule | Joins | Confidence |
 //! |---|---|---|
+//! | `native-host` | a Tauri UI and its nested native host, preserving the UI root | 95 |
 //! | `same-source-dir` | parts in one repo with the same code `path` | 95 |
 //! | `image-build` | a workload's `image` and the directory a build record builds it from | 90 |
 //! | `deploy-build` | a part a CI job deploys and the code in the one directory that job builds | 85 |
@@ -43,6 +44,18 @@
 //! `accept` confirms it (confidence 100); `accept ID` picks a candidate for
 //! an ambiguous join or edge, drawn as `curated`; an accepted unknown SDK
 //! becomes an external service the part calls.
+//!
+//! **Runtime identity.** When a stub meets a definition, the definition
+//! wins conflicting fields and keeps complementary attributes and evidence.
+//! The linker keeps distinct `runtime_role` values separate even if the
+//! parts share a binary. For a URL variable identifying that binary, the
+//! exact service name takes precedence over alternate roles of the same
+//! executable. Unrelated prefix matches still need review.
+//!
+//! **Local calls.** A loopback HTTP or gRPC call needs one matching handler
+//! in the repo. Both sides supply provenance, and `condition` records the
+//! assumption that the local service is available. Tauri bindings within
+//! a single part mark the part with `adapter` and avoid a self-call.
 
 use rosetta_ir::{
     Edge, EdgeKind, Evidence, Family, Graph, Id, Kind, Node, Provenance, Record, RecordKind, Source,
@@ -131,15 +144,37 @@ pub fn link_with(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) -> L
     records.retain(|r| !(r.kind == RecordKind::Triage && r.by == BY));
     let mut report = LinkReport::default();
     clear_false_local(g);
+    // A webview and its nested Tauri host form one installable product.
+    let hosts: Vec<_> = g
+        .nodes
+        .iter()
+        .filter_map(|ui| {
+            let native = Id::parse(ui.attrs.get("native_host")?.as_str()).ok()?;
+            let host = node(g, &native)?;
+            let dir = ui.path.as_deref()?;
+            let expected = if dir.is_empty() {
+                "src-tauri".into()
+            } else {
+                format!("{dir}/src-tauri")
+            };
+            (same_repo(ui, host) && host.path.as_ref() == Some(&expected))
+                .then_some((ui.id.clone(), native))
+        })
+        .collect();
+    for (ui, host) in hosts {
+        join(g, records, &ui, &host, "native-host", 95, true, dec);
+    }
     join_same_path(g, records, dec);
     join_image_builds(g, records, dec);
     join_deploy_builds(g, records, dec);
     join_catalog(g, records, dec);
     join_deploy_names(g, records, dec);
     join_local_stand_ins(g, records, dec);
+    classify_scope(g, records, dec);
     drop_undeployed(g, records, &mut report, dec);
     reattribute(g, records);
     accept_externals(g, records, dec);
+    infer_transports(g, records, dec);
     infer_access(g, records, dec);
     reverse_webhook_calls(g, records);
     route_entries(g);
@@ -162,7 +197,7 @@ fn bys(n: &Node) -> BTreeSet<&str> {
 }
 
 fn is_local(n: &Node) -> bool {
-    n.attrs.get("scope").map(|v| v.as_str()) == Some("local")
+    n.attrs.get("scope").map(|v| v.as_str()) == Some("local") && !n.attrs.contains_key("ships_as")
 }
 
 fn is_catalog(n: &Node) -> bool {
@@ -396,6 +431,13 @@ fn join(
         Told::Open => conf,
     };
     let (na, nb) = (node(g, a)?, node(g, b)?);
+    if na.attrs.get("runtime_role") != nb.attrs.get("runtime_role")
+        && na.attrs.contains_key("runtime_role")
+        && nb.attrs.contains_key("runtime_role")
+        && conf < 100
+    {
+        return None;
+    }
     let (keep, drop) = if keep_a || (rank(na), &na.id) <= (rank(nb), &nb.id) {
         (a.clone(), b.clone())
     } else {
@@ -414,7 +456,10 @@ fn join(
             .then(|| n.path.clone())
             .flatten()
     };
-    let path = code_path(k)
+    let path = (rule == "native-host")
+        .then(|| k.path.clone())
+        .flatten()
+        .or_else(|| code_path(k))
         .or(code_path(&d))
         .or(k.path.clone())
         .or(d.path.clone());
@@ -517,6 +562,9 @@ fn join_same_path(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
                 if !b.stub
                     && b.id.family() == Family::Svc
                     && b.path == a.path
+                    && (a.attrs.get("runtime_role") == b.attrs.get("runtime_role")
+                        || !a.attrs.contains_key("runtime_role")
+                        || !b.attrs.contains_key("runtime_role"))
                     && same_repo(a, b)
                     && a.layer == b.layer
                     && !matches!(told(dec, &link_key(&a.id, &b.id)), Told::Ignore)
@@ -803,6 +851,7 @@ fn tech_compatible(tech: &str, n: &Node) -> bool {
         "s3" => &["s3", "minio"],
         "gcs" => &["gcs"],
         "supabase-storage" => &["supabase"],
+        "cloud-tasks" => &["cloud-tasks"],
         "sqs" => &["sqs", "elasticmq"],
         "nats" => &["nats"],
         "kafka" => &["kafka", "redpanda", "cp-kafka"],
@@ -819,7 +868,7 @@ fn store_kinds(tech: &str) -> &'static [Kind] {
         "sql" | "supabase-db" => &[Kind::Datastore],
         "redis" => &[Kind::Cache, Kind::Datastore],
         "s3" | "gcs" | "supabase-storage" => &[Kind::ObjectStorage],
-        "sqs" | "nats" | "kafka" | "pubsub" | "rabbitmq" => &[Kind::Queue],
+        "cloud-tasks" | "sqs" | "nats" | "kafka" | "pubsub" | "rabbitmq" => &[Kind::Queue],
         _ => &[],
     }
 }
@@ -884,6 +933,87 @@ fn sql_of(t: &str) -> String {
     match t {
         "postgres" | "postgresql" | "mysql" | "mariadb" | "postgis" => "sql".into(),
         other => other.to_string(),
+    }
+}
+
+/// Classify the evidence for a product's inclusion. Configuration can
+/// establish intent, but does not certify that a deployment succeeded.
+fn classify_scope(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
+    for n in &mut g.nodes {
+        if !runtime(n.kind) || n.stub {
+            continue;
+        }
+        let path = n.path.as_deref();
+        let components = path.unwrap_or_default().split('/').collect::<Vec<_>>();
+        let ships = n.attrs.get("ships_as").map(|s| s.as_str());
+        let installed = ships.is_some_and(|s| {
+            s.split(',')
+                .any(|x| matches!(x, "cli" | "desktop" | "extension" | "mobile"))
+        });
+        let release = g.edges.iter().any(|e| {
+            e.from == n.id
+                && e.kind == EdgeKind::ShipsTo
+                && e.to.as_str() != "channel:container-registry"
+        });
+        let hosted = g.edges.iter().any(|e| {
+            (e.from == n.id && e.kind == EdgeKind::RunsOn)
+                || (e.to == n.id && e.kind == EdgeKind::DeploysTo)
+        });
+        let build = records.iter().find(|r| {
+            r.kind == RecordKind::Build
+                && path.is_some()
+                && r.detail.as_deref() == path
+                && r.evidence.repo == n.repo
+        });
+        let scope = if components.iter().any(|x| {
+            matches!(
+                *x,
+                "lab" | "labs" | "benches" | "benchmarks" | "experiments" | "prototypes"
+            )
+        }) {
+            "lab"
+        } else if components
+            .iter()
+            .any(|x| matches!(*x, "test" | "tests" | "__tests__" | "e2e" | "mocks"))
+        {
+            "test"
+        } else if release {
+            "release"
+        } else if let Some(b) = build
+            && !hosted
+            && !installed
+        {
+            n.provenance
+                .push(prov(std::slice::from_ref(&b.evidence), 75));
+            "build-only"
+        } else if installed && !hosted {
+            "local"
+        } else if ships.is_some() && !hosted {
+            "unknown"
+        } else {
+            continue;
+        };
+        let key = format!("scope:{}", n.id);
+        let scope = if matches!(scope, "lab" | "test" | "build-only") {
+            match ask(
+                records,
+                dec,
+                key,
+                &n.id,
+                format!(
+                    "Is `{}` part of the product? Its evidence suggests {scope}. Accept to include as a product.",
+                    n.id
+                ),
+                vec![],
+                first_evidence(n),
+            ) {
+                Told::Accept(_) => "product",
+                _ => scope,
+            }
+        } else {
+            scope
+        };
+        n.attrs.insert("scope".into(), scope);
     }
 }
 
@@ -1006,7 +1136,10 @@ fn reattribute(g: &mut Graph, records: &mut [Record]) {
     }
     g.edges = out;
     for r in records.iter_mut() {
-        if !matches!(r.kind, RecordKind::Access) {
+        // A POST contract was paired across two explicit code units.
+        // A missing unit (for example an unshipped testing tool) cannot
+        // establish a request from its enclosing app or root container.
+        if !matches!(r.kind, RecordKind::Access) || r.detail.as_deref() == Some("http-post") {
             continue;
         }
         if let Some(o) = owner_of(g, &r.evidence.file, r.evidence.repo.as_deref()) {
@@ -1146,6 +1279,105 @@ struct Want {
     evidence: Vec<Evidence>,
 }
 
+/// A local request has to agree with a handler in the same repository.
+/// Native bindings are two sites in one product, never a network self-loop.
+fn infer_transports(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
+    let calls = records
+        .iter()
+        .filter(|r| {
+            r.kind == RecordKind::Access
+                && matches!(
+                    r.detail.as_deref(),
+                    Some("grpc" | "loopback-http" | "tauri" | "http-post")
+                )
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    for r in calls {
+        let (Some(from), Some(proto), Some(via)) =
+            (r.part.as_ref(), r.detail.as_deref(), r.via.as_deref())
+        else {
+            continue;
+        };
+        let Some(caller) = node(g, from) else {
+            continue;
+        };
+        if proto == "http-post" && (caller.stub || !runtime(caller.kind)) {
+            continue;
+        }
+        let name = format!("{proto} {via}");
+        let mut handlers: BTreeMap<Id, Vec<Evidence>> = BTreeMap::new();
+        for handler in records.iter().filter(|h| {
+            h.kind == RecordKind::EntryPoint && h.name == name && h.evidence.repo == r.evidence.repo
+        }) {
+            let Some(id) = handler.part.as_ref().and_then(|id| resolve(g, id.as_str())) else {
+                continue;
+            };
+            if (proto == "tauri") != (id == *from)
+                || !node(g, &id).is_some_and(|n| !n.stub && runtime(n.kind))
+            {
+                continue;
+            }
+            handlers
+                .entry(id)
+                .or_default()
+                .push(handler.evidence.clone());
+        }
+        let ids = handlers.keys().cloned().collect::<Vec<_>>();
+        let (to, conf) = match ids.as_slice() {
+            [one] if proto == "http-post" => (one.clone(), 75),
+            _ if proto == "http-post" => continue,
+            [one] => (one.clone(), 85),
+            _ => {
+                let msg = if ids.is_empty() {
+                    format!("No matching {proto} handler for {from}")
+                } else {
+                    format!("Which {proto} handler receives calls from {from}?")
+                };
+                let Told::Accept(Some(s)) = ask(
+                    records,
+                    dec,
+                    format!("calls:{from}:{proto}:{via}"),
+                    from,
+                    msg,
+                    ids,
+                    r.evidence.clone(),
+                ) else {
+                    continue;
+                };
+                let Some(id) = Id::parse(&s).ok().filter(|id| handlers.contains_key(id)) else {
+                    continue;
+                };
+                (id, 100)
+            }
+        };
+        let mut evidence = handlers.remove(&to).unwrap_or_default();
+        evidence.push(r.evidence);
+        if proto == "tauri" {
+            if caller.attrs.contains_key("native_host")
+                && let Some(n) = g.nodes.iter_mut().find(|n| n.id == to)
+            {
+                n.attrs.insert("adapter".into(), "Tauri in-process");
+                n.provenance.push(prov(&evidence, conf));
+            }
+            continue;
+        }
+        let mut e = Edge::new(from.clone(), EdgeKind::Calls, to);
+        if proto == "http-post" {
+            e.attrs.insert("protocol".into(), "HTTP POST");
+            e.attrs.insert("basis".into(), "request");
+            e.attrs
+                .insert("condition".into(), "client points to this handler");
+        } else {
+            e.attrs.insert("protocol".into(), proto);
+            e.attrs
+                .insert("condition".into(), "local service available");
+        }
+        e.provenance.push(prov(&evidence, conf));
+        push_edge(&mut g.edges, e);
+    }
+}
+
 fn infer_access(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
     let mut wants: BTreeMap<(Id, String, String, Option<String>), Vec<Evidence>> = BTreeMap::new();
     for r in records.iter().filter(|r| r.kind == RecordKind::Access) {
@@ -1191,6 +1423,39 @@ fn infer_access(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
             continue;
         };
         match w.tech.as_str() {
+            "sqlite" | "sqlite-index" => {
+                let index = w.tech == "sqlite-index";
+                let Some(id) = Id::from_name(Family::Store, &format!("{}-{}", part.slug(), w.tech))
+                else {
+                    continue;
+                };
+                if node(g, &id).is_none() && !new_nodes.iter().any(|n| n.id == id) {
+                    let mut n = Node::new(
+                        id.clone(),
+                        Kind::Datastore,
+                        format!(
+                            "{} {}",
+                            u.name,
+                            if index { "search index" } else { "SQLite" }
+                        ),
+                    );
+                    n.repo = u.repo.clone();
+                    n.provenance.push(prov(&w.evidence, 85));
+                    n.attrs.insert("technology".into(), "sqlite");
+                    n.attrs.insert(
+                        "storage".into(),
+                        if index {
+                            "derived index"
+                        } else {
+                            "device records"
+                        },
+                    );
+                    n.attrs.insert("owner".into(), part.to_string());
+                    n.attrs.insert("persistence".into(), "device");
+                    new_nodes.push(n);
+                }
+                new_edges.push((part.clone(), kind, id, 85, w.via, w.evidence));
+            }
             "function" => {
                 let Some(name) = &w.via else { continue };
                 let hit: Vec<&Node> = g
@@ -1206,13 +1471,14 @@ fn infer_access(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
                     new_edges.push((part.clone(), kind, t.id.clone(), 85, None, w.evidence));
                 }
             }
-            "http" => {
+            "grpc" | "loopback-http" | "tauri" | "http-post" => continue,
+            "http" | "websocket" => {
                 let Some(var) = &w.via else { continue };
                 let stem = url_stem(var);
                 if stem.is_empty() {
                     continue;
                 }
-                let hit: Vec<&Node> = g
+                let mut hit: Vec<&Node> = g
                     .nodes
                     .iter()
                     .filter(|n| {
@@ -1224,13 +1490,22 @@ fn infer_access(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
                                 || n.aliases.iter().any(|a| names_match(a.slug(), &stem)))
                     })
                     .collect();
+                // `MAIL_URL` names the default service, `MAIL_SYNC_URL` the
+                // explicit role. Leave unrelated prefix matches for triage.
+                if let Some(exe) = hit
+                    .iter()
+                    .find(|n| n.attrs.contains_key("executable") && n.id.slug() == stem)
+                    .and_then(|n| n.attrs.text("executable"))
+                {
+                    hit.retain(|n| n.id.slug() == stem || n.attrs.text("executable") != Some(exe));
+                }
                 match hit.as_slice() {
                     [t] => new_edges.push((
                         part.clone(),
                         kind,
                         t.id.clone(),
                         75,
-                        Some(format!("via {var}")),
+                        Some(format!("{} via {var}", w.tech)),
                         w.evidence,
                     )),
                     [] => {}
@@ -1270,6 +1545,11 @@ fn infer_access(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
                     .filter(|n| {
                         kinds.contains(&n.kind)
                             && n.layer.is_none()
+                            && n.attrs.text("persistence") != Some("device")
+                            && !g
+                                .nodes
+                                .iter()
+                                .any(|child| child.attrs.text("backing") == Some(n.id.as_str()))
                             && tech_compatible(tech, n)
                             && n.id != part
                     })
@@ -1279,9 +1559,14 @@ fn infer_access(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
                 let (wired, addresses) = wiring(g, u);
                 let pick = choose(u, &w, &cands, &wired, &addresses);
                 match pick {
-                    Pick::One(t, conf) => {
-                        new_edges.push((part.clone(), kind, t, conf, None, w.evidence))
-                    }
+                    Pick::One(t, conf) => new_edges.push((
+                        part.clone(),
+                        kind,
+                        t,
+                        conf,
+                        w.via.filter(|v| matches!(v.as_str(), "outbox" | "pending")),
+                        w.evidence,
+                    )),
                     Pick::None => {}
                     Pick::Many(ids) => {
                         let ev = w.evidence[0].clone();
@@ -1316,6 +1601,37 @@ fn infer_access(g: &mut Graph, records: &mut Vec<Record>, dec: &Decisions) {
     g.nodes.extend(new_nodes);
     for (from, kind, to, conf, label, evidence) in new_edges {
         let mut e = Edge::new(from, kind, to);
+        if let Some(protocol) = label
+            .as_deref()
+            .and_then(|s| s.split_once(" via ").map(|(p, _)| p))
+        {
+            e.attrs.insert("protocol".into(), protocol);
+            e.attrs.insert("condition".into(), "endpoint configured");
+        }
+        if (e.from.family() == Family::Ext || e.to.family() == Family::Ext)
+            && e.kind == EdgeKind::Calls
+        {
+            let vendor = if e.from.family() == Family::Ext {
+                &e.from
+            } else {
+                &e.to
+            };
+            if let Some(category) = node(g, vendor).and_then(|n| n.attrs.get("category")) {
+                e.attrs.insert("purpose".into(), category.clone());
+            }
+            let basis = if label.as_deref() == Some("webhook") {
+                "webhook"
+            } else {
+                "request"
+            };
+            e.attrs.insert("basis".into(), basis);
+            if let Some(existing) = g.edges.iter_mut().find(|a| a.key() == e.key()) {
+                existing.attrs.insert("basis".into(), basis);
+                if existing.label.as_deref() == Some("declared dependency; no import found") {
+                    existing.label = None;
+                }
+            }
+        }
         e.label = label;
         e.provenance.push(prov(&evidence, conf));
         push_edge(&mut g.edges, e);
@@ -1439,7 +1755,7 @@ fn reverse_webhook_calls(g: &mut Graph, records: &[Record]) {
             .insert(r.evidence.file.clone());
     }
     g.edges.retain(|e| {
-        if e.kind != EdgeKind::Calls {
+        if e.kind != EdgeKind::Calls || e.attrs.text("basis") == Some("request") {
             return true;
         }
         let Some(files) = hooks.get(&(e.from.clone(), e.to.clone())) else {
@@ -1506,6 +1822,11 @@ fn add_actor(g: &mut Graph) {
         .nodes
         .iter()
         .filter(|n| !n.stub && !is_local(n) && n.layer.is_none())
+        .filter(|n| {
+            !n.attrs
+                .get("scope")
+                .is_some_and(|s| matches!(s.as_str(), "lab" | "test" | "build-only"))
+        })
         .filter(|n| {
             (n.kind == Kind::Frontend && !fronted.contains(&n.id))
                 || (n.kind == Kind::Entry && !schedule(n))

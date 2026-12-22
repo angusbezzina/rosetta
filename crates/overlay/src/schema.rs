@@ -285,7 +285,9 @@ impl View {
 pub enum ViewMode {
     #[default]
     Map,
-    City,
+    // The 3D view. It was called the City; `city` still loads.
+    #[serde(alias = "city")]
+    World,
     Outline,
 }
 
@@ -459,6 +461,69 @@ pub struct Step {
     #[serde(default)]
     pub title: Option<String>,
     pub text: String,
+    /// An explicit flow from a previous stop. Omit for narrative order.
+    #[serde(default)]
+    pub via: Option<Via>,
+    /// When this branch applies.
+    #[serde(default)]
+    pub condition: Option<String>,
+    /// State reached on this branch.
+    #[serde(default)]
+    pub outcome: Option<String>,
+    /// Where the evidence stops.
+    #[serde(default)]
+    pub gap: Option<String>,
+}
+
+/// The target of the step supplies the third part of the IR edge key.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Via {
+    pub from: String,
+    pub kind: rosetta_ir::EdgeKind,
+}
+
+impl Via {
+    /// Never substitute a reverse edge, a dependency or a plausible shortcut.
+    pub fn edge<'a>(
+        &self,
+        graph: &'a rosetta_ir::Graph,
+        target: &str,
+    ) -> Option<&'a rosetta_ir::Edge> {
+        if !self.kind.is_flow() {
+            return None;
+        }
+        let mut candidates = graph.edges.iter().filter(|e| {
+            e.kind == self.kind && e.from.as_str() == self.from && e.to.as_str() == target
+        });
+        let edge = candidates.next()?;
+        if candidates.next().is_some()
+            || edge.layer.as_deref() == Some("delivery")
+            || matches!(
+                edge.attrs.text("basis"),
+                Some("dependency" | "import" | "configuration")
+            )
+            || edge
+                .label
+                .as_deref()
+                .is_some_and(|s| s == "served by" || s.contains("declared dependency"))
+            || [&edge.from, &edge.to].iter().any(|id| {
+                graph
+                    .node(id)
+                    .is_none_or(|n| n.kind == rosetta_ir::Kind::Package)
+            })
+        {
+            return None;
+        }
+        edge.provenance
+            .iter()
+            .any(|p| {
+                p.source != rosetta_ir::Source::Agent
+                    && !matches!(p.by.as_deref(), Some("manifests" | "env"))
+                    && p.evidence.iter().any(|ev| !ev.file.trim().is_empty())
+            })
+            .then_some(edge)
+    }
 }
 
 // ── glossary.toml ───────────────────────────────────────────────────────────

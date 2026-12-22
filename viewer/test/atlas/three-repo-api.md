@@ -34,4 +34,3 @@ flowchart LR
 | postgres (`store:postgres`) | datastore | docker compose |  |
 | send-queue (`store:send-queue`) | queue | aws, us-east-1 |  |
 | Inkwell API (`svc:api`) | service | Fly.io, iad |  |
-

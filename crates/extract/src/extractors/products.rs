@@ -10,7 +10,7 @@
 //! | `action` | `action.yml` beside the manifest | entry |
 //! | `binary` | a binary target with no argument parser | service |
 //! | `app` | a UI framework with a page to serve (`index.html`, Next, Vite…) | frontend |
-//! | `desktop`, `mobile`, `extension` | Electron or Tauri; Expo or React Native; a browser `manifest.json` | frontend |
+//! | `desktop`, `mobile`, `extension` | Electron, Tauri, Expo, React Native, a browser manifest or WXT | frontend |
 //! | `library` | a library target a CI workflow publishes | package |
 //! | `pipeline` | a dbt project; a Python unit that depends on Airflow, Dagster, Prefect, Luigi or Kedro | worker |
 //! | `notebooks` | a unit with Jupyter notebooks and no other entry point | function |
@@ -30,14 +30,21 @@
 //! (Vite's `build.outDir`) is served by that unit: an inferred `calls`
 //! edge from the app to it, labelled `served by`.
 //!
-//! It only leaves stubs. [`crate::resolve_unit_stubs`] joins a stub to the
+//! [`crate::resolve_unit_stubs`] joins a product stub to the
 //! part hosted from the same directory when there is one, and promotes it
 //! to a part when there is none. Units with no entry point stay libraries:
 //! records, not parts.
+//!
+//! A part can carry several `platforms`. A nested Tauri host has a
+//! `native_host` reference on its UI. An executable with a Docker
+//! default and matching alternate Pulumi arguments can have separate
+//! `runtime_role` parts linked by the same `executable` attribute.
 
 use crate::unit::{Unit, dockerfile_in, in_dir, units};
 use crate::{At, Context, ExtractError, Extractor, Fragment};
 use rosetta_ir::{EdgeKind, Family, Id, Kind, Source};
+
+mod roles;
 
 pub struct Products;
 
@@ -312,7 +319,176 @@ fn rust(cx: &Context, dir: &str, pubd: &Published, out: &mut Vec<&'static str>) 
     }
 }
 
-fn npm(cx: &Context, dir: &str, pubd: &Published, out: &mut Vec<&'static str>) {
+/// Only emit target names from a closed vocabulary. Never copy commands or config values.
+#[derive(Default)]
+struct Targets {
+    platforms: std::collections::BTreeSet<&'static str>,
+    evidence: Vec<At>,
+}
+
+impl Targets {
+    fn add(&mut self, platform: &'static str, at: At) {
+        self.platforms.insert(platform);
+        self.evidence.push(at);
+    }
+
+    fn tauri(&mut self, cx: &Context, dir: &str, scripts: &[(String, At)]) {
+        let rel = in_dir(dir, "src-tauri/tauri.conf.json");
+        if let Ok(src) = cx.files.read(&rel)
+            && let Ok(config) = serde_json::from_str::<serde_json::Value>(&src)
+            && let Some(bundle) = config.get("bundle")
+        {
+            for (field, platform) in [
+                ("iOS", "ios"),
+                ("android", "android"),
+                ("macOS", "desktop"),
+                ("windows", "desktop"),
+                ("linux", "desktop"),
+            ] {
+                if bundle.get(field).is_some_and(|v| v.is_object()) {
+                    self.add(
+                        platform,
+                        At::find(&rel, &src, &format!("\"{field}\""))
+                            .path(format!("bundle.{field}")),
+                    );
+                }
+            }
+            if let Some(targets) = bundle.get("targets").and_then(|v| v.as_array())
+                && targets.iter().filter_map(|v| v.as_str()).any(|t| {
+                    matches!(
+                        t,
+                        "dmg" | "app" | "deb" | "appimage" | "rpm" | "msi" | "nsis"
+                    )
+                })
+            {
+                self.add(
+                    "desktop",
+                    At::find(&rel, &src, "\"targets\"").path("bundle.targets"),
+                );
+            }
+        }
+        for (command, at) in scripts {
+            let args = command.split_whitespace().collect::<Vec<_>>();
+            match args.as_slice() {
+                ["tauri", "ios", "build" | "dev", ..] => self.add("ios", at.clone()),
+                ["tauri", "android", "build" | "dev", ..] => self.add("android", at.clone()),
+                ["tauri", "build" | "dev", ..] => self.add("desktop", at.clone()),
+                _ => (),
+            }
+        }
+        // Traditional desktop Tauri apps often omit platform overrides.
+        if self.platforms.is_empty() {
+            self.add("desktop", At::new(rel, Some(1)));
+        }
+    }
+
+    fn wxt(&mut self, cx: &Context, dir: &str, scripts: &[(String, At)]) -> bool {
+        let config = [
+            "wxt.config.ts",
+            "wxt.config.js",
+            "wxt.config.mjs",
+            "wxt.config.mts",
+        ]
+        .into_iter()
+        .find(|file| has(cx, dir, file));
+        let entry = ["entrypoints", "src/entrypoints"].iter().find_map(|path| {
+            cx.files
+                .under(&in_dir(dir, path))
+                .find(|p| {
+                    matches!(
+                        p.rsplit('.').next(),
+                        Some("ts" | "js" | "tsx" | "jsx" | "html")
+                    )
+                })
+                .map(str::to_string)
+        });
+        if config.is_none() && entry.is_none() {
+            return false;
+        }
+        let mut build = false;
+        for (command, at) in scripts {
+            let args = command.split_whitespace().collect::<Vec<_>>();
+            let ["wxt", "build" | "zip", flags @ ..] = args.as_slice() else {
+                continue;
+            };
+            build = true;
+            self.evidence.push(at.clone());
+            let mut browser = "chrome";
+            for (i, flag) in flags.iter().enumerate() {
+                if matches!(*flag, "-b" | "--browser") {
+                    browser = flags.get(i + 1).copied().unwrap_or("");
+                } else if let Some(value) = flag.strip_prefix("--browser=") {
+                    browser = value;
+                }
+            }
+            if let Some(target) = ["chrome", "firefox", "safari", "edge", "opera"]
+                .into_iter()
+                .find(|t| *t == browser)
+            {
+                self.platforms.insert(target);
+            }
+        }
+        if !build && (config.is_none() || entry.is_none()) {
+            return false;
+        }
+        if let Some(path) = config {
+            self.evidence.push(At::new(in_dir(dir, path), Some(1)));
+        }
+        if let Some(path) = entry {
+            self.evidence.push(At::new(path, Some(1)));
+        }
+        true
+    }
+}
+
+/// Read npm commands and directly referenced in-tree shell scripts as data.
+fn build_commands(cx: &Context, dir: &str, src: &str, v: &serde_json::Value) -> Vec<(String, At)> {
+    let mut commands = Vec::new();
+    let Some(scripts) = v.get("scripts").and_then(|v| v.as_object()) else {
+        return commands;
+    };
+    for (name, script) in scripts {
+        let Some(script) = script.as_str() else {
+            continue;
+        };
+        let at = At::find(&in_dir(dir, "package.json"), src, &format!("\"{name}\""));
+        for command in script.split(['&', ';', '|']).map(str::trim) {
+            let mut words = command.split_whitespace();
+            if matches!(words.next(), Some("bash" | "sh"))
+                && let Some(path) = words.next()
+                && path.ends_with(".sh")
+                && !path.contains("..")
+                && let Some(body) = read(cx, dir, path)
+            {
+                for (i, line) in body.lines().enumerate() {
+                    commands.push((
+                        line.trim().to_string(),
+                        At::new(in_dir(dir, path), Some(i as u32 + 1)),
+                    ));
+                }
+            } else {
+                commands.push((command.to_string(), at.clone()));
+            }
+        }
+    }
+    for (cmd, _) in &mut commands {
+        for prefix in ["npx ", "bunx ", "pnpm ", "yarn ", "cargo "] {
+            if let Some(s) = cmd.strip_prefix(prefix) {
+                *cmd = s.trim().to_string();
+                break;
+            }
+        }
+    }
+    commands
+}
+
+fn npm(
+    cx: &Context,
+    dir: &str,
+    pubd: &Published,
+    out: &mut Vec<&'static str>,
+    targets: &mut Targets,
+) {
     let Some(src) = read(cx, dir, "package.json") else {
         return;
     };
@@ -328,15 +504,40 @@ fn npm(cx: &Context, dir: &str, pubd: &Published, out: &mut Vec<&'static str>) {
         out.push("cli");
     }
     let ui = crate::unit::is_frontend_dir(cx, dir);
-    let tauri = dep("@tauri-apps/api") || has(cx, dir, "src-tauri/tauri.conf.json");
-    if dep("electron") || tauri {
+    let at = |needle| At::find(&in_dir(dir, "package.json"), &src, needle);
+    if dep("electron") {
         out.push("desktop");
+        targets.add("desktop", at("electron"));
+    } else if has(cx, dir, "src-tauri/tauri.conf.json") {
+        targets.tauri(cx, dir, &build_commands(cx, dir, &src, &v));
+        if targets.platforms.contains("desktop") {
+            out.push("desktop");
+        }
+        if targets.platforms.contains("ios") || targets.platforms.contains("android") {
+            out.push("mobile");
+        }
     } else if dep("expo") || dep("react-native") {
         out.push("mobile");
-    } else if ["manifest.json", "public/manifest.json", "src/manifest.json"]
-        .iter()
-        .any(|m| read(cx, dir, m).is_some_and(|s| s.contains("\"manifest_version\"")))
+        targets.add(
+            "mobile",
+            at(if dep("expo") { "expo" } else { "react-native" }),
+        );
+    } else if let Some((file, manifest)) =
+        ["manifest.json", "public/manifest.json", "src/manifest.json"]
+            .iter()
+            .filter_map(|m| Some((m, read(cx, dir, m)?)))
+            .find(|(_, s)| {
+                serde_json::from_str::<serde_json::Value>(s)
+                    .ok()
+                    .is_some_and(|v| matches!(v["manifest_version"].as_u64(), Some(2 | 3)))
+            })
     {
+        out.push("extension");
+        targets.add(
+            "browser",
+            At::find(&in_dir(dir, file), &manifest, "manifest_version"),
+        );
+    } else if dep("wxt") && targets.wxt(cx, dir, &build_commands(cx, dir, &src, &v)) {
         out.push("extension");
     } else if ui
         && (APP_FRAMEWORKS.iter().any(|f| dep(f))
@@ -344,6 +545,7 @@ fn npm(cx: &Context, dir: &str, pubd: &Published, out: &mut Vec<&'static str>) {
             || has(cx, dir, "public/index.html"))
     {
         out.push("app");
+        targets.platforms.insert("web");
     }
     let private = v.get("private").and_then(|p| p.as_bool()) == Some(true);
     let entry = ["main", "module", "exports"]
@@ -420,9 +622,14 @@ fn built_into(cx: &Context, unit: &Unit) -> Option<(Unit, At)> {
 }
 
 /// How a unit ships, most specific first; empty when it has no entry point.
-fn ships_as(cx: &Context, unit: &Unit, pubd: &Published) -> Vec<&'static str> {
+fn ships_as(
+    cx: &Context,
+    unit: &Unit,
+    pubd: &Published,
+    targets: &mut Targets,
+) -> Vec<&'static str> {
     let mut out = Vec::new();
-    npm(cx, &unit.dir, pubd, &mut out);
+    npm(cx, &unit.dir, pubd, &mut out, targets);
     rust(cx, &unit.dir, pubd, &mut out);
     python(cx, &unit.dir, pubd, &mut out);
     go(cx, &unit.dir, &mut out);
@@ -454,8 +661,33 @@ impl Extractor for Products {
         let mut f = cx.fragment(self.name());
         let pubd = published(cx);
         let released = releases(cx);
-        for unit in units(cx) {
-            let ships = ships_as(cx, &unit, &pubd);
+        let all = units(cx);
+        for unit in &all {
+            // Some hosts have the exact same manifest identity as their UI.
+            // The parent already owns the product shape in that case.
+            if has(cx, &unit.dir, "tauri.conf.json")
+                && unit.dir.rsplit('/').next() == Some("src-tauri")
+                && all
+                    .iter()
+                    .any(|ui| ui.dir == crate::files::parent(&unit.dir) && ui.id == unit.id)
+            {
+                continue;
+            }
+            let mut targets = Targets::default();
+            let ships = ships_as(cx, unit, &pubd, &mut targets);
+            if ships.contains(&"cli")
+                && let Some(main) = read(cx, &unit.dir, "src/main.rs")
+                && let Some(line) = main.lines().position(|line| {
+                    line.trim_start().split_once("=>").is_some_and(|(pat, _)| {
+                        pat.contains("::Mcp(") || pat.trim_end().ends_with("::Mcp")
+                    })
+                })
+            {
+                targets.add(
+                    "mcp",
+                    At::new(in_dir(&unit.dir, "src/main.rs"), Some(line as u32 + 1)),
+                );
+            }
             let facts = Shipped {
                 cargo: has(cx, &unit.dir, "Cargo.toml"),
                 npm: has(cx, &unit.dir, "package.json"),
@@ -473,7 +705,32 @@ impl Extractor for Products {
             if !ships.is_empty() {
                 node.attrs.insert(SHIPS_AS.into(), ships.join(","));
             }
-            if let Some((host, at)) = built_into(cx, &unit) {
+            if has(cx, &unit.dir, "src-tauri/tauri.conf.json") {
+                node.attrs.insert("host".into(), "Tauri");
+            }
+            if !targets.platforms.is_empty() {
+                node.attrs.insert(
+                    "platforms".into(),
+                    targets.platforms.into_iter().collect::<Vec<_>>().join(","),
+                );
+            }
+            if has(cx, &unit.dir, "src-tauri/tauri.conf.json")
+                && let Some(native) = crate::unit::unit_at(cx, &in_dir(&unit.dir, "src-tauri"))
+                && native.id != unit.id
+            {
+                node.attrs
+                    .insert("native_host".into(), native.id.to_string());
+            }
+            for at in targets.evidence {
+                f.node(
+                    unit.id.clone(),
+                    unit.kind,
+                    &unit.name,
+                    Source::Declared,
+                    &at,
+                );
+            }
+            if let Some((host, at)) = built_into(cx, unit) {
                 host.stub_in(&mut f);
                 let e = f.edge(&unit.id, EdgeKind::Calls, &host.id, Source::Inferred, &at);
                 e.label = Some("served by".into());
@@ -486,6 +743,7 @@ impl Extractor for Products {
                 f.edge(&unit.id, EdgeKind::ShipsTo, &env, Source::Declared, at);
             }
         }
+        roles::discover(cx, &all, &mut f);
         // A dbt project is a pipeline even with no package manifest.
         let mut dbt: Vec<&str> = cx.files.named("dbt_project.yml").collect();
         dbt.sort();

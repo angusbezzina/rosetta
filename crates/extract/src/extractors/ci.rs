@@ -1,7 +1,10 @@
 //! CI deploy workflows (E2.10): GitHub Actions.
 //!
 //! Each workflow job that deploys gives `ext:github-actions` (delivery layer)
-//! a `deploys_to` edge per target. Jobs with `if: false` deploy nothing.
+//! a `deploys_to` edge per target. Jobs and steps with a literal false
+//! condition are skipped. Recognised dry runs, previews and commands printed
+//! with `echo` or `printf` supply no deployment target. A workflow can show
+//! deployment intent even if it has never run.
 //!
 //! Targets come from the step, in this order:
 //! - A named part: `aws ecs update-service --service S`, `aws lambda
@@ -123,6 +126,15 @@ fn build_context(line: &str) -> Option<String> {
 /// Deploy targets in one shell command line.
 fn command_targets(line: &str) -> Vec<(Target, &'static str)> {
     let words: Vec<&str> = line.split_whitespace().collect();
+    if words.iter().any(|w| {
+        matches!(
+            *w,
+            "--dry-run" | "--dry-run=true" | "--no-deploy" | "--preview"
+        )
+    }) || matches!(words.first(), Some(&"echo" | &"printf"))
+    {
+        return Vec::new();
+    }
     let mut out = Vec::new();
     let w = |i: usize| words.get(i).copied().unwrap_or("");
     for i in 0..words.len() {
@@ -301,6 +313,9 @@ impl Extractor for Ci {
                     .into_iter()
                     .flatten()
                 {
+                    if is_off(step) {
+                        continue;
+                    }
                     if let Some(run) = step.get("run").and_then(Value::as_str) {
                         for line in run.lines() {
                             let l = line.trim();

@@ -1,0 +1,119 @@
+/* One evidence surface for 2D, 3D and the keyboard outline. */
+.explorer .path-evidence {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: min(490px, 94vw);
+  max-height: 78dvh;
+  padding: 0 24px 18px;
+  box-shadow: 0 18px 60px #20354324;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.explorer .path-evidence::backdrop { background: #172a3859 }
+.path-evidence header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  padding-block: 16px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.path-evidence h2 { font-size: 20px }
+.path-evidence :is(ol, ul) { list-style: none; padding: 0 }
+.path-evidence ol > li { padding: 18px 0 12px; line-height: 1.5 }
+.path-evidence ol > li + li { border-top: 1px solid var(--line) }
+.path-evidence p { font-size: 17px; font-weight: 600 }
+.path-evidence strong { color: var(--teal); font: 14px var(--mono) }
+.path-evidence summary { padding-block: 7px; font-size: 14px; color: var(--muted) }
+.path-evidence details { margin: 6px 0 }
+.path-evidence ul li { padding-bottom: 8px; font-size: 14px }
+.path-evidence code { font: 13px/1.5 var(--mono); overflow-wrap: anywhere }
+.explorer .path-evidence button {
+  font-size: 14px;
+  color: var(--teal);
+  background: var(--region);
+  border-radius: 7px;
+  padding: 9px 12px;
+}
+.explorer .path-evidence button:hover { color: var(--rust) }
+.explorer .path-evidence .path-close { background: var(--ink); color: white }
+.explorer .path-evidence .path-close:hover { color: white; background: var(--teal) }
+
+.explorer .sheet-part.is-muted:not(:hover, :focus-visible, .traced) svg { opacity: .65 }
+.explorer :is(.sheet-part, .cutaway-label).is-muted:not(:hover, :focus-visible, .traced) { color: var(--muted) }
+.explorer :is(.sheet-links, .cutaway-links) g[data-from] { cursor: pointer }
+.explorer :is(.sheet-links, .cutaway-links) .path-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke }
+.explorer :is(.sheet-links, .cutaway-links) g[role=button]:focus-visible {
+  color: var(--rust);
+  opacity: 1;
+  outline-offset: 2px;
+}
+.explorer .sheet-link[data-inferred] .shaft, .explorer .cutaway-link[data-inferred] .shaft {
+  stroke-dasharray: 1 6;
+  stroke-linecap: round;
+}
+.explorer .sheet-link[data-inferred][data-conditional=true] .shaft,
+.explorer .cutaway-link[data-inferred][data-conditional=true] .shaft { stroke-dasharray: 6 5 1 5 }
+.explorer .sheet-verb, .explorer .cutaway-verbs g { pointer-events: visiblePainted }
+
+.explorer .ex-plane:has(.scrollable) { overflow: auto; overscroll-behavior: contain }
+.explorer .map-sheet.scrollable { margin-block: 0; min-height: var(--wide-map) }
+.explorer .outline-path td { font-size: 13px; color: var(--muted) }
+.explorer .outline-path td:last-child { color: var(--teal); text-decoration: underline; text-underline-offset: 3px }
+.explorer .outline-table tr[aria-expanded] td:first-child { font-family: inherit; font-weight: 600 }
+.explorer .outline-table tr:focus-visible { outline-offset: -2px }
+@media (max-width: 560px) {
+  .explorer .map-sheet.scrollable { min-height: var(--phone-map) }
+  .explorer .outline { padding-inline: 4px }
+  .explorer .outline-table :is(th, td) { min-width: 0; padding-inline: 4px; font-size: 12px; letter-spacing: 0 }
+  .explorer .outline-table :is(th, td):first-child { min-width: 0; left: -4px }
+  .explorer .outline-table td:first-child { width: 44% }
+}
+
+.explorer .ex-stage:has(.path-visits:not([hidden])) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.explorer .ex-stage:has(.path-visits:not([hidden])) .ex-plane {
+  position: relative;
+  min-height: 0;
+}
+.path-visits {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+  gap: 5px;
+  max-height: 132px;
+  width: min(100%, 940px);
+  margin: auto;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.path-visits button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.25;
+  border-radius: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.path-visits button[aria-current=step] { border-color: var(--rust); color: var(--rust); background: #fff5ef }
+.path-visits button span { font: 13px var(--mono); white-space: nowrap; flex-shrink: 0 }
+.path-visits p { font-size: clamp(15px, 2vw, 21px); text-align: center; font-weight: 600 }
+@media (max-width: 560px) {
+  .path-visits { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 5px }
+  .path-visits p { grid-column: 1 / -1 }
+  .path-visits button { padding: 5px 8px; font-size: 13px; min-height: 44px }
+}

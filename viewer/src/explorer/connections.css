@@ -1,0 +1,58 @@
+/* Map groups expand into the directed relationships between real parts. */
+.ex-connections { margin-block: 18px; }
+.ex-link-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.ex-link-heading > span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ex-link-heading h2 { font-size: 15px; font-weight: 600; }
+.ex-link-heading h2 span { margin-left: 4px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ex-link-heading select {
+  padding: 6px 8px;
+  border: 1px solid var(--region-stroke);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 13px var(--text);
+  max-width: 100%;
+}
+.ex-connections .ex-link-directions { display: flex; flex-wrap: wrap; margin-bottom: 4px; }
+.ex-link-directions button { flex: auto; justify-content: center; font-size: 13px; padding: 7px 6px; }
+.ex-links { list-style: none; padding: 0; }
+.ex-links > li { border-bottom: 1px solid var(--line); padding: 12px 0 6px; }
+.ex-directed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24% minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.ex-directed .ex-endpoint {
+  color: var(--teal);
+  justify-self: start;
+  text-align: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--region-stroke);
+  text-underline-offset: 3px;
+}
+.ex-verb { display: grid; justify-items: center; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.15; }
+.ex-verb svg { flex: none; color: var(--teal); }
+.ex-links > li > small { display: block; color: var(--muted); font-size: 13px; margin-top: 6px; }
+.ex-side .ex-link-source { border: 0; padding: 0; }
+.ex-side .ex-link-source summary { min-height: 34px; color: var(--muted); font-size: 13px; font-weight: 500; justify-content: flex-start; gap: 6px; }
+.ex-side .ex-link-source summary::after { font-size: 16px; }
+.ex-side .ex-link-source[open] summary { margin-bottom: 4px; }
+.ex-link-source ul { list-style: none; padding: 0; }
+.ex-link-source li { margin-block: 8px; }
+.ex-link-source :is(a, code) { font: 13px/1.5 var(--mono); overflow-wrap: anywhere; }
+.ex-link-source li > code:last-child { display: block; margin-top: 4px; }
+.ex-connections .ex-action { margin-bottom: 0; }
+.ex-connections .ex-trace { float: right; min-height: 34px; font-size: 13px; color: var(--teal); padding-left: 10px; }
+.ex-side .ex-empty { margin-block: 16px; color: var(--muted); }
+@media (pointer: coarse) {
+  .ex-directed .ex-endpoint, .ex-link-directions button, .ex-link-heading select,
+  .ex-side .ex-link-source summary, .ex-connections .ex-trace { min-height: 40px; }
+}
+.ex-directed .ex-endpoint:hover, .ex-side .ex-link-source summary:hover, .ex-connections .ex-trace:hover { color: var(--rust); }

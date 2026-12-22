@@ -78,4 +78,3 @@ flowchart LR
 | api (`svc:api`) | service | aws staging, us-east-1; docker compose |  |
 | cdn (`svc:cdn`) | entry | aws staging, us-east-1 |  |
 | notifier (`svc:notifier`) | function | aws staging, us-east-1 |  |
-

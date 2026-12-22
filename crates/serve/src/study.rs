@@ -1,20 +1,40 @@
 //! The evaluation study kit (E12.1, D9): five system questions per
-//! fixture, each answered in an assigned view (Map, City or Outline),
+//! fixture, each answered in an assigned view (Map, World or Outline),
 //! rotated across participants as a Latin square; answers timed in the
 //! viewer, saved by the server, and scored against keys that come from
 //! `rosetta atlas query`, so the keys are the map's own answers.
 //!
-//! D9's rule: the City stays a default exploration mode only if it matches
+//! D9's rule: the World stays a default exploration mode only if it matches
 //! the Map on accuracy (within five points) and is faster on at least three
 //! of the five tasks.
+//!
+//! The World was called the City: `city` in a study file or a saved
+//! answer is read as `world`.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+
+/// A view's name as the study knows it: `city` is the old name of `world`.
+fn view_name(v: String) -> String {
+    if v == "city" { "world".into() } else { v }
+}
+
+fn de_view<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    String::deserialize(d).map(view_name)
+}
+
+fn de_views<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    Ok(Vec::<String>::deserialize(d)?
+        .into_iter()
+        .map(view_name)
+        .collect())
+}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StudyFile {
     /// The views compared, in rotation order.
+    #[serde(deserialize_with = "de_views")]
     pub views: Vec<String>,
     #[serde(rename = "fixture")]
     pub fixtures: Vec<Fixture>,
@@ -54,6 +74,7 @@ pub struct Plan {
 pub struct PlannedTask {
     pub id: String,
     pub question: String,
+    #[serde(deserialize_with = "de_view")]
     pub view: String,
 }
 
@@ -63,13 +84,14 @@ pub struct Answer {
     pub participant: u32,
     pub fixture: String,
     pub task: String,
+    #[serde(deserialize_with = "de_view")]
     pub view: String,
     pub seconds: f64,
     pub answer: String,
     #[serde(default)]
     pub confidence: Option<u8>,
     /// Views opened while answering, besides the assigned one.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "de_views")]
     pub strayed: Vec<String>,
 }
 
@@ -180,7 +202,7 @@ pub fn report(study: &StudyFile, answers: &[Answer]) -> String {
         v.dedup();
         v
     };
-    let mut city_faster = 0;
+    let mut world_faster = 0;
     let mut compared = 0;
     for t in &task_ids {
         let _ = write!(s, "| {t} |");
@@ -205,10 +227,10 @@ pub fn report(study: &StudyFile, answers: &[Answer]) -> String {
                 .get(&(t.clone(), v.to_string()))
                 .and_then(|c| median(c.1.clone()))
         };
-        if let (Some(c), Some(m)) = (med("city"), med("map")) {
+        if let (Some(c), Some(m)) = (med("world"), med("map")) {
             compared += 1;
             if c < m {
-                city_faster += 1;
+                world_faster += 1;
             }
         }
     }
@@ -229,24 +251,24 @@ pub fn report(study: &StudyFile, answers: &[Answer]) -> String {
         }
     }
     s.push_str("\n## D9 verdict\n\n");
-    match (acc("city"), acc("map")) {
+    match (acc("world"), acc("map")) {
         (Some(c), Some(m)) => {
             let matches = c + 0.05 >= m;
-            let faster = city_faster >= 3;
+            let faster = world_faster >= 3;
             let _ = writeln!(
                 s,
-                "- City accuracy {:.0}% vs Map {:.0}%: {}.\n- City faster on {city_faster} of {compared} tasks (needs 3).\n\n**{}**",
+                "- World accuracy {:.0}% vs Map {:.0}%: {}.\n- World faster on {world_faster} of {compared} tasks (needs 3).\n\n**{}**",
                 c * 100.0,
                 m * 100.0,
                 if matches { "matches" } else { "does not match" },
                 if matches && faster {
-                    "The City stays a default exploration mode."
+                    "The World stays a default exploration mode."
                 } else {
-                    "The City does not meet the bar: keep it one click away, not a default."
+                    "The World does not meet the bar: keep it one click away, not a default."
                 }
             );
         }
-        _ => s.push_str("Not enough answers in the City and the Map to decide.\n"),
+        _ => s.push_str("Not enough answers in the World and the Map to decide.\n"),
     }
     s
 }
@@ -258,7 +280,7 @@ mod tests {
     fn study() -> StudyFile {
         toml::from_str(
             r#"
-views = ["map", "city", "outline"]
+views = ["map", "world", "outline"]
 [[fixture]]
 id = "f"
 path = "."
@@ -292,7 +314,7 @@ expect = ["cart"]
                 .iter()
                 .map(|t| (t.id.as_str(), t.view.as_str()))
                 .collect::<Vec<_>>(),
-            [("a", "map"), ("b", "city"), ("c", "outline")]
+            [("a", "map"), ("b", "world"), ("c", "outline")]
         );
         assert_eq!(p1.tasks[0].id, "b");
         assert_eq!(p1.tasks[0].view, "map");
@@ -318,7 +340,7 @@ expect = ["cart"]
                         participant: p,
                         fixture: "f".into(),
                         answer: "vercel stripe resend cart".into(),
-                        seconds: if t.view == "city" { 10.0 } else { 20.0 },
+                        seconds: if t.view == "world" { 10.0 } else { 20.0 },
                         task: t.id,
                         view: t.view,
                         confidence: None,
@@ -327,10 +349,41 @@ expect = ["cart"]
             })
             .collect();
         let r = report(&s, &answers);
-        assert!(r.contains("City faster on 3 of 3 tasks"), "{r}");
+        assert!(r.contains("World faster on 3 of 3 tasks"), "{r}");
         assert!(
-            r.contains("The City stays a default exploration mode."),
+            r.contains("The World stays a default exploration mode."),
             "{r}"
         );
+    }
+
+    #[test]
+    fn city_is_read_as_world() {
+        let s: StudyFile = toml::from_str(
+            r#"
+views = ["map", "city"]
+[[fixture]]
+id = "f"
+path = "."
+[[fixture.task]]
+id = "a"
+question = "A?"
+query = ["hosting", "x"]
+expect = ["vercel"]
+"#,
+        )
+        .unwrap();
+        assert_eq!(s.views, ["map", "world"]);
+        let a: Answer = serde_json::from_str(
+            r#"{"participant":0,"fixture":"f","task":"a","view":"city","seconds":5,"answer":"vercel","strayed":["city","map"]}"#,
+        )
+        .unwrap();
+        assert_eq!(a.view, "world");
+        assert_eq!(a.strayed, ["world", "map"]);
+        let m: Answer = serde_json::from_str(
+            r#"{"participant":1,"fixture":"f","task":"a","view":"map","seconds":9,"answer":"vercel"}"#,
+        )
+        .unwrap();
+        let r = report(&s, &[a, m]);
+        assert!(r.contains("World faster on 1 of 1 tasks"), "{r}");
     }
 }

@@ -1,0 +1,32 @@
+id = "push"
+title = "Receive a phone notification"
+
+[[step]]
+target = "svc:delivery"
+title = "Check the delivery role"
+text = "A dedicated worker evaluates push independently of the live gateway."
+outcome = "Candidate"
+
+[[step]]
+target = "store:account"
+title = "Check installation and preferences"
+text = "Opt-out or a revoked installation suppresses delivery."
+via = { from = "svc:delivery", kind = "reads" }
+condition = "Opted out or revoked"
+outcome = "Skipped"
+
+[[step]]
+target = "ext:push"
+title = "Request delivery"
+text = "The provider may accept the request for an eligible device."
+via = { from = "svc:delivery", kind = "calls" }
+condition = "Eligible and provider accepts"
+outcome = "Accepted by provider"
+gap = "Receipt and display require separate evidence."
+
+[[step]]
+target = "svc:phone"
+title = "Follow a notification tap"
+text = "Only an observed tap would establish the app entry."
+condition = "If tapped"
+gap = "No evidence of opening or reading."

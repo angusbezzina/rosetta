@@ -5,10 +5,12 @@
 import { Minus, Plus } from "lucide";
 import { clear, h, s } from "./dom";
 import { arc, cartouche, footprints, icon, iconSvg, rose, ruled } from "./ink";
-import { ENV_TEXT, activeLayers, envStatus, marks, partShown } from "./layers";
+import { ENV_TEXT, activeLayers, envStatus, marks, partShown, layerOn, routeFor } from "./layers";
 import { type Layout, type Model, type Placed, center } from "./model";
+import { describeEdge, facts, isMovement, relationId } from "./repository";
 import { iconFor } from "./palette";
 import { type State, type Store, stageOf } from "./state";
+import { routedEdge } from "./routing";
 import { getViewport, setViewport } from "./viewport";
 
 interface Camera {
@@ -46,7 +48,7 @@ export class MapView {
   private layout!: Layout;
   private cam: Camera = { x: 0, y: 0, w: 10, h: 10 };
   private proj: State["proj"] = "logical";
-  private drag: { x: number; y: number; cam: Camera; moved: boolean } | null = null;
+  private drag: { x: number; y: number; cam: Camera; part: string | null; moved: boolean } | null = null;
 
   constructor(model: Model, store: Store) {
     this.model = model;
@@ -104,8 +106,11 @@ export class MapView {
       ),
     );
     this.listen();
-    this.build(store.get());
-    this.update(store.get(), null);
+    const st = store.get();
+    this.build(st);
+    this.update(st, null);
+    const sel = st.sel ? model.resolve(st.sel) : undefined;
+    if (sel && partShown(model, st, sel)) this.reveal(sel);
   }
 
   /**
@@ -180,7 +185,7 @@ export class MapView {
     const given = !!this.layout.unit;
     const order = (a: Placed, b: Placed) => depth(a) - depth(b) || (given ? Number(a.kind === "joint") - Number(b.kind === "joint") || b.rect.w * b.rect.h - a.rect.w * a.rect.h : 0);
     for (const p of [...this.layout.parts].sort(order)) {
-      if (this.model.hidden.has(p.id)) continue;
+      if (this.model.hidden.has(p.id) || !this.model.node(p.id)) continue;
       const card = given ? this.outline(p) : this.card(p);
       this.cards.set(p.id, card);
       this.partsLayer.append(card);
@@ -189,9 +194,9 @@ export class MapView {
     this.proj = st.proj;
     const by = st.proj === "body" ? "drawn in its real shape" : st.proj === "deployment" ? "drawn by where each part runs" : "drawn by domain";
     clear(this.title);
-    this.title.append(cartouche(this.model.bundle.product.name, by));
+    if (!this.model.repository.software) this.title.append(cartouche(this.model.bundle.product.name, by));
     if (keepCamera) return;
-    // Open where the City (or an earlier Map) was looking (E7.7).
+    // Open where the World (or an earlier Map) was looking (E7.7).
     const v = getViewport(st.proj);
     if (v && v.w > 0) {
       const h = v.w * 0.62;
@@ -322,7 +327,7 @@ export class MapView {
       for (const t of this.namesLayer.children) if (t.getAttribute("data-region") === id) t.classList.toggle("layer-off", hasParts && !live.has(id));
     }
     for (const [id, g] of this.cards) {
-      const p = this.layout.parts.find((x) => x.id === id);
+      const p = this.byId.get(id);
       if (!p) continue;
       g.classList.toggle("layer-off", !partShown(this.model, st, id));
       const m = marks(this.model, st, id);
@@ -343,7 +348,15 @@ export class MapView {
           ),
         );
       }
-      if (m?.label) g.append(s("text", { class: "layer-label", x: x + 0.12, y: y + h + 0.32 }, m.label));
+      if (m?.label) {
+        // Keep software facts inside their card, clear of the next row.
+        const inside = this.model.repository.software && !this.open.has(id);
+        const room = w - 1.1;
+        if (!inside || (h >= 2 && room >= 0.42)) {
+          g.append(s("text", { class: "layer-label", x: x + (inside ? 0.97 : 0.12), y: y + (inside ? 0.78 : h + 0.32) },
+            inside ? fit(m.label, room, 0.147) : m.label));
+        }
+      }
       const env = envStatus(this.model, id, stage);
       g.classList.toggle("env-absent", env === "absent");
       g.classList.toggle("env-only", env === "only");
@@ -359,19 +372,22 @@ export class MapView {
     if (prev && prev.proj !== st.proj) this.build(st);
     // A new pose moves parts; the camera stays where the reader put it.
     else if (prev && prev.pose !== st.pose && st.proj === "body") this.build(st, true);
-    if (!prev || prev.proj !== st.proj || prev.pose !== st.pose || prev.env !== st.env || JSON.stringify(prev.layers) !== JSON.stringify(st.layers)) this.decorate(st);
+    if (!prev || prev.proj !== st.proj || prev.pose !== st.pose || prev.env !== st.env || prev.platforms !== st.platforms || JSON.stringify(prev.layers) !== JSON.stringify(st.layers)) this.decorate(st);
     const sel = st.sel ? this.model.resolve(st.sel) : undefined;
-    const hops = sel ? this.model.blast(sel, st.blast) : null;
+    const route = routeFor(this.model, st);
+    const hops = sel && !route?.nodes.has(sel) ? this.model.blast(sel, st.blast) : null;
     this.el.classList.toggle("has-selection", !!sel);
     for (const [id, g] of this.cards) {
       const hop = hops?.get(id);
       g.classList.toggle("selected", id === sel);
-      g.classList.toggle("faded", !!hops && hop === undefined);
+      const onRoute = !!route?.nodes.has(id);
+      g.classList.toggle("on-route", onRoute);
+      g.classList.toggle("faded", !onRoute && id !== sel && (hops ? hop === undefined : !!route));
       for (const k of [1, 2, 3]) g.classList.toggle(`hop-${k}`, hop === k);
       g.querySelector(".tone")?.setAttribute("fill", hop === 1 || hop === 2 || hop === 3 ? `url(#hatch-${hop})` : "none");
     }
     this.drawEdges(st, sel);
-    if (sel && prev && prev.sel !== st.sel) this.reveal(sel);
+    if (sel && prev && (prev.sel !== st.sel || prev.proj !== st.proj) && partShown(this.model, st, sel)) this.reveal(sel);
   }
 
   private drawEdges(st: State, sel: string | undefined): void {
@@ -380,8 +396,9 @@ export class MapView {
     // A `lines` layer draws its own lines, whatever the edge mode.
     const layerLines = activeLayers(st).flatMap((l) => l.lines?.(this.model) ?? []);
     const shown = (id: string) => partShown(this.model, st, id);
+    const route = routeFor(this.model, st);
     const drawn =
-      st.edges === "none"
+      st.edges === "none" || (route && st.edges === "selection" && (!sel || route.nodes.has(sel)))
         ? []
         : st.edges === "all"
           ? this.model.bundle.graph.edges.filter((e) => !this.model.isMembership(e.kind) && e.kind !== "owned_by" && e.kind !== "deploys_to")
@@ -389,9 +406,12 @@ export class MapView {
             ? [...this.model.flows(sel, "down"), ...this.model.flows(sel, "up")]
             : [];
     const seen = new Set<string>();
-    const edges = [...drawn, ...layerLines].filter((e) => {
-      const k = `${e.from} ${e.kind} ${e.to}`;
+    const ordered = [...(route?.edges ?? []), ...drawn, ...layerLines];
+    const edges = ordered.filter((e) => {
+      const k = relationId(e);
       if (seen.has(k) || !shown(e.from) || !shown(e.to)) return false;
+      if (e.layer && !layerOn(this.model, st, e.layer)) return false;
+      if (this.model.repository.software && this.model.isFlow(e.kind) && !isMovement(this.model, e)) return false;
       seen.add(k);
       return true;
     });
@@ -411,22 +431,30 @@ export class MapView {
       const inferred = (e.provenance ?? []).length > 0 && (e.provenance ?? []).every((p) => p.source === "inferred" || p.source === "agent");
       // The selection's own connections are always walked, even among all the others.
       const own = !!sel && (e.from === sel || e.to === sel);
-      const walked = st.edges === "selection" || (st.edges === "all" && own);
-      const g = s("g", { class: `edge edge-${e.kind}${inferred ? " inferred" : ""}${walked ? " walked" : sel ? " other" : ""}` });
+      const onRoute = !!route?.edges.has(e);
+      const routed = onRoute || (st.layers.flow && own) ? routedEdge(a, b, this.layout) : null;
+      const walked = own && st.edges !== "none" && !onRoute && !st.layers.flow;
+      const g = s("g", {
+        "data-relation": relationId(e),
+        class: `edge edge-${e.kind}${inferred ? " inferred" : ""}${onRoute ? " on-route" : walked ? " walked" : sel && !own ? " other" : ""}`,
+      });
       const trail = arc(x1, y1, x2, y2);
       // The selection's connections are walked in footprints; with every
       // connection shown, each is a fine trail.
-      g.append(s("path", { class: "trail", d: trail.d, "marker-end": "url(#arrow)" }));
+      g.append(s("path", { class: "trail", d: routed ?? trail.d, "marker-end": "url(#arrow)" }));
       if (walked) g.append(footprints(x1, y1, x2, y2));
       const conf = inferred ? Math.max(0, ...(e.provenance ?? []).map((p) => p.confidence ?? 0)) : 0;
-      const label = inferred && conf ? `${e.kind} ~${conf}%` : e.kind;
-      g.append(s("title", {}, `${e.from} ${label} ${e.to}`));
-      if (walked) {
+      const verb = facts(e, "action")[0] || e.kind;
+      const label = inferred && conf ? `${verb} ~${conf}%` : verb;
+      g.append(s("title", {}, describeEdge(this.model, e)));
+      if (!routed && (walked || onRoute || (st.layers.flow && own))) {
         const [mx, my] = trail.at(0.5);
         const lx = mx;
         const ly = my - 0.2;
         const lw = label.length * 0.15;
-        if (Math.hypot(x2 - x1, y2 - y1) >= 2.2 && fits(lx, ly, lw)) {
+        const overlapsPart = this.layout.parts.some(({ rect: r }) =>
+          lx + lw / 2 > r.x && lx - lw / 2 < r.x + r.w && ly + 0.1 > r.y && ly - 0.3 < r.y + r.h);
+        if (!overlapsPart && Math.hypot(x2 - x1, y2 - y1) >= 2.2 && fits(lx, ly, lw)) {
           placedLabels.push([lx, ly, lw]);
           this.trailNames.append(s("text", { class: "edge-label", x: lx, y: ly }, label));
         }
@@ -471,12 +499,30 @@ export class MapView {
     this.apply();
   }
 
+  fitOverview(): void {
+    this.fit();
+  }
+
+  fitSelection(id: string): void {
+    const p = this.byId.get(id);
+    if (!p) return;
+    const [cx, cy] = center(p);
+    const w = Math.max(10, p.rect.w + 5);
+    const h = Math.max(7, p.rect.h + 4);
+    this.cam = { x: cx - w / 2, y: cy - h / 2, w, h };
+    this.apply();
+  }
+
   /** Bring a part into view, zooming in if the map is far out. */
   reveal(id: string): void {
     const p = this.layout.parts.find((q) => q.id === id);
     if (!p) return;
     const [cx, cy] = center(p);
     const inside = cx > this.cam.x && cx < this.cam.x + this.cam.w && cy > this.cam.y && cy < this.cam.y + this.cam.h;
+    if (this.model.repository.software && window.matchMedia?.("(max-width: 760px)").matches) {
+      this.fitSelection(id);
+      return;
+    }
     if (inside && this.cam.w <= FAR) return;
     const w = Math.min(this.cam.w, 40);
     const h = (this.cam.h / this.cam.w) * w;
@@ -506,7 +552,10 @@ export class MapView {
       { passive: false },
     );
     this.el.addEventListener("pointerdown", (ev) => {
-      this.drag = { x: ev.clientX, y: ev.clientY, cam: { ...this.cam }, moved: false };
+      // Pointer capture retargets pointerup to the SVG. Keep the original
+      // part so clicks and taps select it even with capture enabled.
+      const part = (ev.target as Element).closest?.(".part")?.getAttribute("data-id") ?? null;
+      this.drag = { part, x: ev.clientX, y: ev.clientY, cam: { ...this.cam }, moved: false };
       this.el.setPointerCapture?.(ev.pointerId);
     });
     this.el.addEventListener("pointermove", (ev) => {
@@ -524,9 +573,7 @@ export class MapView {
       const d = this.drag;
       this.drag = null;
       if (d?.moved) return;
-      const part = (ev.target as Element).closest?.(".part");
-      const id = part?.getAttribute("data-id") ?? null;
-      this.store.set({ sel: id });
+      if (d) this.store.set({ sel: d.part });
     });
     this.el.addEventListener("dblclick", (ev) => {
       const [x, y] = this.toLots(ev.clientX, ev.clientY);
@@ -547,10 +594,12 @@ export class MapView {
     if (ev.key in dirs) {
       ev.preventDefault();
       const [dx, dy] = dirs[ev.key];
-      if (ev.shiftKey || !st.sel) {
-        if (!st.sel && !ev.shiftKey) {
+      const sel = st.sel ? this.model.resolve(st.sel) : undefined;
+      const visible = this.layout.parts.filter((p) => partShown(this.model, st, p.id));
+      if (ev.shiftKey || !sel || !partShown(this.model, st, sel)) {
+        if (!ev.shiftKey) {
           // Start at the top-left part.
-          const first = [...this.layout.parts].sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x)[0];
+          const first = visible.sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x)[0];
           if (first) this.store.set({ sel: first.id });
           return;
         }
@@ -558,7 +607,7 @@ export class MapView {
         this.apply();
         return;
       }
-      const next = nearest(this.layout.parts, st.sel, dx, dy);
+      const next = nearest(visible, sel, dx, dy);
       if (next) this.store.set({ sel: next });
       return;
     }

@@ -55,7 +55,7 @@ fn plans_rotate_and_answers_score() {
     let p1 = plan("1");
     assert_eq!(p0["tasks"][0]["id"], "hosting");
     assert_eq!(p1["tasks"][0]["id"], "checkout");
-    assert_eq!(p0["tasks"][1]["view"], "city");
+    assert_eq!(p0["tasks"][1]["view"], "world");
     // Answers in the format `study run` saves, scored.
     let tmp = tempfile::tempdir().unwrap();
     let f = tmp.path().join("small-product-p0.jsonl");
@@ -64,12 +64,13 @@ fn plans_rotate_and_answers_score() {
         ("hosting", "map", 40.0, "Vercel, for previews"),
         (
             "checkout",
-            "city",
+            "world",
             30.0,
             "stripe then the webhook, then resend",
         ),
         ("datastore", "outline", 50.0, "mealplot"),
         ("customer-data", "map", 35.0, "no idea"),
+        // Saved before the City became the World: still read.
         ("ownership", "city", 20.0, "weekly-digest"),
     ] {
         lines.push_str(&serde_json::json!({"participant": 0, "fixture": "small-product", "task": task, "view": view, "seconds": secs, "answer": answer}).to_string());

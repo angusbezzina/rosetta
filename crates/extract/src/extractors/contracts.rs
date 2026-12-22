@@ -245,6 +245,9 @@ impl Contracts {
         names.sort();
         names.dedup();
         let patterns: Vec<GrpcPatterns> = names.iter().map(|n| GrpcPatterns::new(n)).collect();
+        // Every supported registration or client call contains one of
+        // these literals. Skip unrelated lines before trying each service.
+        let marker = Regex::new(r"Register|add_|\.addService|New|Stub|new").expect("regex");
         // Service name -> (servers, clients).
         let mut servers: Vec<Vec<Use>> = names.iter().map(|_| Vec::new()).collect();
         let mut clients: Vec<Vec<Use>> = names.iter().map(|_| Vec::new()).collect();
@@ -255,11 +258,11 @@ impl Contracts {
             let Ok(src) = cx.files.read(rel) else {
                 continue;
             };
-            if !names.iter().any(|n| src.contains(n)) {
-                continue;
-            }
             for (i, line) in src.lines().enumerate() {
-                if GrpcPatterns::is_definition(line) {
+                if !line.contains('(')
+                    || !marker.is_match(line)
+                    || GrpcPatterns::is_definition(line)
+                {
                     continue;
                 }
                 for (k, p) in patterns.iter().enumerate() {

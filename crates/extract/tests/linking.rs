@@ -34,6 +34,10 @@ fn check(name: &str, g: &Graph, s: &eval::Score) {
         "{name}: missing {:?}",
         s.missing_nodes
     );
+    assert!(s.disputes.is_empty(), "{name}: {:?}", s.disputes);
+    for r in s.platform_recall.values().chain(s.role_recall.values()) {
+        assert_eq!(r.hit, r.total, "{name}: {s}");
+    }
     assert!(
         s.edge_precision.value() >= 0.9,
         "{name}: precision {s}\nextra: {:?}",
@@ -71,11 +75,20 @@ fn single_repo_fixtures_link_into_their_truth() {
         "terraform-heavy",
         "microservices",
         "shipped",
+        "multiplatform",
         "robot-arm",
     ] {
         let dir = common::fixtures().join(f);
         let x = extract_repo(&dir.join("repo"), None, &[]).unwrap();
         let s = score(&dir.join("truth.toml"), &x.graph, true);
+        if f == "multiplatform" {
+            assert_eq!(s.platform_recall.len(), 6);
+            assert_eq!(s.role_recall.len(), 3);
+            assert_eq!((s.edge_recall.hit, s.edge_recall.total), (5, 5));
+            assert_eq!(s.edge_precision.total, 5);
+            assert!(!x.to_json().contains("CANARY_DO_NOT_EXPORT"));
+            assert!(x.graph.nodes.iter().all(|n| !n.provenance.is_empty()));
+        }
         check(f, &x.graph, &s);
     }
 }

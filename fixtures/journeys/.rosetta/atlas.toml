@@ -1,0 +1,10 @@
+[product]
+name = "Fieldbook"
+description = "A fictional notebook for teams that share field observations."
+
+[view]
+default = "map"
+
+# This example replays a reviewed IR snapshot, with no extractable source project.
+[check]
+severity = { generated = "off" }

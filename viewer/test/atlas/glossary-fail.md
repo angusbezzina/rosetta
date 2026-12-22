@@ -35,4 +35,3 @@ flowchart LR
 
 - **ledger**: Every change to a tally, appended and never edited. (`store:ledger-db`, `svc:ledger-writer`)
 - **tally**: The running total a customer owes, kept by the tally API. (`svc:tally-api`)
-

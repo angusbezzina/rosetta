@@ -428,6 +428,10 @@
     "from": "svc:larder-api",
     "to": "ext:stripe",
     "kind": "calls",
+    "attrs": {
+     "basis": "import",
+     "purpose": "payments"
+    },
     "provenance": [
      {
       "source": "inferred",
@@ -473,6 +477,9 @@
     "from": "svc:larder-api",
     "to": "env:fly",
     "kind": "runs_on",
+    "attrs": {
+     "status": "configured"
+    },
     "provenance": [
      {
       "source": "declared",

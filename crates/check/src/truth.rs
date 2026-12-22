@@ -65,6 +65,12 @@ pub struct TruthNode {
     pub members: Vec<String>,
     #[serde(default)]
     pub aliases: Vec<String>,
+    /// Expected explicit platform targets. Empty leaves targets unscored.
+    #[serde(default)]
+    pub platforms: Vec<String>,
+    /// Expected launch role, scored independently of package identity.
+    #[serde(default)]
+    pub runtime_role: Option<String>,
     #[serde(default)]
     pub stub: bool,
     #[serde(default)]
@@ -167,6 +173,17 @@ pub fn validate(t: &Loaded<Truth>) -> Vec<Diagnostic> {
                 format!("node `{id}` is still marked conf = \"check\""),
             ));
         }
+        for value in n.platforms.iter().chain(n.runtime_role.iter()) {
+            if value.is_empty() || value.trim() != value || value.contains(',') {
+                diags.push(d(
+                    n.id.span(),
+                    format!("node `{id}` has an invalid platform or runtime role"),
+                ));
+            }
+        }
+        if n.platforms.iter().collect::<BTreeSet<_>>().len() != n.platforms.len() {
+            diags.push(d(n.id.span(), format!("node `{id}` repeats a platform")));
+        }
         if n.stub && v.meta.workspace.is_none() {
             diags.push(d(
                 n.id.span(),
@@ -241,6 +258,12 @@ pub fn to_graph(t: &Truth, repo: Option<&str>) -> Graph {
         node.provenance = prov();
         if let Some(h) = &n.host {
             node.attrs.insert("host".into(), h.clone());
+        }
+        if !n.platforms.is_empty() {
+            node.attrs.insert("platforms".into(), n.platforms.join(","));
+        }
+        if let Some(role) = &n.runtime_role {
+            node.attrs.insert("runtime_role".into(), role.clone());
         }
         g.nodes.push(node);
     }

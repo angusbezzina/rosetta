@@ -29,6 +29,11 @@
 //! Parts in a directory with a manifest or Dockerfile take that unit's ID
 //! (see [`crate::unit`]); others take the name the platform file declares.
 //! Env values are never read.
+//!
+//! Platform `runs_on` edges distinguish `status = configured` for a declared
+//! target from `status = proposed` for inferred hosting such as a standalone
+//! Next.js config. Named Wrangler environments add separate stage targets.
+//! Neither status confirms a live deployment.
 
 use crate::files::{join, parent};
 use crate::line_of;
@@ -97,7 +102,15 @@ fn host(
     at: &At,
 ) {
     let env = host_env(f, provider, stage, region, source, at);
-    f.edge(part, EdgeKind::RunsOn, &env, source, at);
+    let e = f.edge(part, EdgeKind::RunsOn, &env, source, at);
+    e.attrs.insert(
+        "status".into(),
+        if source == Source::Inferred {
+            "proposed"
+        } else {
+            "configured"
+        },
+    );
 }
 
 /// Platform config files this extractor reads.
@@ -551,7 +564,30 @@ fn wrangler(f: &mut Fragment, cx: &Context, rel: &str, src: &str) -> Result<(), 
     if let Some(m) = v.get("main").and_then(Json::as_str) {
         node.attrs.insert("main".into(), m.to_string());
     }
-    host(f, &id, "cloudflare", None, None, Source::Declared, &at);
+    if let Some(envs) = v
+        .get("env")
+        .and_then(Json::as_object)
+        .filter(|envs| !envs.is_empty())
+    {
+        for stage in envs.keys().filter(|s| {
+            !s.is_empty()
+                && s.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        }) {
+            let at = At::find(rel, src, stage).path(format!("env.{stage}"));
+            host(
+                f,
+                &id,
+                "cloudflare",
+                Some(stage),
+                None,
+                Source::Declared,
+                &at,
+            );
+        }
+    } else {
+        host(f, &id, "cloudflare", None, None, Source::Declared, &at);
+    }
 
     let arr =
         |v: Option<&Json>| -> Vec<Json> { v.and_then(Json::as_array).cloned().unwrap_or_default() };

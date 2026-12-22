@@ -1,8 +1,8 @@
 # Rosetta
 
-A living, system-first map of how a product works: its parts, how they
-connect, and why they are the way they are. You can view it as a 2D Map, a
-3D City or an Outline. People and agents use the same map and the same words.
+Rosetta maps how a product works, how its parts connect and why they are
+there. Explore a software repository in the **2D map**, **3D cutaway** or
+**Outline**. Follow a journey and check the source behind each step.
 
 - **Derived** from the repos: manifests, IaC, deploy files and code.
 - **Curated** in `.rosetta/`: domains, whys, decisions, tours and a glossary
@@ -29,9 +29,30 @@ Or build it: `cargo build --release` (`target/release/rosetta`).
 ```bash
 cd your-repo
 rosetta init --owner @your-team     # .rosetta/, CODEOWNERS, PR and drift workflows
-rosetta atlas serve --open          # the Map, City and Outline, live as you save
+rosetta atlas serve --open          # 2D map, 3D cutaway and Outline, live as you save
 rosetta check                       # what CI runs on every PR
 ```
+
+To try the checked-in viewer on another repository, run this from the
+Rosetta checkout. Cargo embeds the viewer in the binary.
+
+```sh
+cargo run --release --locked -p rosetta-cli -- atlas serve ../your-repo --open
+```
+
+If Cargo stalls before it prints `Running`, use the
+[startup launcher](docs/serve.md#troubleshooting-cargo-startup) to see which step is waiting.
+
+Use the header slider to switch between **Structure**, **Data flow**,
+**Infrastructure** and **Deployment**. Choose a journey under **Data flow**,
+or select an arrow and trace a specific connection. Use **Find on map** to
+locate a component. [Ask Rosetta](docs/ask-rosetta.md) offers local lookups
+and optional conversations through Codex, OpenCode or a compatible ACP agent.
+
+Choose **More options (…) → Open Atlas** for the detailed Map, World and authoring tools.
+The [Fieldbook walkthrough](fixtures/journeys/README.md) includes seven
+reviewed journeys you can explore offline. Rosetta can also
+[suggest journeys from source](docs/auto-journeys.md) for uncovered actions.
 
 ## Commands
 
@@ -42,7 +63,7 @@ rosetta check                       # what CI runs on every PR
 | `rosetta atlas build [repo] [--check]` | Rebuild `.rosetta/atlas.lock`, the committed shape of the map, and `layout.lock`, where everything sits |
 | `rosetta atlas layout [repo] [--projection P]` | The map's coordinates as JSON: logical districts and the deployment projection |
 | `rosetta atlas serve [repo] [--open]` | The viewer on localhost, live as you save; edits become proposals in `.rosetta/` |
-| `rosetta atlas export [repo] [--format html\|svg\|png] [--redact]` | The 2D Map as one offline HTML file (Map + Outline), or an image |
+| `rosetta atlas export [repo] [--format html\|svg\|png] [--redact]` | One offline HTML file with the software cutaway, map and Outline, or a static image |
 | `rosetta atlas bundle [repo]` | Everything the viewer draws, as JSON |
 | `rosetta atlas query <question> [--root repo]` | Ask the map: hosting, flow, blast, externals, owns, part… (JSON) |
 | `rosetta atlas doc [repo]` | ATLAS.md: the map as a document with Mermaid diagrams |
@@ -57,7 +78,7 @@ rosetta check                       # what CI runs on every PR
 | `rosetta overlay [.rosetta] [--graph g.json]` | Validate the overlay, with `file:line` errors |
 | `rosetta truth check <truth.toml>` | Validate a ground truth |
 | `rosetta truth graph <truth.toml>` | Print a ground truth as IR JSON |
-| `rosetta eval --truth <t> [--graph g.json]` | Score a graph against a ground truth |
+| `rosetta eval --truth <t> --repo <root> [--curated g.json] [--aggregate --json]` | Score extraction and optionally a reviewed graph against the same key |
 | `rosetta workspace [rosetta.workspace.toml]` | List a multi-repo product's repos |
 | `rosetta extract [repo]` | Extract and link a repo's graph, records and warnings |
 | `rosetta merge a.json b.json …` | Merge per-repo extractions by global ID and link the product |
@@ -78,8 +99,9 @@ rosetta check                       # what CI runs on every PR
 - `docs/governance.md`: change control: `init`, the lock, `check`, the action, proposals, drift
 - `docs/check.md`, `docs/atlas-lock.md`, `docs/atlas-diff.md`: the rules, the lock, the diff
 - `docs/layout.md`: the layout engine: districts, vacant lots, docks and gates, the deployment projection
-- `docs/viewer.md`: the 2D Map, the Outline, search and the details panel, exports, PR images, redaction, accessibility
-- `docs/city.md`: the 3D City: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
+- `docs/viewer.md`: software explorer, detailed Atlas, search and the details panel, exports, PR images, redaction, accessibility
+- [Explore a repository](docs/evaluation/repository-map.md) and [follow seven Fieldbook journeys](fixtures/journeys/README.md) offline
+- `docs/world.md`: the 3D World: skins, camera, semantic zoom, picking, edges, walls, morphs, performance
 - `docs/serve.md`: live serve: watcher, incremental extraction, patches, write-back, the review queue
 - `docs/layers.md`: layers (hosting, ownership, why coverage, checks, glossary, data flow), environments, tours
 - `docs/glossary.md`: the glossary: candidates, specificity scoring, publishing rules, GLOSSARY.md, enforcement

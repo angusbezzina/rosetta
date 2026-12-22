@@ -249,6 +249,22 @@
           ],
           "default": null
         },
+        "platforms": {
+          "description": "Expected explicit platform targets. Empty leaves targets unscored.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "runtime_role": {
+          "description": "Expected launch role, scored independently of package identity.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "stub": {
           "type": "boolean",
           "default": false

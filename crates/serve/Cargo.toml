@@ -21,14 +21,23 @@ serde_json.workspace = true
 schemars.workspace = true
 toml.workspace = true
 regex.workspace = true
+sha2.workspace = true
 axum.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["process", "io-util", "signal"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+tempfile.workspace = true
 notify.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
 [dev-dependencies]
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["service", "tokio"] }
+tokio = { workspace = true, features = ["test-util"] }
 tower.workspace = true
 http-body-util.workspace = true
-tempfile.workspace = true
+tokio-tungstenite = "0.29"
 
 [lints]
 workspace = true

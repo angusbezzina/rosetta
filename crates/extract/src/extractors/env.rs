@@ -19,6 +19,9 @@
 //! Kubernetes `env:` names are recorded by the Kubernetes extractor, which
 //! knows the workload. Records never hold a value; the regexes capture
 //! names only.
+//!
+//! The inferred vendor edge has `basis = configuration` and the registry
+//! category as `purpose`. An optional setting can exist with no request.
 
 use crate::extractors::compose::{is_compose_file, kind_for_image};
 use crate::extractors::manifests::UnitSources;
@@ -208,7 +211,9 @@ impl Extractor for Env {
                 f.node(ext.clone(), kind, &s.name, Source::Inferred, &at)
                     .attrs
                     .insert("category".into(), s.category.clone());
-                f.edge(&unit.id, EdgeKind::Calls, &ext, Source::Inferred, &at);
+                let e = f.edge(&unit.id, EdgeKind::Calls, &ext, Source::Inferred, &at);
+                e.attrs.insert("basis".into(), "configuration");
+                e.attrs.insert("purpose".into(), s.category.clone());
             }
         }
         Ok(f)
