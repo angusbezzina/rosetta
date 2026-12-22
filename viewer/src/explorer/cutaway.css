@@ -140,6 +140,17 @@
   .explorer .cutaway-label small { display: none; }
 }
 
+@container (max-width: 360px) {
+  .explorer .cutaway-label[data-number] { padding-inline: 2px; gap: 2px; }
+  .explorer .cutaway-label[data-number] strong { font-size: 11.5px; letter-spacing: -.02em; }
+  .explorer .cutaway-label[data-number]:not(.dense) {
+    flex-direction: column;
+    gap: 0;
+    padding-block: 2px;
+  }
+  .explorer .cutaway-label[data-number] span { max-width: 100%; text-align: center; }
+}
+
 .explorer .cutaway-label.dense small { display: none; }
 .explorer .cutaway-label.snug { min-height: 24px; padding-block: 1px; }
 .explorer .cutaway-label.snug strong { font-size: 11.5px; line-height: 1.08; }

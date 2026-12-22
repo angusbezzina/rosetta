@@ -1,6 +1,7 @@
 // Exercise the actual CLI and offline entry, including WebGL failure.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createAgent } from "@ui-sdk/web/agent";
 import { mountViewer } from "../src/explorer";
 import { fromHash } from "../src/state";
 import { fixture, installDom, settle } from "./helpers";
@@ -30,12 +31,70 @@ test("software opens on the illustrated map and can drill through groups without
   assert.match(document.querySelector<HTMLAnchorElement>(".ex-open")!.href, /\?atlas=1#.*sel=/);
   click(".ex-overview");
   assert.equal(store.get().sel, null);
-  click(".ex-home .ex-primary");
+  click(".ex-home [data-journey]");
   assert.equal(store.get().tour, "desktop");
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
   assert.equal(store.get().step, 1);
   click(".ex-actions button");
   assert.equal(store.get().step, 0);
+});
+
+test("the header toggles the sidebar in place without changing the map, journey or history", async () => {
+  const agent = createAgent();
+  const { store } = start("#tour=desktop&step=1");
+  await settle();
+  const toggle = document.querySelector<HTMLButtonElement>('header button[aria-label="Hide sidebar"]')!;
+  const side = document.querySelector<HTMLElement>(".ex-side")!;
+  assert.equal(toggle.getAttribute("aria-controls"), side.id);
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  const before = store.get(), url = location.href, length = history.length;
+  const sheet = document.querySelector(".map-sheet");
+  const evidence = side.querySelector<HTMLDetailsElement>(".ex-evidence")!;
+  evidence.open = true;
+  side.scrollTop = 64;
+  toggle.focus();
+  toggle.click();
+  assert.ok(side.hidden);
+  assert.equal(document.activeElement, toggle);
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(toggle.getAttribute("aria-label"), "Show sidebar");
+  assert.equal(document.querySelector(".map-sheet"), sheet);
+  assert.equal(document.querySelector(".ask-open")!.closest("[hidden]"), null);
+  assert.ok(agent.snapshot().some(c => c.label === "Show sidebar"));
+  const result = await agent.act({ steps: [{ ref: "Show sidebar", action: "press" }] });
+  assert.ok(result.ok, result.error?.message);
+  assert.equal(side.hidden, false);
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(side.scrollTop, 64);
+  assert.ok(evidence.open && evidence.isConnected);
+  assert.deepEqual(store.get(), before);
+  assert.equal(location.href, url);
+  assert.equal(history.length, length);
+  toggle.click();
+  click("[data-view=outline]");
+  assert.ok(side.hidden);
+  click("[data-lens=flow]");
+  toggle.click();
+  assert.equal(side.hidden, false);
+  assert.equal(store.get().step, 1);
+  assert.equal(store.get().tour, "desktop");
+});
+
+test("the overview marks suggested journeys once for the list or individually in mixed results", () => {
+  const b = fixture("journeys");
+  for (const tour of b.tours) tour.suggested = true;
+  start("", b);
+  assert.equal(document.querySelector(".ex-home h1")!.textContent, "Suggested journeys");
+  assert.equal(document.querySelectorAll(".ex-home [data-journey]").length, 7);
+  assert.doesNotMatch(document.querySelector(".ex-routes")!.textContent!, /Suggested/);
+  b.tours[0].suggested = false;
+  start("", b);
+  assert.equal(document.querySelector(".ex-home h1")!.textContent, "Journeys");
+  for (const tour of b.tours) {
+    const row = document.querySelector('[data-journey="' + tour.id + '"]')!;
+    assert.equal(row.textContent!.includes("Suggested"), tour.suggested);
+    assert.ok(row.textContent!.includes(tour.steps.length + " step"));
+  }
 });
 
 test("cutaway focus, evidence, layers and platform survive a slider change and context loss", async () => {

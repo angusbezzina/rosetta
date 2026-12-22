@@ -1,5 +1,5 @@
 // Default software viewer. The server and the offline file use this same entry.
-import { ArrowUpRight, Box, ListTree, Map as MapIcon, Network, PackageOpen, RotateCcw, Server, Workflow } from "lucide";
+import { ArrowUpRight, Box, ListTree, Map as MapIcon, Network, PackageOpen, PanelRightClose, PanelRightOpen, RotateCcw, Server, Workflow } from "lucide";
 import { mount as mountAtlas, type App, type AppOptions } from "../app";
 import { explorerMenus } from "./menus";
 import { assistant } from "./assistant";
@@ -64,7 +64,7 @@ function wordmark() {
     s("path", { fill: "#213541", d: "M0 23l16-8 16 8-16 9z" }),
     s("path", { fill: "#298279", stroke: "#fffef9", "stroke-width": 2, d: "M0 17l16-8 16 8-16 9z" }),
     s("path", { fill: "#e44c2b", stroke: "#fffef9", "stroke-width": 2, d: "M0 11l16-9 16 9-16 9z" }));
-  return h("strong", { class: "ex-brand" }, mark, "Rosetta");
+  return h("strong", { class: "ex-brand" }, mark, h("span", {}, "Rosetta"));
 }
 
 export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): App {
@@ -146,9 +146,19 @@ export function mountViewer(root: HTMLElement, bundle: Bundle, opts: Options): A
       { "data-lens": lens, tabindex: "-1" });
   });
   const lenses = h("div", { class: "ex-lenses" }, ...stops, slider);
+  const side = h("aside", { id: "ex-sidebar", class: "ex-side", "aria-label": "Explore repository", tabindex: -1 });
+  const toggleSide = button([], () => setSidebar(side.hidden), { class: "btn ex-sidebar-toggle", "aria-controls": side.id });
+  const trigger = toggleSide.querySelector("button")!;
+  function setSidebar(visible: boolean) {
+    side.hidden = !visible;
+    trigger.title = visible ? "Hide sidebar" : "Show sidebar";
+    trigger.setAttribute("aria-label", trigger.title);
+    trigger.setAttribute("aria-expanded", String(visible));
+    trigger.replaceChildren(iconSvg(visible ? PanelRightClose : PanelRightOpen, 20), h("span", {}, "Sidebar"));
+  }
+  setSidebar(true);
   const header = h("header", { class: "ex-bar" }, brand, lenses,
-    h("div", { class: "ex-tools" }, search.el, menus.more));
-  const side = h("aside", { class: "ex-side", "aria-label": "Explore repository", tabindex: -1 });
+    h("div", { class: "ex-tools" }, search.el, menus.more, toggleSide));
   let cutaway: ReturnType<Cutaway["mountCutaway"]> | undefined;
   let outline: OutlineView | undefined;
   let plan: Plan;

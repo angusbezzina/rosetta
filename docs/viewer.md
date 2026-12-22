@@ -27,6 +27,11 @@ open **Find on map**. Under **Filters**, use **Platforms** to narrow the
 products, **Capabilities** to
 compare starts and **More layers** to inspect additional facts.
 
+Use **Sidebar** at the top right to hide or reopen the panel. On smaller
+screens, look for the panel icon next to **More options**. Closing the
+panel gives the current view more space and keeps your selection, journey
+step and open evidence in place. **Ask Rosetta** stays available.
+
 Choose a label in the header or drag the slider between the four layers.
 With the slider focused, arrow keys move one stop at a time. Home and End select the first and last layer.
 

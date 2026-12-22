@@ -1,4 +1,4 @@
-import { ArrowUp, MessageCircle, Minus, RotateCcw, Square } from "lucide";
+import { ArrowUp, ChevronRight, MessageCircle, Minus, RotateCcw, Square } from "lucide";
 import { h } from "../dom";
 import { iconSvg } from "../ink";
 import { revision } from "../live";
@@ -107,9 +107,9 @@ export function assistant(model: () => Model, store: Store, live: boolean, signa
         context.querySelector<HTMLButtonElement>('[data-context="' + key + '"]')?.focus();
       }, { "data-context": key, "aria-pressed": String(!excluded.has(key)) }));
     }
-    prompts.replaceChildren(h("strong", {}, "On this map"), h("small", {}, " Local lookups"));
+    prompts.replaceChildren(h("strong", {}, "On this map"));
     for (const { question, answer, refs } of lookups(m, store.get())) {
-      prompts.append(button(question, () => {
+      prompts.append(button([question, iconSvg(ChevronRight, 16)], () => {
         entries.append(h("p", { class: "ask-user" }, question), h("p", {}, answer), destinations(m, store, refs, minimize));
         bottom();
       }));

@@ -80,7 +80,7 @@ html[data-explorer], html[data-explorer] body {
 .explorer { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) }
 .ex-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(500px, 46vw) minmax(0, 1fr); padding: 10px 22px 11px; border-bottom: 1px solid var(--line) }
 .ex-identity, .ex-tools { display: flex; align-items: center; gap: 14px; min-width: 0 }
-.ex-brand { font-size: 21px; gap: 7px; letter-spacing: -1px }
+.ex-brand { font-size: 21px; gap: 7px; letter-spacing: -.035em }
 .ex-brand svg { width: 27px; height: 29px }
 .ex-project { font-weight: 600; border-left: 1px solid var(--line); padding-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .ex-pin { font: 11px var(--mono); color: var(--teal); background: #e8f2ec; padding: 4px 7px; border-radius: 5px }
@@ -89,6 +89,9 @@ html[data-explorer], html[data-explorer] body {
 .ex-tools kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; font: 12px var(--mono); color: var(--muted) }
 .ex-tools input:not(:placeholder-shown) + * + kbd, .ex-tools .menu .btn > :not(:first-child) { display: none }
 .ex-tools .btn .ico:first-child { width: 20px; height: 20px }
+.ex-tools .ex-sidebar-toggle { border: 1px solid #c4cfce }
+.ex-tools .ex-sidebar-toggle[aria-expanded=true] { background: var(--region); color: var(--teal) }
+.ex-tools .ex-sidebar-toggle:hover { border-color: var(--teal) }
 .ex-open { font-size: 14px; gap: 5px; text-decoration: none; white-space: nowrap; padding: 10px 0 }
 .ex-options { min-width: min(300px, 76vw) }
 .ex-options details { border-bottom: 1px solid var(--line); padding: 10px 0 }
@@ -99,10 +102,16 @@ html[data-explorer], html[data-explorer] body {
 .ex-filter-summary { overflow-wrap: anywhere }
 .explorer main { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(358px, 29vw, 465px); grid-template-rows: minmax(0, 1fr) auto }
 .ex-map { grid-row: 1 / -1; min-width: 0; display: flex; flex-direction: column; background: radial-gradient(circle, #75847940 .8px, transparent 1px) center / 19px 19px, #f6f5ef }
+.explorer main:has(> .ex-side[hidden]) .ex-map { grid-column: 1 / -1 }
+.explorer main:has(> .ex-side[hidden]) .map-sheet { max-width: none }
+@media (min-width: 881px) {
+  .explorer main:has(> .ex-side[hidden] + ui-button:not([hidden])) .ex-foot { min-height: 52px; padding-right: 164px }
+}
 .ex-toolbar { padding: 9px 18px; gap: 10px; background: var(--paper); border-bottom: 1px solid var(--line) }
 .ex-switch { display: inline-flex; gap: 2px; background: #edf0eb; border-radius: 9px; padding: 3px }
 .ex-switch button, .ex-overview, .ex-reset, .ex-actions button { display: flex; align-items: center; gap: 7px; padding: 7px 12px; font-size: 14px; border-radius: 6px; line-height: 1.4 }
 .ex-overview { color: var(--teal) }
+.ex-switch button:hover, .ex-overview:hover, .ex-reset:hover { background: var(--region); color: var(--teal) }
 .ex-switch button[aria-pressed=true], .explorer .ex-primary { background: var(--ink); color: #fff }
 .ex-filters { margin-left: auto; gap: 5px }
 .ex-reset { padding: 7px }
@@ -169,17 +178,18 @@ html[data-explorer], html[data-explorer] body {
   border-block: 4px solid transparent; border-left: 6px solid #277974;
 }
 .ex-empty { text-align: center; margin: 20% auto; color: var(--muted) }
-.ex-side { padding: 22px clamp(18px, 1.8vw, 32px) 0; border-left: 1px solid var(--line); overflow: auto; overflow-wrap: anywhere; scroll-padding-block: 12px 80px }
+.ex-side { padding: 20px 24px 0; border-left: 1px solid var(--line); overflow: auto; overflow-wrap: anywhere; scroll-padding-block: 12px 80px; font-size: 15px }
 .ex-side > div { padding-bottom: 20px }
 .ex-side :is(h1, p) { text-wrap: pretty }
-.ex-side h1 { margin: 7px 0 13px; font-size: clamp(24px, 2vw, 32px); line-height: 1.15; letter-spacing: -.045em; text-wrap: balance }
-.ex-side { font-size: 15px }
+.ex-side h1 { margin: 0 0 14px; font-size: 24px; line-height: 1.2; letter-spacing: -.035em; text-wrap: balance }
 .ex-side .ex-copy { font-size: 14px }
-.ex-routes .ex-overline { margin: 18px 0 4px; font-weight: 400; font-size: 11px }
-.ex-routes .ex-choice { font-size: 15px; padding-block: 9px; gap: 6px }
-.ex-routes .ex-choice small { display: block; flex: none; font: 11px var(--mono); margin-left: auto }
+.ex-journey { font-size: 14px; font-weight: 600; color: var(--muted) }
+.ex-side h2.ex-overline { margin: 18px 0 6px }
+.ex-routes .ex-choice { min-height: 48px; font-size: 15px; padding-block: 10px; gap: 8px }
+.ex-routes .ex-choice > small { flex: none; margin: 0 0 0 auto; font-variant-numeric: tabular-nums }
+.explorer main:has(.path-visits:not([hidden]) button) .ex-numbers { display: none }
 .ex-step-head, .ex-neighbor { display: flex; align-items: center; justify-content: space-between; gap: 8px }
-.ex-step-head { margin: 10px 0 14px }
+.ex-step-head { margin: 12px 0 14px; font-size: 14px; font-weight: 600; color: var(--teal) }
 .ex-step-head .ex-switch button { padding: 5px 8px; font-size: 12px }
 .ex-neighbors { margin: 16px 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden }
 .ex-neighbor { width: 100%; padding: 9px 12px; text-align: left; font-size: 14px }
@@ -189,16 +199,13 @@ html[data-explorer], html[data-explorer] body {
 .ex-neighbor > small { width: 78px }
 .ex-neighbor.current { background: var(--region); color: var(--teal) }
 .ex-legend .dotted::before { border-top-style: dotted }
-.ex-overline, .ex-count { color: var(--teal); font: 12px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .085em }
-.ex-count { font-size: 12px; margin-top: 24px; color: var(--muted); letter-spacing: 0; text-transform: none }
+.ex-overline { color: var(--teal); font-size: 14px; font-weight: 600 }
+.ex-count { font-size: 13px; margin-top: 12px; color: var(--muted) }
 .ex-copy, .ex-step p:not([class]), .ex-side details p { color: #435661; line-height: 1.55; margin: 0 0 14px }
 .ex-choice { width: 100%; text-align: left; justify-content: space-between; line-height: 1.3; border-top: 1px solid var(--line); padding: 12px 0; font-size: 16px; gap: 10px; font-weight: 600 }
 .ex-choice small { color: var(--muted); display: block; font-size: 13px; font-weight: 450; margin-top: 3px }
 .ex-choice > .ico { color: var(--teal) }
-.ex-choice.ex-primary { margin: 0 0 13px; padding: 15px 18px; font-size: 19px; border-radius: 8px; border: 0 }
-.ex-choice.ex-primary + * { border-top: 0 }
-.ex-primary small { color: #c9dfdf }
-.ex-primary .ico { color: white }
+.explorer .ex-choice:hover { color: var(--teal); background: var(--region) }
 .explorer .ex-primary:hover:not(:disabled) { background: var(--teal); color: #fff }
 .ex-action { padding: 8px 0; color: var(--teal); font-size: 14px; gap: 7px; margin-bottom: 10px }
 .ex-numbers { display: flex; gap: 5px; flex-wrap: wrap; margin-block: 12px 14px }
@@ -207,7 +214,7 @@ html[data-explorer], html[data-explorer] body {
 .ex-owner { justify-content: space-between; gap: 20px; margin-block: 22px }
 .ex-owner strong { text-align: right }
 .ex-owner .ex-overline { color: var(--muted) }
-.ex-gap { padding: 11px 14px; border-left: 3px solid #e44c2b; color: #87321e; background: #fff2e9; font-size: 14px; margin: 14px 0 }
+.ex-gap { padding: 11px 14px; border-radius: 7px; color: #87321e; background: #fff2e9; font-size: 14px; margin: 14px 0 }
 .ex-gap .ex-action { margin: 4px 0 0 }
 .ex-condition { color: var(--teal); font-size: 14px; margin-block: 8px }
 .ex-outcome { font-weight: 650; margin-block: 9px }
@@ -229,7 +236,8 @@ html[data-explorer], html[data-explorer] body {
 .ex-actions { position: sticky; bottom: 0; padding-block: 12px; margin-bottom: -20px; z-index: 1 }
 @media (max-width: 1220px) {
   .ex-bar { gap: 8px; padding-inline: 14px }
-  .ex-pin { display: none }
+  .ex-pin, .ex-sidebar-toggle span { display: none }
+  .ex-side { padding-inline: 18px }
   .ex-switch button, .ex-overview, .ex-filters .btn { padding-inline: 8px; font-size: 13px }
   .ex-toolbar { padding-inline: 12px; gap: 4px }
   .ex-lenses button { font-size: 13px; gap: 4px }
@@ -243,24 +251,26 @@ html[data-explorer], html[data-explorer] body {
   .ex-brand { font-size: 17px }
   .ex-toolbar { padding-inline: 7px }
   .ex-tools kbd { display: none }
+  .ex-tools { gap: 2px }
+  .ex-tools .btn { padding-inline: 6px }
+  .ex-tools input[type=search] { padding: 7px 8px; font-size: 13px }
   .ex-filters { gap: 0 }
 }
 @media (max-width: 880px) {
-  .ex-bar { grid-template-columns: 1fr minmax(0, 1fr); padding: 7px 12px 6px; gap: 5px 8px }
-  .ex-tools { gap: 2px }
-  .ex-tools .btn { padding-inline: 6px }
-  .ex-tools .results { right: -34px; width: min(360px, calc(100vw - 24px)) }
-  .ex-tools input[type=search] { padding: 7px 8px; font-size: 13px }
+  .ex-bar { grid-template-columns: minmax(0, 1fr) clamp(176px, 52vw, 300px); padding: 7px 12px 6px; gap: 5px 8px }
+  .ex-tools .results { right: -72px; width: min(360px, calc(100vw - 24px)) }
+  .ex-sidebar-toggle .ico { transform: rotate(90deg) }
   .ex-lenses { grid-column: 1 / -1; grid-row: 2; max-width: 600px; margin: auto }
   .ex-lenses button { font-size: clamp(10px, 3vw, 13px); letter-spacing: -.035em }
   .explorer main { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(230px, 52%) minmax(165px, 1fr); overflow: auto }
+  .explorer main:has(> .ex-side[hidden]) { grid-template-rows: minmax(230px, 1fr) }
   .ex-map { grid-row: 1; grid-column: 1 / -1 }
   .ex-stage { margin: 4px 10px; min-height: 0 }
   .ex-foot { display: none }
   .ex-toolbar { padding: 5px 50px 5px 8px }
   .ex-side { grid-column: 1 / -1; grid-row: 2; border-top: 1px solid var(--line); padding: 15px 5vw 0; border-left: none }
   .ex-action { margin-bottom: 6px; padding: 4px 0 }
-  .ex-side h1 { margin-block: 5px 10px; font-size: 23px }
+  .ex-side h1 { margin-bottom: 10px; font-size: 21px }
   .ex-actions { padding-block: 8px }
   .ex-toolbar .ex-switch button, .ex-overview, .ex-filters .btn { font-size: 12px; padding: 6px; gap: 4px }
 }
@@ -276,6 +286,7 @@ html[data-explorer], html[data-explorer] body {
   .ex-reset { padding: 4px }
 }
 @media (max-width: 385px) {
+  .ex-brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .ex-toolbar .ex-switch button { padding: 7px }
   .ex-lenses { width: calc(100% + 18px); margin-left: -9px }
   .ex-tools .search input { padding-inline: 5px }

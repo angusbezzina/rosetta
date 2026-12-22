@@ -14,7 +14,6 @@ import type { State, Store } from "../state";
 import { button } from "../ui";
 import type { Landmark, Plan } from "./plan";
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const eyebrow = (text: string) => h("p", { class: "ex-overline" }, text);
 const heading = (text: string) => h("h1", { tabindex: -1 }, text);
 const explain = (text: string) => h("p", { class: "ex-copy" }, text);
@@ -32,13 +31,6 @@ export function goTo(m: Model, store: Store, tour: TourInfo, step: number, patch
   store.set({ relation: null, ...patch, tour: tour.id, step, inspect: false, group: null, sel: m.resolve(s.target) ?? s.target, q: "" });
 }
 
-function choice(title: string, sub: string, pick: () => void, primary = false) {
-  return button([
-    h("span", {}, title, sub && h("small", {}, sub)),
-    iconSvg(primary ? ArrowRight : ChevronRight, primary ? 22 : 17),
-  ], pick, { class: primary ? "ex-choice ex-primary" : "ex-choice" });
-}
-
 function describePart(part: Part) {
   return [...new Set([...part.platforms.map(platformName), ...part.roles,
     ...facts(part.node, "purpose", "host", "storage")])].join(" · ") || part.node.kind.replace(/_/g, " ");
@@ -49,7 +41,8 @@ function partList(parts: Part[], store: Store) {
   let offset = 0;
   const more = () => {
     for (const part of parts.slice(offset, offset + 48)) {
-      list.append(choice(part.node.name, describePart(part), () => store.set({ sel: part.node.id })));
+      list.append(button([h("span", {}, part.node.name, h("small", {}, describePart(part))), iconSvg(ChevronRight, 16)],
+        () => store.set({ sel: part.node.id }), { class: "ex-choice" }));
       offset++;
     }
     if (offset < parts.length) {
@@ -101,34 +94,37 @@ function category(m: Model, tour: TourInfo) {
   return (start && facts(start, "capability")[0]) || start?.name || "Other journeys";
 }
 
-function flowList(m: Model, store: Store, tours: TourInfo[]) {
+function journeyList(m: Model, store: Store, tours: TourInfo[], grouped: boolean) {
   const groups = new Map<string, TourInfo[]>();
   const titles = new Map<string, number>();
   const mixed = tours.some(t => !t.suggested);
   for (const t of tours) {
     titles.set(t.title, (titles.get(t.title) ?? 0) + 1);
-    const name = category(m, t);
+    const name = grouped ? category(m, t) : "";
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name)!.push(t);
   }
   const list = h("div", { class: "ex-routes", role: "group", "aria-label": "Journeys" });
   for (const [name, routes] of groups) {
-    list.append(h("h2", { class: "ex-overline" }, name));
-    // Put variants of the same action next to one another.
-    const actionName = (t: TourInfo) => t.title.replace(/ (?:from|on) (?:desktop|iPhone|iOS|Android|mobile|web)$/i, "");
-    const actions = new Map<string, number>();
-    for (const route of routes) {
-      const action = actionName(route);
-      if (!actions.has(action)) actions.set(action, actions.size);
+    if (grouped) {
+      list.append(h("h2", { class: "ex-overline" }, name));
+      // Put variants of the same action next to one another.
+      const actionName = (t: TourInfo) => t.title.replace(/ (?:from|on) (?:desktop|iPhone|iOS|Android|mobile|web)$/i, "");
+      const actions = new Map<string, number>();
+      for (const route of routes) {
+        const action = actionName(route);
+        if (!actions.has(action)) actions.set(action, actions.size);
+      }
+      routes.sort((a, b) => actions.get(actionName(a))! - actions.get(actionName(b))!);
     }
-    routes.sort((a, b) => actions.get(actionName(a))! - actions.get(actionName(b))!);
     for (const t of routes) {
       const count = t.steps.length;
       const title = t.title;
       const start = m.node(m.resolve(t.steps[0].target) ?? "");
       const duplicate = titles.get(title)! > 1;
       const label = duplicate && start ? title + " · " + start.name : title;
-      list.append(button([h("span", {}, label), h("small", {}, (t.suggested && mixed ? "Suggested · " : "") + count + (count === 1 ? " step" : " steps")),
+      list.append(button([h("span", {}, label, t.suggested && mixed && h("small", {}, "Suggested")),
+        h("small", {}, count + (count === 1 ? " step" : " steps")),
         iconSvg(ChevronRight, 16)], () => goTo(m, store, t, 0), { class: "ex-choice", "data-journey": t.id }));
     }
   }
@@ -149,13 +145,16 @@ function home(m: Model, store: Store, plan: Plan) {
       facts(p.node, "capability").includes(st.capability!) || t.title === st.capability));
   });
   const count = [...m.nodes.keys()].filter(id => partShown(m, st, id)).length;
+  const allSuggested = tours.length > 0 && tours.every(t => t.suggested);
+  const journeyTitle = allSuggested ? "Suggested journeys" : "Journeys";
   if (st.capability) el.append(action("All capabilities", () => store.set({ capability: null })));
   if (lens === "structure") {
-    el.append(eyebrow(st.capability ? "Compare entry points" : m.bundle.product.name + " · Atlas"),
-      heading(st.capability || (tours.length ? "Explore journeys" : "Explore the repository")));
+    el.append(heading(st.capability || (tours.length ? journeyTitle : "Explore the repository")));
+    if (st.capability) el.append(explain("Compare entry points"));
   } else {
     const titles = { flow: "Data flow", infrastructure: "Infrastructure", deployment: "Deployment" };
-    el.append(eyebrow(st.capability ?? m.bundle.product.name), heading(titles[lens]));
+    el.append(heading(titles[lens]));
+    if (st.capability) el.append(explain(st.capability));
     if (plan.relations?.length && lens === "infrastructure") el.append(explain("Hosts may be configured or inferred. Live status is unverified."));
     if (plan.relations?.length && lens === "deployment") el.append(explain("These are release destinations. A successful deployment needs separate evidence."));
     if (lens !== "flow") el.append(connections(m, store, plan));
@@ -172,19 +171,16 @@ function home(m: Model, store: Store, plan: Plan) {
       if (p.some(name => ["mobile", "ios", "android"].includes(name))) return 1;
       return p.includes("extension") ? 2 : 3;
     };
-    const ordered = tours.sort((a, b) => rank(a) - rank(b));
+    tours.sort((a, b) => rank(a) - rank(b));
+    const list = journeyList(m, store, tours, lens === "flow");
     if (lens === "flow") {
-      const suggested = tours.filter(t => t.suggested).length;
-      el.append(explain(suggested === tours.length ? "Choose a suggested journey. Each step shows its sources and any gaps." :
-        "Choose a journey to follow its steps on the map."), flowList(m, store, ordered));
+      el.append(explain(allSuggested ? "Choose a suggested journey. Each step shows its sources and any gaps." :
+        "Choose a journey to follow its steps on the map."), list);
+    } else if (lens === "structure") {
+      if (st.capability) el.append(h("h2", { class: "ex-overline" }, journeyTitle));
+      el.append(list);
     } else {
-      const list = h("div", { class: "ex-list", role: "group", "aria-label": "Journeys" });
-      for (const [i, t] of ordered.entries()) {
-        const n = t.steps.length;
-        const sub = (t.suggested ? "Suggested · " : "") + n + (n === 1 ? " step" : " steps");
-        list.append(choice(t.title, sub, () => goTo(m, store, t, 0), i === 0));
-      }
-      el.append(lens === "structure" ? list : detail("Journeys · " + tours.length, list));
+      el.append(detail(journeyTitle + " · " + tours.length, list));
     }
   } else if (lens === "flow") {
     el.append(explain(m.bundle.tours.length ? "No journey matches these filters." :
@@ -341,13 +337,14 @@ function reveal(m: Model, store: Store, id: string) {
 
 function describe(m: Model, store: Store, part: Part, plan: Plan) {
   const n = part.node;
-  const el = h("div", {}, eyebrow(part.group), heading(n.name), explain(describePart(part)), reveal(m, store, n.id),
+  const el = h("div", {}, heading(n.name), explain(part.group + " · " + describePart(part)), reveal(m, store, n.id),
     layerFacts(m, store.get(), [n.id]));
   const tours = m.bundle.tours.filter(t => m.repository.routes.get(t.id)?.nodes.has(n.id));
   const hosts = (m.out.get(n.id) ?? []).filter(e => e.kind === "runs_on" && !m.hidden.has(e.to) && hasEvidence(e, m));
   if (hosts.length) el.append(h("div", { class: "ex-owner" }, eyebrow("Runs on"), h("strong", {},
     [...new Set(hosts.map(e => m.envs.get(e.to)?.name ?? m.node(e.to)?.name).filter(Boolean))].join(", "))));
-  if (tours.length) el.append(detail("Journeys · " + tours.length, flowList(m, store, tours)));
+  if (tours.length) el.append(detail((tours.every(t => t.suggested) ? "Suggested journeys" : "Journeys") + " · " + tours.length,
+    journeyList(m, store, tours, true)));
   el.append(connections(m, store, plan, [n.id]), inspect(m, citations(n.provenance)),
     detail("Technical details", h("code", {}, n.id), explain(n.kind.replace(/_/g, " "))));
   for (const note of m.notesFor(n.id)) el.append(detail(note.title || "Why", explain(note.text), eyebrow(note.status)));
@@ -418,7 +415,7 @@ export function sidebar(m: Model, store: Store, plan: Plan, group?: Landmark) {
     const edge = plan.relation;
     if (!edge || m.bundle.redacted) return h("div", {}, undo, heading("Connection unavailable"),
       gap("This connection is outside the current scope or its evidence has changed."));
-    return h("div", {}, undo, eyebrow("Selected connection"), heading("Trace " + edge.kind.replace(/_/g, " ")),
+    return h("div", {}, undo, heading("Trace " + edge.kind.replace(/_/g, " ")),
       connections(m, store, plan));
   }
   if (st.tour && (!step || !t)) return h("div", {}, back, heading("Journey unavailable"), gap("This journey or step is missing from the current revision."));
@@ -436,8 +433,8 @@ export function sidebar(m: Model, store: Store, plan: Plan, group?: Landmark) {
     });
     const end = st.step === t.steps.length - 1;
     return h("div", { class: "ex-story" }, back,
-      eyebrow((t.suggested ? "Suggested · " : "") + t.title), numbers,
-      h("div", { class: "ex-step-head" }, eyebrow("Step " + pad(st.step + 1) + " / " + pad(t.steps.length)),
+      h("p", { class: "ex-journey" }, (t.suggested ? "Suggested · " : "") + t.title), numbers,
+      h("div", { class: "ex-step-head" }, h("span", {}, "Step " + (st.step + 1) + " of " + t.steps.length),
         t.steps.length > 1 && h("div", { class: "ex-switch", role: "group", "aria-label": "Journey focus" },
           ...[false, true].map(stepOnly => button(stepOnly ? "This step" : "Full path", () => store.set({ stepOnly }),
             { "aria-pressed": String(stepOnly === st.stepOnly) })))),
@@ -455,7 +452,7 @@ export function sidebar(m: Model, store: Store, plan: Plan, group?: Landmark) {
     const targets = (group.targets ?? []).flatMap(id => m.envs.get(id) ?? []);
     const destination = targets[0]?.axis === "channel" ? "Release channel" : "Hosting environment";
     const kind = targets.length ? destination + (targets.length > 1 ? "s" : "") : "Repository group";
-    const panel = h("div", {}, nav, eyebrow(kind), heading(group.label));
+    const panel = h("div", {}, nav, heading(group.label), explain(kind));
     if (targets.length === 1) {
       const { provider, stage, region, variant } = targets[0];
       const attributes = [provider, stage, region].filter(x => x && x.toLowerCase() !== group.label.toLowerCase());

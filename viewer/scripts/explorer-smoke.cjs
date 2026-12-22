@@ -19,6 +19,32 @@ async function smoke(browser, file) {
       ...document.querySelectorAll(".ex-bar, .ex-toolbar, .ex-side, .ex-chat")].some(el => el.scrollWidth > el.clientWidth + 1));
     assert.equal(overflow, false, name);
   };
+  const checkSidebar = async name => {
+    const toggle = page.locator("header .ex-sidebar-toggle");
+    const side = page.locator(".ex-side");
+    const map = page.locator(".ex-map");
+    const before = await map.boundingBox();
+    const url = page.url();
+    const originalScroll = await side.evaluate(el => el.scrollTop);
+    const scroll = await side.evaluate(el => {
+      el.scrollTop = 80;
+      return el.scrollTop;
+    });
+    await toggle.press("Enter");
+    assert.equal(await side.isVisible(), false);
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    const expanded = await map.boundingBox();
+    const axis = page.viewportSize().width > 880 ? "width" : "height";
+    assert.ok(expanded[axis] > before[axis], name);
+    await page.locator(".ask-open").click({ trial: true });
+    await shot(name + "-expanded");
+    await toggle.press("Space");
+    assert.equal(await side.isVisible(), true);
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(await side.evaluate(el => el.scrollTop), scroll);
+    await side.evaluate((el, top) => { el.scrollTop = top; }, originalScroll);
+    assert.equal(page.url(), url);
+  };
   await context.setOffline(true);
   await page.goto(pathToFileURL(resolve(file)).href);
   await page.waitForSelector(".ex-home");
@@ -33,6 +59,7 @@ async function smoke(browser, file) {
   for (const view of ["map", "world", "outline"]) {
     await click('[data-view="' + view + '"]');
     if (view === "world") await page.waitForSelector(".cutaway-label");
+    await checkSidebar(view);
     for (const lens of ["structure","flow","infrastructure","deployment"]) {
       await click('[data-lens="' + lens + '"]');
       assert.equal(await page.locator(".ex-numbers [aria-current=step]").textContent(), "2");
@@ -63,6 +90,7 @@ async function smoke(browser, file) {
   await page.keyboard.press("Escape");
   for (const width of [1100, 881, 737, 390, 320]) {
     await page.setViewportSize({ width, height: width < 700 ? 844 : 670 });
+    await checkSidebar("flows-" + width);
     await shot("flows-" + width);
     await click("[data-journey=desktop]");
     await click(".ex-actions .ex-primary");
@@ -91,6 +119,8 @@ async function smoke(browser, file) {
     p.on("pageerror", e => errors.push(e.message));
     p.setDefaultTimeout(12000);
     await p.goto(url);
+    await p.getByRole("button", { name: "Hide sidebar" }).click();
+    assert.equal(await p.locator(".ex-side").isVisible(), false);
     await p.click(".ask-open");
     for (const provider of ["codex","opencode"]) {
       await p.selectOption(".ask-providers select", provider);
@@ -109,6 +139,9 @@ async function smoke(browser, file) {
       await p.getByText("Stopped", {exact: true}).waitFor();
       await p.locator(".ask-links button").first().click();
       assert.match(p.url(), /sel=/);
+      await p.getByRole("button", { name: "Show sidebar" }).click();
+      assert.equal(await p.locator(".ex-side").isVisible(), true);
+      await p.getByRole("button", { name: "Hide sidebar" }).click();
       await p.click(".ask-open");
       await p.click(".ask-providers button");
       await p.getByText("Choose a local agent").waitFor();
