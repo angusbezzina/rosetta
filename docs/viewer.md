@@ -22,10 +22,16 @@ the new viewer. Neither an old binary nor an existing export updates when
 you pull the branch.
 
 The opening map shows product launchers and collapses large groups into
-counted illustrations. Select a group to browse its members or use `/` to
-open **Find on map**. Under **Filters**, use **Platforms** to narrow the
-products, **Capabilities** to
-compare starts and **More layers** to inspect additional facts.
+counted illustrations. In **Structure**, the **Parts** list follows the
+map and pairs product labels with their names in the repository. Select
+a group to browse its members. Large groups have a name filter. Open a
+part to see its source file and implementation details when available.
+Use the back link to return to your filtered list. **Journeys** opens
+the guided routes for the current selection.
+
+Press `/` to open **Find on map**. Under **Filters**, use **Platforms**
+to narrow the products, **Capabilities** to compare starts and **More
+layers** to inspect additional facts.
 
 Use **Sidebar** at the top right to hide or reopen the panel. On smaller
 screens, look for the panel icon next to **More options**. Closing the
@@ -44,8 +50,10 @@ With the slider focused, arrow keys move one stop at a time. Home and End select
 
 Choose **Data flow** to see journeys grouped by action. Choose a platform
 variant to start. **All connections** includes individual reads, writes and
-calls even when multiple connections share an arrow. Filter by verb and
-select **Trace**. You can also select an arrow on the map, open its sources
+calls even when multiple connections share an arrow. In a group's
+**Connections** tab, larger lists also let you narrow by direction.
+**Internal** means both endpoints belong to the group. Filter by verb
+and select **Trace**. You can also select an arrow on the map, open its sources
 and use **Trace on map** to compare the two endpoints.
 
 Hover a connection in the sidebar or focus one of its controls to highlight

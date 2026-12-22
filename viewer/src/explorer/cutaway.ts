@@ -1,7 +1,7 @@
 // The miniature cutaway uses the same landmarks and sourced connections as
 // the map. Geometry is built only on first use or a change of inventory.
 import { h, s } from "../dom";
-import { landmarkLabel, type Landmark, type PathLink, type Plan, type Shape } from "./plan";
+import { landmarkLabel, tierTone, type Landmark, type PathLink, type Plan, type Shape } from "./plan";
 import { lane, linkAttrs } from "./paths";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -559,8 +559,8 @@ export function mountCutaway(host: HTMLElement, select: (id: string) => void, fa
     tiers.clear();
     for (const tier of [...new Set(next.nodes.map((n) => n.tier))].sort((a, b) => a - b)) {
       const name = tierName(next, tier);
-      const heading = h("span", {}, h("b", {}, String(tiers.size + 1).padStart(2, "0")), name);
-      const band = h("div", { class: "cutaway-tier", "data-tier": tier }, heading);
+      const heading = h("span", {}, name);
+      const band = h("div", { class: "cutaway-tier", "data-tier": tier, "data-tone": tierTone(next, tier) }, heading);
       bands.append(band);
       tiers.set(tier, band);
     }

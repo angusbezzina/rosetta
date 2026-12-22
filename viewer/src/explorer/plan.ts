@@ -164,6 +164,11 @@ const tierNames: Record<Lens, string[]> = {
   deployment: ["Delivery tools", "Components", "Release channels"],
 };
 
+export function tierTone(plan: Plan, tier: number) {
+  if (plan.lens === "deployment" && tier === 2) return "external";
+  return ["people", "entry", "compute", "storage", "external"][plan.lens === "flow" ? tier : tier + 1];
+}
+
 // A hosting environment or release channel is a destination in its own
 // right. It must never be resolved as a part with a similar name.
 function destinations(m: Model, lens: Lens, edges: Edge[], room: number): Landmark[] {

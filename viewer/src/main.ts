@@ -1,5 +1,6 @@
 // Entry point for the served app: load the bundle, mount, and follow live
 // updates when `rosetta atlas serve` is behind us.
+import { wordmark } from "./explorer/brand";
 import { mountViewer } from "./explorer";
 import "@ui-sdk/web/progress";
 import { h } from "./dom";
@@ -30,6 +31,7 @@ async function load(): Promise<{ bundle: Bundle; rev: number | null }> {
 }
 
 const root = document.getElementById("app") ?? document.body;
+root.querySelector(".startup strong")?.replaceWith(wordmark());
 load()
   .then(({ bundle, rev }) => {
     const live = rev !== null;
@@ -47,7 +49,7 @@ load()
   .catch((e: unknown) => {
     root.replaceChildren(h("main", { class: "startup" },
       h("section", { role: "alert" },
-        h("strong", {}, "Rosetta"), h("h1", {}, "Couldn’t open the map"),
+        wordmark(), h("h1", {}, "Couldn’t open the map"),
         h("p", {}, String(e instanceof Error ? e.message : e)),
         h("p", {}, "Check the terminal running atlas serve for errors. Restart the server if it stopped."),
         button("Retry", () => location.reload()))));

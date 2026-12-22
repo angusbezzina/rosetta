@@ -44,7 +44,8 @@
 .explorer .path-evidence .path-close { background: var(--ink); color: white }
 .explorer .path-evidence .path-close:hover { color: white; background: var(--teal) }
 
-.explorer :is(.sheet-part, .cutaway-label).is-muted:not(:hover, :focus-visible, .traced) { opacity: .55 }
+.explorer .sheet-part.is-muted:not(:hover, :focus-visible, .traced) svg { opacity: .65 }
+.explorer :is(.sheet-part, .cutaway-label).is-muted:not(:hover, :focus-visible, .traced) { color: var(--muted) }
 .explorer :is(.sheet-links, .cutaway-links) g[data-from] { cursor: pointer }
 .explorer :is(.sheet-links, .cutaway-links) .path-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke }
 .explorer :is(.sheet-links, .cutaway-links) g[role=button]:focus-visible {

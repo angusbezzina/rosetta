@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createAgent } from "@ui-sdk/web/agent";
 import { project } from "../src/explorer/plan";
 import { sidebar } from "../src/explorer/sidebar";
 import { Model } from "../src/model";
@@ -48,11 +49,14 @@ test("flow lists individual connections, including those within a collapsed grou
   assert.ok(!links.includes("svc:portal calls ext:email"));
   const internal = '[data-relation="svc:daemon calls svc:api"]';
   assert.match(document.querySelector(internal + " .ex-directed")!.textContent!, /Desktop daemon calls Group API/);
+  assert.match(document.querySelector(internal)!.textContent!, /Retry queued edits/);
   assert.match(document.querySelector(internal)!.textContent!, /Online and signed in/);
   assert.equal(document.querySelector(internal + " li"), null);
   click(internal + " summary");
   await settle();
   assert.match(document.querySelector(internal + " .ex-link-source")!.textContent!, /spec.md:/);
+  assert.match(document.querySelector(internal + " .ex-link-source")!.textContent!, /Payload · Message operation/);
+  assert.doesNotMatch(document.querySelector(internal + " .ex-link-source")!.textContent!, /Retry queued edits/);
   assert.equal(document.querySelector(internal + " .ex-evidence"), null);
   click(internal + ' [data-id="svc:api"]');
   assert.equal(store.get().sel, "svc:api");
@@ -61,6 +65,39 @@ test("flow lists individual connections, including those within a collapsed grou
   assert.ok(rows().every(key => key.split(" ").includes("svc:api")));
   click('[data-relation="svc:daemon calls svc:api"] [data-id="svc:daemon"]');
   assert.equal(store.get().sel, "svc:daemon");
+});
+
+test("group directions filter real endpoints and combine with the connection type", async () => {
+  const agent = createAgent();
+  const { render, store } = setup({ lens: "flow" });
+  const group = render().nodes.find(n => n.members.includes("svc:api"))!;
+  store.set({ group: group.id });
+  const { relations } = render();
+  const members = new Set(group.members);
+  const expected = (incoming: boolean, outgoing: boolean) => relations!.filter(e =>
+    members.has(e.to) === incoming && members.has(e.from) === outgoing).map(relationId).sort();
+  await settle();
+  assert.ok(agent.snapshot().some(entry => entry.label === "Incoming connections"));
+  const result = await agent.act({ steps: [{ ref: "Incoming connections", action: "press" }] });
+  assert.ok(result.ok, result.error?.message);
+  assert.deepEqual(rows(), expected(true, false));
+  click('[aria-label="Outgoing connections"]');
+  assert.deepEqual(rows(), expected(false, true));
+  click('[aria-label="Internal connections"]');
+  assert.deepEqual(rows(), expected(true, true));
+
+  const filter = document.querySelector<HTMLSelectElement>('[aria-label="Filter connections"]')!;
+  filter.value = "writes";
+  filter.dispatchEvent(new Event("change"));
+  assert.equal(document.querySelector('[aria-label="All connections"]')?.getAttribute("aria-pressed"), "true");
+  assert.ok(document.querySelector('[aria-label="Internal connections"]:disabled'));
+  assert.deepEqual(rows(), expected(false, true).filter(key => key.includes(" writes ")));
+  assert.equal(store.get().group, group.id);
+  click(".ex-trace");
+  assert.match(store.get().relation!, / writes /);
+  render();
+  assert.equal(document.querySelector(".ex-link-directions"), null);
+  assert.ok(document.querySelector(".ex-link-source[open]"));
 });
 
 test("a host or channel is a destination that links back to the real participants", () => {

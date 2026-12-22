@@ -1,5 +1,5 @@
 import { h, s } from "../dom";
-import { landmarkLabel, type Landmark, type Plan, type Shape } from "./plan";
+import { landmarkLabel, tierTone, type Landmark, type Plan, type Shape } from "./plan";
 import { lane, linkAttrs } from "./paths";
 
 // Small field drawings on a common 140 × 108 sheet. Only this constant
@@ -268,11 +268,40 @@ function elbow(points: number[][]) {
   return d + "L" + points.at(-1);
 }
 
+// A hosting or delivery diagram often has several sources sharing the
+// same destinations. Stagger overlapping runs within the row gutter.
+function gutterOffsets(plan: Plan, places: Map<string, Slot>, compact: boolean) {
+  const offsets = new Map<Plan["edges"][number], number>();
+  if (plan.lens !== "infrastructure" && plan.lens !== "deployment") return offsets;
+  const rows = new Map<number, { edge: Plan["edges"][number]; left: number; right: number }[]>();
+  for (const edge of plan.edges) {
+    const a = places.get(edge.from)!, b = places.get(edge.to)!;
+    if (Math.abs(a.row - b.row) !== 1 || Math.abs(a.x - b.x) <= 58) continue;
+    const row = Math.min(a.row, b.row);
+    if (!rows.has(row)) rows.set(row, []);
+    rows.get(row)!.push({ edge, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x) });
+  }
+  for (const runs of rows.values()) {
+    const ends: number[] = [];
+    for (const run of runs.sort((a, b) => a.left - b.left || a.right - b.right)) {
+      const free = ends.findIndex(x => x < run.left);
+      const track = free === -1 ? ends.length : free;
+      ends[track] = run.right;
+      offsets.set(run.edge, track);
+    }
+    const middle = (ends.length - 1) / 2;
+    const spacing = Math.min(13, (compact ? 6 : 11) / (middle || 1));
+    for (const run of runs) offsets.set(run.edge, (offsets.get(run.edge)! - middle) * spacing);
+  }
+  return offsets;
+}
+
 function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, caption: number,
   compact: boolean, bounds: Box, occupied: Box[]) {
   const svg = s("svg", { class: "sheet-links", role: "group", "aria-label": "Connection evidence" });
   const journey = plan.nodes.every((p) => p.number);
   const labels: { edge: Plan["edges"][number]; x: number; y: number; horizontal: boolean; focus: boolean; direction: number; bends: number[][] }[] = [];
+  const offsets = journey ? null : gutterOffsets(plan, places, compact);
   const touches = (edge: Plan["edges"][number]) => plan.selected === edge.from || plan.selected === edge.to;
   // Draw the selected paths last so their direction remains visible
   // where several clients call a single service.
@@ -305,7 +334,7 @@ function connectors(plan: Plan, places: Map<string, Slot>, rowHeight: number, ca
       // Turn in the gutter below the upper label. Arrowheads sit on the
       // horizontal run, outside both the pictograms and the labels.
       const turn = signY || (a.row === 0 && journey ? 1 : -1);
-      y += caption / 2 + (dy ? 0 : turn * (rowHeight / 2 - (journey ? 10 : 26)));
+      y += caption / 2 + (dy ? offsets?.get(edge) ?? 0 : turn * (rowHeight / 2 - (journey ? 10 : 26)));
       if (a.centered || b.centered) y = (a.centered ? y1 : y2) + caption / 2;
       if (!journey) {
         // Mark the separate ends of a fork or join, not its shared stem.
@@ -400,7 +429,7 @@ export function releaseMap(host: HTMLElement) {
   observers.delete(host);
 }
 
-export function drawMap(host: HTMLElement, plan: Plan, select: (id: string) => void): void {
+export function drawMap(host: HTMLElement, plan: Plan, select: (id: string) => void, onResize?: () => void): void {
   releaseMap(host);
   const sheet = h("div", { class: "map-sheet", role: "group", "aria-label": "Repository map" });
   const buttons = new Map(plan.nodes.map((n) => [n.id, landmark(n, plan.selected === n.id, select)]));
@@ -450,22 +479,20 @@ export function drawMap(host: HTMLElement, plan: Plan, select: (id: string) => v
     paper.replaceChildren();
     for (const { tier, x, y, w, h: height } of zones) {
       const label = tierName(tier);
-      const badge = h("span", { "data-index": String(tier + 1).padStart(2, "0") }, label);
-      const band = h("div", { class: "sheet-zone", "data-tier": tier }, badge);
+      const badge = h("span", {}, label);
+      const band = h("div", { class: "sheet-zone", "data-tier": tier, "data-tone": tierTone(plan, tier) }, badge);
       Object.assign(band.style, { left: x + "px", top: y + "px", width: w + "px", height: height + "px" });
       const cell = places.get(nodes.find((n) => n.tier === tier)!.id)!.width;
       const text = label.length * (compact ? 6.5 : 7.4);
       const padding = compact ? 8 : 12;
       const margin = cell / 2 - padding - 6;
-      const narrow = w < 122 || (y > 0 && text + 20 > margin);
-      if (narrow) band.classList.add("is-narrow");
       // Avoid putting the title under a vertical stroke through the
       // first column. Use the space between two columns if necessary.
       const offset = y > 0 && w > cell && text > margin ? cell - text / 2 - padding : 0;
       if (offset) badge.style.marginLeft = offset + "px";
       if (nodes.some((n) => n.id === plan.selected && n.tier === tier)) band.classList.add("is-focused");
       paper.append(band);
-      occupied.push({ x: x + offset, y, w: Math.min(w, text + padding + (narrow ? 2 : 23)), h: 22 });
+      occupied.push({ x: x + offset, y, w: Math.min(w, text + padding + 4), h: 22 });
     }
     const hasLinks = !!plan.edges.length;
     for (const [id, button] of buttons) {
@@ -506,7 +533,10 @@ export function drawMap(host: HTMLElement, plan: Plan, select: (id: string) => v
   host.scrollTop = active ? Math.max(0, active.offsetTop - host.clientHeight / 2) : 0;
   const observer = new ResizeObserver(() => {
     if (!sheet.isConnected) observer.disconnect();
-    else layout();
+    else {
+      layout();
+      onResize?.();
+    }
   });
   observers.set(host, observer);
   observer.observe(sheet);

@@ -256,6 +256,9 @@ test("the illustrated overview and journey have labelled keyboard controls", asy
   mountViewer(document.getElementById("app")!, fixture("journeys"), { remember: false });
   await tick();
   assert.deepEqual(await audit(dom), []);
+  document.querySelector<HTMLButtonElement>("#tab-related")!.click();
+  await tick();
+  assert.deepEqual(await audit(dom), []);
   document.querySelector<HTMLButtonElement>(".ex-choice")!.click();
   await tick();
   assert.deepEqual(await audit(dom), []);

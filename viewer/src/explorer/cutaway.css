@@ -32,23 +32,15 @@
   position: absolute;
   inset-inline: 0;
   border-top: 1px solid #8aa29f80;
-  background: #d8ece980;
-  color: #255e5a;
 }
 .explorer .cutaway-tier:first-child { border-radius: 9px 9px 0 0; }
 .explorer .cutaway-tier:last-child { border-radius: 0 0 9px 9px; }
-.explorer .cutaway-tier[data-tier="1"] { background: #e0e8ed99; color: #40586b; }
-.explorer .cutaway-tier[data-tier="2"] { background: #f3e7ce8c; color: #70522b; }
-.explorer .cutaway-tier[data-tier="3"] { background: #e5e3ef8c; color: #575072; }
 .explorer .cutaway-tier > span {
   position: absolute;
   left: 10px;
   top: 5px;
-  font: 11px/1.1 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: .055em;
+  font: 650 13px/1.2 var(--text);
 }
-.explorer .cutaway-tier b { margin-right: 7px; font-weight: 600; }
 
 .explorer .cutaway-links { fill: none; color: var(--teal); }
 .explorer .cutaway-link { stroke-linejoin: round; stroke-linecap: round; }
@@ -77,12 +69,11 @@
   min-height: 32px;
   gap: 6px;
   padding: 5px 8px;
-  border: 1px solid #b7bfbc;
+  border: 1px solid #c1d0d6;
   border-radius: 6px;
   color: var(--ink);
   background: var(--paper);
   font-family: inherit;
-  box-shadow: 0 2px 3px #2537410b;
   cursor: pointer;
 }
 
@@ -124,7 +115,6 @@
 @container (max-width: 550px) {
   .explorer .cutaway-verbs text { font-size: 11px; }
   .explorer .cutaway-tier > span { font-size: 10px; top: 3px; letter-spacing: 0; }
-  .explorer .cutaway-tier b { margin-right: 4px; }
   .explorer .cutaway-link .shaft { stroke-width: 2; }
   .explorer .cutaway-link .halo { stroke-width: 4; }
   .explorer .cutaway-link.active .shaft { stroke-width: 2.5; }

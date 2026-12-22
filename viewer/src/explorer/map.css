@@ -28,26 +28,13 @@
 .explorer .sheet-verb text { font-family: var(--mono); fill: currentColor; stroke: none }
 .explorer .sheet-zone {
   position: absolute;
-  padding: 5px 10px;
-  background: #daeae346;
-  border-radius: 14px;
+  padding: 6px 11px;
+  border-radius: 9px;
   border: 2px solid transparent;
   background-clip: padding-box;
-  font: 11px/1.2 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: .07em;
-  color: var(--teal);
+  font: 650 13px/1.2 var(--text);
 }
-.explorer .sheet-zone:nth-child(even) { background-color: #e0e3eb5c }
 .explorer .sheet-zone span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.explorer .sheet-zone span::before {
-  content: attr(data-index);
-  display: inline-block;
-  margin-right: 7px;
-  font-size: .94em;
-  color: var(--muted);
-}
-.explorer .sheet-zone.is-narrow span::before { display: none }
 .explorer .sheet-zone.is-focused {
   color: var(--rust);
   background-color: #fae1d338;
@@ -72,12 +59,12 @@
   position: absolute;
   inset: -4% 0;
   border-radius: 50%;
-  background: radial-gradient(ellipse closest-side, #f6f5ef 86%, transparent);
+  pointer-events: none;
 }
-.explorer .sheet-part svg { width: 100%; filter: drop-shadow(0 5px 2px #132f3918) }
+.explorer .sheet-part svg { position: relative; width: 100% }
 .explorer .sheet-part:hover::before,
 .explorer .sheet-part:focus-visible::before,
-.explorer .sheet-part[aria-pressed=true]::before { background: #fce9dc; border: 1px dashed #e44c2b }
+.explorer .sheet-part[aria-pressed=true]::before { background: #fce9dc; border: 1px solid #eaa590 }
 .explorer .sheet-caption {
   position: absolute;
   top: 101%;
@@ -93,8 +80,7 @@
   line-height: 1.13;
   font-weight: 600;
   background: var(--paper);
-  border: 1px solid #b6c1bf;
-  box-shadow: 0 2px 4px #142f3810;
+  border: 1px solid var(--line);
 }
 .explorer .sheet-name {
   display: -webkit-box;
@@ -104,7 +90,7 @@
   -webkit-box-orient: vertical;
 }
 .explorer .sheet-step,
-.explorer .sheet-count { font: 12px/1.2 var(--mono); color: var(--teal) }
+.explorer .sheet-count { font: 650 13px/1.2 var(--text); color: var(--teal); font-variant-numeric: tabular-nums }
 .explorer .sheet-count {
   position: absolute;
   top: 3%;
@@ -112,8 +98,9 @@
   padding: 3px 6px;
   min-width: 23px;
   border-radius: 20px;
-  border: 1px solid #9fbbb5;
-  background: #f4fcf6;
+  border: 2px solid var(--paper);
+  background: var(--teal);
+  color: white;
 }
 .explorer .sheet-detail {
   position: absolute;
@@ -125,7 +112,7 @@
   text-overflow: ellipsis;
   color: var(--muted);
   font: 11px/1.3 var(--mono);
-  background: #f6f5ef;
+  background: var(--canvas);
 }
 .explorer .sheet-part[aria-pressed=true] :is(.sheet-caption, .sheet-count) {
   color: var(--rust);
@@ -137,7 +124,7 @@
 @container (max-width: 539px) {
   .explorer .sheet-links { stroke-width: 1.9 }
   .explorer .sheet-link.is-focused { stroke-width: 2.5 }
-  .explorer .sheet-zone { font-size: 10px; padding: 3px 5px; border-radius: 10px; letter-spacing: .04em }
+  .explorer .sheet-zone { font-size: 11px; padding: 3px 5px; border-radius: 6px }
   .explorer .sheet-caption { gap: 4px; padding: 3px 5px; font-size: 12px }
   .explorer .sheet-detail { font-size: 10px }
   .explorer .sheet-step, .explorer .sheet-count { font-size: 11px }

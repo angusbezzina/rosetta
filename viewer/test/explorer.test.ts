@@ -31,12 +31,87 @@ test("software opens on the illustrated map and can drill through groups without
   assert.match(document.querySelector<HTMLAnchorElement>(".ex-open")!.href, /\?atlas=1#.*sel=/);
   click(".ex-overview");
   assert.equal(store.get().sel, null);
+  click("#tab-related");
   click(".ex-home [data-journey]");
   assert.equal(store.get().tour, "desktop");
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
   assert.equal(store.get().step, 1);
   click(".ex-actions button");
   assert.equal(store.get().step, 0);
+});
+
+test("Structure mirrors map membership and filters large groups across a detail visit", async () => {
+  const b = fixture("journeys");
+  const service = b.graph.nodes.find(n => n.id === "svc:api")!;
+  for (let i = 0; i < 55; i++) {
+    b.graph.nodes.push({ ...service, id: "svc:archive" + i, name: "Archive " + i });
+  }
+  const { store } = start("", b);
+  await settle();
+  const directory = [...document.querySelectorAll<HTMLElement>("[data-landmark]")];
+  assert.deepEqual(directory.map(row => row.dataset.landmark),
+    [...document.querySelectorAll<HTMLElement>(".sheet-part")].map(el => el.dataset.id));
+  assert.equal(document.querySelector("#tab-parts")?.getAttribute("aria-selected"), "true");
+  const compute = directory.find(row => row.dataset.landmark === ":group:Compute")!;
+  compute.focus();
+  assert.ok(document.querySelector('.sheet-part.traced[data-id=":group:Compute"]'));
+  compute.click();
+  await settle();
+  const field = () => document.querySelector<HTMLInputElement>(".ex-members input")!;
+  const filter = (value: string) => field().parentElement!.dispatchEvent(
+    new CustomEvent("valuechange", { detail: { value } }));
+  assert.equal(document.querySelectorAll(".ex-members .ex-choice").length, 48);
+  filter("unmatched");
+  assert.equal(document.querySelector(".ex-match-count")?.textContent, "No matching parts");
+  filter("ARCHIVE 54");
+  assert.equal(document.querySelectorAll(".ex-members .ex-choice").length, 1);
+  assert.doesNotMatch(location.hash, /ARCHIVE/);
+  click(".ex-members .ex-choice");
+  assert.equal(store.get().sel, "svc:archive54");
+  assert.equal(document.querySelector(".ex-side .ex-action")?.textContent, "Back to Compute");
+  click(".ex-side .ex-action");
+  await settle();
+  assert.equal(field().value, "ARCHIVE 54");
+  click("#tab-related");
+  await settle();
+  assert.ok(document.querySelector(".ex-trace"));
+  click(".ex-trace");
+  click(".ex-side .ex-action");
+  await settle();
+  assert.equal(document.querySelector("#tab-related")?.getAttribute("aria-selected"), "true");
+  click(".ex-overview");
+  click('[data-landmark=":group:Compute"]');
+  await settle();
+  assert.equal(field().value, "");
+  assert.equal(document.querySelector("#tab-parts")?.getAttribute("aria-selected"), "true");
+});
+
+test("part details show only supported source and technology metadata", () => {
+  const b = fixture("journeys");
+  const node = b.graph.nodes.find(n => n.id === "svc:desktop")!;
+  node.attrs = { ...node.attrs, technologies: "SQLite,WebSocket", framework: "Electron" };
+  start("#sel=svc:desktop", b);
+  const list = document.querySelector(".ex-implementation")!;
+  assert.match(list.textContent!, /spec.md:/);
+  assert.match(list.textContent!, /SQLite, WebSocket/);
+  assert.match(list.textContent!, /Electron/);
+  assert.match(list.textContent!, /Ships asdesktop/);
+  const redacted = { ...b, redacted: true };
+  start("#sel=svc:desktop", redacted);
+  assert.ok(!document.querySelector(".ex-implementation"));
+  node.provenance = [];
+  start("#sel=svc:desktop", b);
+  assert.ok(!document.querySelector(".ex-implementation"));
+});
+
+test("a repository without tours still has a parts directory", () => {
+  const b = fixture("journeys");
+  b.tours = [];
+  start("", b);
+  assert.ok(document.querySelector(".ex-directory-row"));
+  assert.equal(document.querySelector(".ex-sections"), null);
+  click('[data-landmark=":group:Compute"]');
+  assert.ok(document.querySelector(".ex-side .ex-choice"));
 });
 
 test("the header toggles the sidebar in place without changing the map, journey or history", async () => {
@@ -84,12 +159,13 @@ test("the overview marks suggested journeys once for the list or individually in
   const b = fixture("journeys");
   for (const tour of b.tours) tour.suggested = true;
   start("", b);
-  assert.equal(document.querySelector(".ex-home h1")!.textContent, "Suggested journeys");
+  assert.equal(document.querySelector(".ex-home h1")!.textContent, "System overview");
+  assert.equal(document.querySelector("#tab-related")!.textContent, "Suggested journeys 7");
   assert.equal(document.querySelectorAll(".ex-home [data-journey]").length, 7);
   assert.doesNotMatch(document.querySelector(".ex-routes")!.textContent!, /Suggested/);
   b.tours[0].suggested = false;
   start("", b);
-  assert.equal(document.querySelector(".ex-home h1")!.textContent, "Journeys");
+  assert.equal(document.querySelector("#tab-related")!.textContent, "Journeys 7");
   for (const tour of b.tours) {
     const row = document.querySelector('[data-journey="' + tour.id + '"]')!;
     assert.equal(row.textContent!.includes("Suggested"), tour.suggested);

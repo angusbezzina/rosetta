@@ -19,7 +19,7 @@ export function locationFor(b: Bundle, e: Evidence): Location | undefined {
   return locations.get(key(e, e.anchor?.id));
 }
 
-export function reference(b: Bundle, e: Evidence, p: Pick<Provenance, "by"> & { source: string }): HTMLElement {
+export function sourceLink(b: Bundle, e: Evidence): HTMLElement {
   const loc = locationFor(b, e);
   const line = loc?.actual ?? e.line;
   const end = e.end_line && line === e.line && e.end_line !== line ? `–${e.end_line}` : "";
@@ -27,10 +27,15 @@ export function reference(b: Bundle, e: Evidence, p: Pick<Provenance, "by"> & { 
   const valid = loc ? ["located", "moved", "range_only"].includes(loc.status) : !b.source?.locations;
   const unsafePath = /(^[\\/]|(^|[\\/])\.\.([\\/]|$)|:)/.test(e.file);
   const href = unsafePath || !valid || e.repo || b.redacted ? null : editorLink(b, e.file, line);
+  return href ? h("a", { href }, where) : h("code", {}, where);
+}
+
+export function reference(b: Bundle, e: Evidence, p: Pick<Provenance, "by"> & { source: string }): HTMLElement {
+  const loc = locationFor(b, e);
   const status = b.redacted ? "Source details redacted" : loc ? RESOLUTION[loc.status] : "Recorded reference";
   const preview = b.redacted ? null : loc ? loc.declaration : b.source?.locations ? null : e.excerpt;
   return h("li", {},
-    href ? h("a", { href }, where) : h("code", {}, where),
+    sourceLink(b, e),
     e.anchor && !b.redacted ? h("span", { class: "muted small" }, ` ${anchorText(e.anchor)}`) : null,
     h("div", { class: "muted small" }, basis(p), " · ", status,
       loc?.status === "moved" ? ` from line ${e.line}` : "",
